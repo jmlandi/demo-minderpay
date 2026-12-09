@@ -1,0 +1,13 @@
+/**
+ * What it is: analytics implementation that writes each event as one JSON line on the console.
+ * Why it exists: see events happening during the demo, without needing an account in an external tool.
+ * Used by: container.ts (injects it into services as IAnalyticsTracker).
+ */
+import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsTracker } from './IAnalyticsTracker.ts';
+
+export class ConsoleTracker implements IAnalyticsTracker {
+  /** Records the event in a structured format (one JSON line = easy to filter with grep/jq). */
+  track(event: AnalyticsEvent, properties: AnalyticsProperties): void {
+    console.log(JSON.stringify({ type: 'analytics', event, properties, timestamp: new Date().toISOString() }));
+  }
+}

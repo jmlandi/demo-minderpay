@@ -1,0 +1,32 @@
+/*
+ * What it is: design tokens of the Minders identity (colors, fonts, radii, spacing).
+ * Why it exists: every color/font in the app comes from here; changing the brand = changing this file.
+ * Rules: black/white take ~75% of the screen (never pure #000/#fff). Pastels only on dark backgrounds,
+ *   in chips, icons, avatars and strokes (≤5% each). On light backgrounds, use the -dark variant.
+ */
+:root {
+  --m-black: #1c1f24;   --m-white: #f2f2f2;
+  --m-lavender: #8799fb; --m-cyan: #a4f1fb; --m-mint: #b1fbae;
+  --m-pink: #fc9edc;     --m-coral: #fc7e7f;
+  --m-lavender-dark: #3730A3; --m-cyan-dark: #0F766E; --m-mint-dark: #047857;
+  --m-pink-dark: #9D174D;     --m-coral-dark: #B45309;
+  --m-font-display: 'Max Fett', 'Archivo Black', sans-serif;
+  --m-font-mono: 'Space Mono', 'SF Mono', Menlo, monospace;
+  --m-radius-card: 18px; --m-radius-pill: 999px;
+
+  /* Derived (gray tones from the brand's black/white, no new colors) */
+  --m-black-soft: color-mix(in srgb, var(--m-black) 70%, var(--m-white));
+  --m-line: color-mix(in srgb, var(--m-black) 14%, var(--m-white));
+  --m-surface: color-mix(in srgb, var(--m-black) 5%, var(--m-white));
+
+  /* Spacing on a 4px scale */
+  --m-space-1: 4px; --m-space-2: 8px; --m-space-3: 12px; --m-space-4: 16px;
+  --m-space-5: 24px; --m-space-6: 32px; --m-space-7: 48px;
+
+  /* Mobile-first layout: maximum usable width, centered on desktop */
+  --m-app-width: 440px;
+
+  /* Motion */
+  --m-duration: 240ms;
+  --m-ease: ease-out;
+}

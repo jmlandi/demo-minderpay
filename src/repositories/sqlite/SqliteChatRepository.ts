@@ -1,0 +1,72 @@
+/**
+ * What it is: repository of conversations with the statement agent, in SQLite.
+ * Why it exists: isolates the SQL; the rest of the app doesn't know the database is SQLite.
+ * Used by: StatementChatAgent (via IChatRepository).
+ */
+import { randomUUID } from 'node:crypto';
+import type { DatabaseConnection } from '../../database/connection.ts';
+import { ChatMessage, type ChatRole, type ChatSource } from '../../domain/entities/ChatMessage.ts';
+import type { IChatRepository } from '../interfaces/IChatRepository.ts';
+
+interface ChatMessageRow {
+  id: string;
+  conversation_id: string;
+  role: ChatRole;
+  content: string;
+  source: ChatSource | null;
+  created_at: string;
+}
+
+export class SqliteChatRepository implements IChatRepository {
+  constructor(private readonly db: DatabaseConnection) {}
+
+  /** Most recent conversation of the account. */
+  findCurrentConversationId(accountId: string): string | null {
+    const id = this.db
+      .prepare('SELECT id FROM agent_conversations WHERE account_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
+      .pluck()
+      .get(accountId) as string | undefined;
+    return id ?? null;
+  }
+
+  /** Opens a new conversation. */
+  createConversation(accountId: string): string {
+    const id = randomUUID();
+    this.db
+      .prepare('INSERT INTO agent_conversations (id, account_id, created_at) VALUES (?, ?, ?)')
+      .run(id, accountId, new Date().toISOString());
+    return id;
+  }
+
+  /** Last messages (the subquery takes the newest; the outer one returns them in chronological order). */
+  listMessages(conversationId: string, limit: number): ChatMessage[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM (
+           SELECT *, rowid AS position FROM agent_messages WHERE conversation_id = ?
+           ORDER BY created_at DESC, rowid DESC LIMIT ?
+         ) ORDER BY created_at ASC, position ASC`,
+      )
+      .all(conversationId, limit) as ChatMessageRow[];
+    return rows.map((row) =>
+      ChatMessage.restore({
+        id: row.id,
+        conversationId: row.conversation_id,
+        role: row.role,
+        content: row.content,
+        source: row.source,
+        createdAt: row.created_at,
+      }),
+    );
+  }
+
+  /** Stores a message. */
+  addMessage(message: ChatMessage): void {
+    this.db
+      .prepare(
+        `INSERT INTO agent_messages (id, conversation_id, role, content, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(message.id, message.conversationId, message.role, message.content, message.source, message.createdAt);
+  }
+}

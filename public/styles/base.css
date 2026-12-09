@@ -1,0 +1,46 @@
+/*
+ * What it is: base styles (light reset, typography and the app's "frame").
+ * Why it exists: give every screen the same starting point before the components.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body.m-body {
+  margin: 0;
+  background: var(--m-black);
+  color: var(--m-black);
+  font-family: var(--m-font-mono);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Single ~440px column: on mobile it fills the screen; on desktop it's centered. */
+.m-app {
+  min-height: 100dvh;
+  max-width: var(--m-app-width);
+  margin: 0 auto;
+  background: var(--m-white);
+  display: flex;
+  flex-direction: column;
+}
+
+.m-main {
+  flex: 1;
+  padding: var(--m-space-5) var(--m-space-4) var(--m-space-7);
+}
+
+a { color: inherit; text-underline-offset: 3px; }
+
+h1, h2, h3 { margin: 0; font-weight: 400; }
+
+/* Display font: balance and titles — heavy, compact, negative letter spacing */
+.m-display {
+  font-family: var(--m-font-display);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.m-text-muted { color: var(--m-black-soft); }
+
+:focus-visible { outline: 2px solid var(--m-lavender-dark); outline-offset: 2px; }

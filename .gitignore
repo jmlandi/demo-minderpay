@@ -1,0 +1,55 @@
+# =====================================================================
+# Minders Pay — o que NÃO vai para o repositório
+# =====================================================================
+
+# --- Dependências e build -------------------------------------------
+node_modules/
+dist/
+*.tsbuildinfo
+
+# --- Segredos e configuração local ----------------------------------
+# .env tem a ANTHROPIC_API_KEY: nunca versionar. O .env.example (sem segredos) fica.
+.env
+.env.*
+!.env.example
+
+# --- Banco SQLite local ----------------------------------------------
+# O banco é recriado com `npm run db:reset && npm run db:seed`.
+# A pasta data/ fica no repositório só por causa do .gitkeep.
+data/*
+!data/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# --- Testes e cobertura -----------------------------------------------
+coverage/
+.vitest-cache/
+
+# --- Logs -------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+
+# --- Ferramentas locais -----------------------------------------------
+# Configurações pessoais do Claude Code (as compartilhadas, .claude/settings.json, podem ir)
+.claude/settings.local.json
+# Editores
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*~
+
+# --- Sistema operacional ----------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Temporários --------------------------------------------------------
+tmp/
+*.tmp

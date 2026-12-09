@@ -1,0 +1,85 @@
+/**
+ * What it is: the balance summary agent — "how much I have, what came in, what went out, where it went
+ *   and what deserves attention", in up to 4 sentences.
+ * Why it exists: puts the pieces together safely:
+ *   1. the numbers (`figures`) ALWAYS come from BalanceInsightsService, never from the model;
+ *   2. the text comes from the LLM; if it fails or is slow, it falls back to the mock (the user always gets an answer);
+ *   3. the final text is trimmed to at most 4 sentences.
+ * Used by: agent controllers (API and screen).
+ */
+import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
+import type {
+  BalanceInsights,
+  BalanceInsightsService,
+  SummaryPeriod,
+} from '../services/BalanceInsightsService.ts';
+import { limitSentences, withTimeout } from './guardrails.ts';
+import type { ILlmClient, SummaryRequest } from './ILlmClient.ts';
+import { createToolbox } from './tools.ts';
+
+const MAX_SENTENCES = 4;
+export const DEFAULT_AGENT_TIMEOUT_MS = 20_000;
+
+export interface BalanceSummaryInput {
+  /** Comes from the route or the session — never from the model. */
+  accountId: string;
+  period: SummaryPeriod;
+  question?: string;
+  /** Text language; Portuguese by default (the API doesn't send it). */
+  locale?: Locale;
+}
+
+export interface BalanceSummary {
+  summary: string;
+  figures: BalanceInsights;
+  /** Who wrote the text: Claude ("llm") or the template ("mock"). */
+  source: 'llm' | 'mock';
+}
+
+export class BalanceSummaryAgent {
+  constructor(
+    private readonly insights: BalanceInsightsService,
+    private readonly llm: ILlmClient,
+    private readonly fallback: ILlmClient,
+    private readonly analytics: IAnalyticsTracker,
+    private readonly timeoutMs: number = DEFAULT_AGENT_TIMEOUT_MS,
+  ) {}
+
+  /** Generates the summary. Throws NotFoundError if the account doesn't exist; LLM errors become the fallback. */
+  async summarize(input: BalanceSummaryInput): Promise<BalanceSummary> {
+    const figures = this.insights.insights(input.accountId, input.period);
+    const locale = input.locale ?? DEFAULT_LOCALE;
+    const request: SummaryRequest = {
+      period: input.period,
+      question: input.question,
+      insights: figures,
+      toolbox: createToolbox(this.insights, input.accountId, locale),
+      locale,
+    };
+
+    const { text, source } = await this.writeSummary(request);
+    this.analytics.track('agent_summary_requested', {
+      accountId: input.accountId,
+      period: input.period,
+      source,
+      hasQuestion: Boolean(input.question),
+    });
+    return { summary: limitSentences(text, MAX_SENTENCES), figures, source };
+  }
+
+  /** Tries the LLM with a deadline; on any failure, uses the fallback (mock). */
+  private async writeSummary(request: SummaryRequest): Promise<{ text: string; source: 'llm' | 'mock' }> {
+    try {
+      const text = await withTimeout(this.llm.summarize(request), this.timeoutMs);
+      return { text, source: this.llm.source };
+    } catch (error) {
+      // We only log the error type (no user data) and carry on with the mock.
+      console.warn(`[agent] LLM unavailable, using mock: ${error instanceof Error ? error.name : 'error'}`);
+      return { text: await this.fallback.summarize(request), source: this.fallback.source };
+    }
+  }
+}
+
+/** Re-exported for whoever already imported it from here. */
+export { limitSentences };

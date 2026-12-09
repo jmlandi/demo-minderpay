@@ -1,0 +1,36 @@
+/**
+ * What it is: button (or link that looks like a button) in Minders style: outlined pill.
+ * Why it exists: a single look for actions. `primary` = the screen's main action (filled).
+ * Used by: pages and forms.
+ */
+import type { Child } from 'hono/jsx';
+
+export interface ButtonProps {
+  children?: Child;
+  /** primary = filled (1 per screen); secondary = outline; ghost = text only. */
+  variant?: 'primary' | 'secondary' | 'ghost';
+  /** With `href`, it becomes an <a> link; without it, a <button>. */
+  href?: string;
+  type?: 'submit' | 'button';
+  /** Takes the full width (good for the main action on mobile). */
+  block?: boolean;
+  name?: string;
+  value?: string;
+}
+
+/** Default button/link. */
+export function Button({ children, variant = 'secondary', href, type = 'submit', block, name, value }: ButtonProps) {
+  const className = ['m-button', `m-button--${variant}`, block ? 'm-button--block' : ''].filter(Boolean).join(' ');
+  if (href) {
+    return (
+      <a class={className} href={href}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button class={className} type={type} name={name} value={value}>
+      {children}
+    </button>
+  );
+}

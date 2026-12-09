@@ -1,0 +1,173 @@
+/**
+ * What it is: the "composition root" — the only place that creates the concrete classes and wires them together.
+ * Why it exists: services depend on interfaces (the "D" in SOLID). Someone has to decide
+ *   "the IAccountRepository interface will be SqliteAccountRepository" — that someone is this file.
+ *   Assembly order: repositories → services → controllers. No injection framework: just `new`.
+ * Used by: server.ts and the integration tests.
+ */
+import { BalanceSummaryAgent } from './agents/BalanceSummaryAgent.ts';
+import {
+  type AgentConfig,
+  createChatLlmClient,
+  createLlmClient,
+  DEFAULT_AGENT_CONFIG,
+} from './agents/createLlmClient.ts';
+import type { IChatLlmClient } from './agents/IChatLlmClient.ts';
+import { MockChatLlmClient } from './agents/MockChatLlmClient.ts';
+import { StatementChatAgent } from './agents/StatementChatAgent.ts';
+import type { ILlmClient } from './agents/ILlmClient.ts';
+import { MockLlmClient } from './agents/MockLlmClient.ts';
+import { ConsoleTracker } from './analytics/ConsoleTracker.ts';
+import type { IAnalyticsTracker } from './analytics/IAnalyticsTracker.ts';
+import { AccountApiController } from './controllers/api/AccountApiController.ts';
+import { AgentApiController } from './controllers/api/AgentApiController.ts';
+import { CardApiController } from './controllers/api/CardApiController.ts';
+import { ChargeApiController } from './controllers/api/ChargeApiController.ts';
+import { CustomerApiController } from './controllers/api/CustomerApiController.ts';
+import { HealthApiController } from './controllers/api/HealthApiController.ts';
+import { PixApiController } from './controllers/api/PixApiController.ts';
+import { TransactionApiController } from './controllers/api/TransactionApiController.ts';
+import { AgentWebController } from './controllers/web/AgentWebController.tsx';
+import { CardWebController } from './controllers/web/CardWebController.tsx';
+import { ChargeWebController } from './controllers/web/ChargeWebController.tsx';
+import { HomeWebController } from './controllers/web/HomeWebController.tsx';
+import { PixWebController } from './controllers/web/PixWebController.tsx';
+import { SessionWebController } from './controllers/web/SessionWebController.tsx';
+import { StatementWebController } from './controllers/web/StatementWebController.tsx';
+import type { DatabaseConnection } from './database/connection.ts';
+import { requireSession } from './middlewares/session.ts';
+import { SqliteAccountRepository } from './repositories/sqlite/SqliteAccountRepository.ts';
+import { SqliteCardPurchaseRepository, SqliteCardRepository } from './repositories/sqlite/SqliteCardRepository.ts';
+import { SqliteChatRepository } from './repositories/sqlite/SqliteChatRepository.ts';
+import { SqliteChargeRepository } from './repositories/sqlite/SqliteChargeRepository.ts';
+import { SqliteCustomerRepository } from './repositories/sqlite/SqliteCustomerRepository.ts';
+import { SqlitePixKeyRepository } from './repositories/sqlite/SqlitePixKeyRepository.ts';
+import { SqliteTransactionRepository } from './repositories/sqlite/SqliteTransactionRepository.ts';
+import { SqliteUnitOfWork } from './repositories/sqlite/SqliteUnitOfWork.ts';
+import { AccountService } from './services/AccountService.ts';
+import { BalanceInsightsService } from './services/BalanceInsightsService.ts';
+import { CardService } from './services/CardService.ts';
+import { ChargeService } from './services/ChargeService.ts';
+import { CustomerService } from './services/CustomerService.ts';
+import { createDefaultFeeRegistry } from './services/fees/index.ts';
+import { LedgerService } from './services/LedgerService.ts';
+import { PixKeyService } from './services/PixKeyService.ts';
+import { PixService } from './services/PixService.ts';
+import { TransactionService } from './services/TransactionService.ts';
+
+/** External dependencies the container receives (swappable in tests). */
+export interface ContainerOptions {
+  db: DatabaseConnection;
+  analytics?: IAnalyticsTracker;
+  /** Agent mode (mock/llm), key and model — they come from .env. */
+  agent?: AgentConfig;
+  /** Lets tests inject a fake LLM. */
+  llmClient?: ILlmClient;
+  /** Same, for the statement agent. */
+  chatLlmClient?: IChatLlmClient;
+}
+
+export type Container = ReturnType<typeof createContainer>;
+export type ApiControllers = Container['api'];
+export type WebControllers = Container['web'];
+
+/** Builds the app's whole object graph. */
+export function createContainer({
+  db,
+  analytics = new ConsoleTracker(),
+  agent = DEFAULT_AGENT_CONFIG,
+  llmClient = createLlmClient(agent),
+  chatLlmClient = createChatLlmClient(agent),
+}: ContainerOptions) {
+  // 1) Repositories: the only classes that speak SQL.
+  const customerRepository = new SqliteCustomerRepository(db);
+  const accountRepository = new SqliteAccountRepository(db);
+  const transactionRepository = new SqliteTransactionRepository(db);
+  const pixKeyRepository = new SqlitePixKeyRepository(db);
+  const cardRepository = new SqliteCardRepository(db);
+  const cardPurchaseRepository = new SqliteCardPurchaseRepository(db);
+  const chargeRepository = new SqliteChargeRepository(db);
+  const unitOfWork = new SqliteUnitOfWork(db);
+
+  // 2) Services: receive the repositories as interfaces.
+  const customerService = new CustomerService(customerRepository, accountRepository);
+  const accountService = new AccountService(accountRepository, customerRepository, analytics);
+  const ledgerService = new LedgerService(accountRepository, transactionRepository, unitOfWork);
+  const transactionService = new TransactionService(transactionRepository, accountRepository);
+  const pixKeyService = new PixKeyService(pixKeyRepository, accountRepository, customerRepository, unitOfWork, analytics);
+  const pixService = new PixService(
+    accountRepository,
+    customerRepository,
+    pixKeyRepository,
+    ledgerService,
+    unitOfWork,
+    analytics,
+  );
+  const cardService = new CardService(
+    cardRepository,
+    cardPurchaseRepository,
+    accountRepository,
+    customerRepository,
+    ledgerService,
+    unitOfWork,
+    analytics,
+  );
+  // "O" in SOLID: fees come from registered strategies, one per payment method.
+  const chargeService = new ChargeService(
+    chargeRepository,
+    accountRepository,
+    ledgerService,
+    unitOfWork,
+    createDefaultFeeRegistry(),
+    analytics,
+  );
+
+  // Agent: numbers from BalanceInsightsService; text from the LLM, with the mock as backup.
+  const insightsService = new BalanceInsightsService(accountRepository, transactionRepository, chargeRepository);
+  const balanceSummaryAgent = new BalanceSummaryAgent(insightsService, llmClient, new MockLlmClient(), analytics);
+  const statementChatAgent = new StatementChatAgent(
+    insightsService,
+    new SqliteChatRepository(db),
+    chatLlmClient,
+    new MockChatLlmClient(),
+    analytics,
+  );
+
+  // 3) Controllers: receive the services.
+  return {
+    services: {
+      customers: customerService,
+      accounts: accountService,
+      ledger: ledgerService,
+      transactions: transactionService,
+      pixKeys: pixKeyService,
+      pix: pixService,
+      cards: cardService,
+      charges: chargeService,
+      insights: insightsService,
+      agent: balanceSummaryAgent,
+      statementChat: statementChatAgent,
+    },
+    api: {
+      health: new HealthApiController(),
+      customers: new CustomerApiController(customerService),
+      accounts: new AccountApiController(accountService),
+      transactions: new TransactionApiController(transactionService, ledgerService),
+      pix: new PixApiController(pixKeyService, pixService),
+      cards: new CardApiController(cardService),
+      charges: new ChargeApiController(chargeService),
+      agent: new AgentApiController(balanceSummaryAgent, statementChatAgent),
+    },
+    web: {
+      // Session middleware: protects the screens that require sign-in.
+      auth: requireSession(customerService, accountService),
+      session: new SessionWebController(customerService),
+      home: new HomeWebController(transactionService),
+      statement: new StatementWebController(transactionService, statementChatAgent),
+      pix: new PixWebController(pixService, pixKeyService, transactionService),
+      charges: new ChargeWebController(chargeService),
+      cards: new CardWebController(cardService),
+      agent: new AgentWebController(balanceSummaryAgent),
+    },
+  };
+}

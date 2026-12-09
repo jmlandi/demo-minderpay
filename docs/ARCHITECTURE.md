@@ -1,0 +1,162 @@
+# Minders Pay Architecture
+
+A demo payments app, organized in layers. The core idea: **each layer has a single responsibility**, and
+whoever reads the code can follow a request end to end.
+
+## Request flow
+
+```
+                ┌──────────┐    ┌──────────────┐    ┌───────────┐    ┌──────────────┐    ┌────────┐
+  HTTP  ──────▶ │  Route   │──▶ │  Controller  │──▶ │  Service  │──▶ │  Repository  │──▶ │ SQLite │
+                │ (routes) │    │ validates    │    │  rules    │    │     SQL      │    │        │
+                │          │    │ (Zod)        │    │           │    │              │    │        │
+                └──────────┘    └──────────────┘    └───────────┘    └──────────────┘    └────────┘
+                                       ▲                  │
+                                       │                  ▼
+  HTTP  ◀── JSON (API) or JSX page ────┴──── result (domain entities)
+```
+
+1. **Route** (`src/routes/`): says which URL calls which method and which validation runs first.
+2. **Controller** (`src/controllers/api` and `src/controllers/web`): receives the data already validated by Zod,
+   calls the service and returns JSON (API) or renders a JSX page (screens). **No business rules.**
+3. **Service** (`src/services/`): the rules ("is there enough balance?", "is the charge pending?"). **Doesn't know HTTP.**
+4. **Repository** (`src/repositories/`): the only place with SQL. **No business rules.**
+5. **Database**: SQLite via `better-sqlite3`, with migrations in `src/database/migrations/`.
+
+Real example, sending a Pix through the API:
+
+`POST /api/pix/transfers` → `api.routes.ts` (validates body + `Idempotency-Key` header) →
+`PixApiController.transfer` → `PixService.transfer` → `LedgerService.record` (debit + credit in the same
+SQL transaction) → `SqliteAccountRepository` + `SqliteTransactionRepository` → SQLite.
+
+## MVC
+
+| Letter | Where | What it is |
+|---|---|---|
+| **M**odel | `src/domain/` + `src/repositories/` | Entities with rules (`Account.debit`, `Charge.markPaid`) and data access |
+| **V**iew | `src/views/` | Layout, components and pages in Hono JSX, rendered on the server |
+| **C**ontroller | `src/controllers/` | Bridge between HTTP and services (API in JSON, screens in HTML) |
+
+The **services** sit between the Controller and the Model: it's the
+[Service Layer](https://martinfowler.com/eaaCatalog/serviceLayer.html) pattern.
+
+## SOLID in practice
+
+| Principle | Where to see it |
+|---|---|
+| **S** — single responsibility | Controller without rules, Repository without rules, Service without HTTP. E.g.: `ChargeApiController` only passes on to `ChargeService`. |
+| **O** — open/closed | Fees by strategy: `src/services/fees/`. New payment method = new `FeeCalculator` class registered in `fees/index.ts`, without touching `ChargeService`. |
+| **L** — substitution | The in-memory repositories in `tests/fakes/` fulfill the same interfaces as SQLite; the services work the same with both. |
+| **I** — small interfaces | One interface per repository (`ICustomerRepository`, `IChargeRepository`...), only with what's used. |
+| **D** — dependency inversion | Services receive **interfaces** in the constructor. Only `src/container.ts` knows the concrete classes. |
+
+## Folder map
+
+```
+src/
+  server.ts          starts the server (reads .env, runs migrations, builds the app)
+  app.ts             creates Hono: static files, JSX layout, routes, error handling
+  container.ts       "composition root": repositories → services → controllers (manual injection)
+  config/            env.ts (validates .env), fees.ts (fictional fee table)
+  domain/            entities, value objects (Money, Document, PixKeyValue), enums, errors
+  repositories/      interfaces/ (contracts) and sqlite/ (SQL implementations)
+  services/          business rules; fees/ holds the fee strategies
+  controllers/       api/ (JSON) and web/ (pages)
+  routes/            api.routes.ts and web.routes.ts
+  validators/        Zod schemas for the API and for the screens' forms
+  middlewares/       errorHandler (error → HTTP), session (demo sign-in) and locale (language)
+  views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
+  i18n/              languages (pt-BR, en): typed dictionaries, error translation
+  agents/            agents (summary and statement chat) + LLM clients + prompts
+  analytics/         IAnalyticsTracker + ConsoleTracker
+  database/          connection, migrations, reset and seed
+public/styles/       tokens.css, base.css, components.css, transitions.css
+tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
+```
+
+## Money and ledger
+
+- **Money is always integer cents** (`amountCents`). The `Money` value object rejects fractions and negatives.
+  Formatting in reais only happens in the View (`views/format.ts`). [Money](https://martinfowler.com/eaaCatalog/money.html) pattern.
+- **Only `LedgerService` changes balance.** Each movement updates `accounts.balance_cents` and inserts a line into
+  `transactions` inside **one** SQL transaction (`IUnitOfWork` → `db.transaction(...)`,
+  [docs](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md#transactionfunction---function)).
+- **The ledger is immutable**: there's no UPDATE/DELETE on `transactions` (database triggers refuse them). To correct = to reverse
+  (a new `REVERSAL` transaction). The `REVERSED` status is computed at read time.
+- **Income/expense kind (`kind`)**: each entry says what it was — income (`INCOME_KINDS`: salary, sale...)
+  or expense (`EXPENSE_KINDS`: rent, sale fee...), in `domain/enums.ts`. The screen shows the name from the
+  language dictionary; `description` keeps only the free-text detail (item, Pix message).
+- **Idempotency**: every POST that moves money requires the `Idempotency-Key` header. The same key returns the same
+  result without duplicating ([reference](https://docs.stripe.com/api/idempotent_requests)).
+
+## Balance summary agent
+
+```
+BalanceSummaryAgent
+  ├── BalanceInsightsService  → ALL the numbers (figures): balance, inflows, outflows, categories...
+  ├── ILlmClient              → only the TEXT
+  │     ├── AnthropicLlmClient   Claude with tool use (get_balance, get_period_summary, list_top_transactions)
+  │     └── MockLlmClient        template; default (AGENT_MODE=mock) and backup on any failure
+  └── guardrails              accountId fixed in code, read-only tools, no personal data
+                              to the model, at most 4 sentences, 20 s deadline with fallback to the mock
+```
+
+The agent's prompt lives in `src/agents/prompts/balance-summary.md`.
+
+## Statement agent (chat)
+
+```
+StatementChatAgent   (Statement's "Chat" tab and POST /api/agent/statement-chat)
+  ├── IChatRepository          saved conversation (agent_conversations / agent_messages tables)
+  ├── StatementToolbox         statement reads via BalanceInsightsService (searchTransactions adds everything up)
+  ├── IChatLlmClient           only the TEXT
+  │     ├── AnthropicChatLlmClient   Claude with tool use: search_transactions, get_balance, get_period_summary
+  │     └── MockChatLlmClient        "demo mode": understands simple questions by keywords
+  └── guardrails               session account, read-only tools (input validated with Zod),
+                               no personal data to the model, at most 5 sentences, deadline + fallback
+```
+
+The tool use loop is the same in both agents (`src/agents/anthropicToolLoop.ts`).
+The prompt lives in `src/agents/prompts/statement-chat.md`.
+Claude tool use: https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview
+
+## Languages (Portuguese and English)
+
+```
+mp_locale cookie ──▶ localeMiddleware ──▶ c.get('i18n') = { locale, t, fmt }
+                                              │
+              ┌───────────────────────────────┼──────────────────────────────┐
+        components (useI18n)        controllers (titles, notices,      agents (locale in the request:
+        texts and money/dates       errors by code)                    mock template / language
+                                                                       line in the system prompt)
+```
+
+- Dictionaries in `src/i18n/messages/`: Portuguese defines the `Messages` type; English must have the same
+  keys (`typecheck` flags a missing translation).
+- PT | EN button in the header → `POST /idioma` stores the cookie and goes back to the same screen.
+- Errors: the screens translate by the error `code` (`src/i18n/errors.ts`); the API stays in Portuguese.
+- Money and dates: `createFormatter(locale)` in `views/format.ts` ("R$ 1.234,56" / "R$1,234.56").
+
+## Screens (SSR)
+
+- Hono JSX renders everything on the server ([docs](https://hono.dev/docs/guides/jsx)); HTML forms work without
+  JavaScript, with the **POST → redirect → GET** pattern (reloading the page doesn't repeat the action).
+- Demo sign-in by cookie (`middlewares/session.ts`); the screens only access the session's account.
+- Page transitions with View Transitions in CSS (`public/styles/transitions.css`), turned off with
+  `prefers-reduced-motion`.
+
+## Analytics
+
+Services fire `object_action` events (`account_created`, `pix_sent`, `charge_paid`...) via `IAnalyticsTracker`.
+Today they go to the console (`ConsoleTracker`); to use Amplitude or Braze, just create another implementation and swap it
+in `container.ts`. Properties never carry CPF, email, name or phone.
+
+## Prepared for product phase 2 (not implemented)
+
+| Idea | Where it would go |
+|---|---|
+| **Receivable** (receivables per installment, D+1/D+30, anticipation) | New entity + `ReceivableService`. In `ChargeService.pay`, instead of crediting the gross right away (D+0), create one receivable per installment; a job would settle each one on its date. The fee strategy already varies by installments. |
+| **SavingsBox** (savings "little box") | New entity with its own balance; saving/withdrawing would be two atomic entries via `LedgerService` (new types, e.g., `SAVINGS_IN`/`SAVINGS_OUT`). |
+
+Both follow the same path: new migration → entity → repository interface → SQLite implementation →
+service → controller → routes → tests.
