@@ -40,6 +40,13 @@ const envShape = z.object({
     }),
   /** Most workspaces (users' databases) kept at once. A new user past this gets a "full" page. */
   MAX_WORKSPACES: z.coerce.number().int().positive().default(30),
+  /** Local test sign-in (skips Google). Empty = off. Only on a loopback http address, never with GOOGLE_CLIENT_ID. */
+  DEV_LOGIN_EMAIL: z
+    .string()
+    .default('')
+    .transform((value) => value.trim().toLowerCase()),
+  /** Most AI questions (summary + chat) per workspace per day, in São Paulo time. Used only with AGENT_MODE=llm. */
+  AGENT_DAILY_LIMIT: z.coerce.number().int().positive().default(30),
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   /** OpenAI API key. With it (and/or ANTHROPIC_API_KEY) and AGENT_MODE=llm, the agents can use OpenAI. */
@@ -80,6 +87,15 @@ function isWebAddress(value: string): boolean {
   }
 }
 
+/** The parsed URL, or null when the value is not a URL. */
+function parseUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
 /** True when the value is an https address (the scheme is case-insensitive). False for '' or anything unparseable. */
 export function isHttpsUrl(value: string): boolean {
   if (value === '') return false;
@@ -90,17 +106,52 @@ export function isHttpsUrl(value: string): boolean {
   }
 }
 
+/** The rules of the local test sign-in: its address, the loopback address, and no Google at the same time. */
+function checkDevLogin(value: Env, ctx: z.RefinementCtx<Env>): void {
+  if (value.DEV_LOGIN_EMAIL === '') return;
+  const domainSuffix = `@${value.ALLOWED_EMAIL_DOMAIN}`;
+  const onDomain = value.DEV_LOGIN_EMAIL.endsWith(domainSuffix) && value.DEV_LOGIN_EMAIL.length > domainSuffix.length;
+  if (!onDomain) {
+    ctx.addIssue({ code: 'custom', path: ['DEV_LOGIN_EMAIL'], message: 'DEV_LOGIN_EMAIL must be an address of ALLOWED_EMAIL_DOMAIN' });
+  }
+  if (value.GOOGLE_CLIENT_ID !== '') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['DEV_LOGIN_EMAIL'],
+      message: 'DEV_LOGIN_EMAIL cannot be used together with GOOGLE_CLIENT_ID',
+    });
+  }
+  for (const name of ['WORKSPACES_DIR', 'PUBLIC_URL'] as const) {
+    if (value[name] === '') {
+      ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when DEV_LOGIN_EMAIL is set` });
+    }
+  }
+  const publicUrl = value.PUBLIC_URL === '' ? null : parseUrl(value.PUBLIC_URL);
+  const isLoopbackHttp = publicUrl?.protocol === 'http:' && LOOPBACK_NAMES.has(publicUrl.hostname);
+  if (value.PUBLIC_URL !== '' && !isLoopbackHttp) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PUBLIC_URL'],
+      message: 'PUBLIC_URL must be http://localhost or http://127.0.0.1 when DEV_LOGIN_EMAIL is set',
+    });
+  }
+}
+
+/** The host names of this computer, for the local test sign-in. */
+const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1']);
+
 /** The full rule set: the shape above, plus the rules that link settings. */
 const envSchema = envShape.superRefine((value, ctx) => {
   // The messages name the setting only, never its value.
   // A public address without sign-in would open the whole app on that host, so it is refused.
-  if (value.PUBLIC_URL !== '' && value.GOOGLE_CLIENT_ID === '') {
+  if (value.PUBLIC_URL !== '' && value.GOOGLE_CLIENT_ID === '' && value.DEV_LOGIN_EMAIL === '') {
     ctx.addIssue({
       code: 'custom',
       path: ['PUBLIC_URL'],
-      message: 'PUBLIC_URL requires GOOGLE_CLIENT_ID (web mode needs sign-in)',
+      message: 'PUBLIC_URL requires GOOGLE_CLIENT_ID or DEV_LOGIN_EMAIL (web mode needs sign-in)',
     });
   }
+  checkDevLogin(value, ctx);
   if (value.WORKSPACES_DIR !== '' && value.WORKSPACE_SECRET.length < WORKSPACE_SECRET_MIN_LENGTH) {
     ctx.addIssue({
       code: 'custom',

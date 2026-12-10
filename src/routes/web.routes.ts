@@ -23,14 +23,14 @@ import {
   statementQuerySchema,
 } from '../validators/web.validators.ts';
 
-export function createWebRoutes(controllers: WebControllers): Hono<WebEnv> {
+export function createWebRoutes(controllers: WebControllers, options: { webMode: boolean } = { webMode: false }): Hono<WebEnv> {
   const web = new Hono<WebEnv>();
   const { auth, maybeAuth, session, events, home, statement, pix, charges, cards, agent, welcome } = controllers;
   const withId = validate('param', idParamSchema);
   const withIdempotencyKey = validate('form', idempotencyFormSchema);
 
   // Public
-  web.get('/entrar', (c) => session.showLogin(c));
+  web.get('/entrar', (c) => session.showLogin(c, options.webMode));
   web.post('/entrar', validate('form', loginFormSchema), (c) => session.login(c, c.req.valid('form').customerId));
   web.post('/sair', maybeAuth, (c) => session.logout(c));
   web.post('/idioma', maybeAuth, validate('form', localeFormSchema), (c) => {

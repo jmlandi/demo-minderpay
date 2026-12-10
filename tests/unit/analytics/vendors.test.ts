@@ -171,7 +171,7 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     await wiring.shutdown();
 
     expect(sent).toHaveLength(0);
-    expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor)).toEqual(['braze', 'airbridge']);
+    expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor).filter((v) => v !== undefined)).toEqual(['braze', 'airbridge']);
   });
 
   it('with Braze and AirBridge keys but DRY_RUN on (default), still sends nothing', async () => {
@@ -210,6 +210,6 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     await wiring.shutdown();
 
     expect(sent.map((s) => s.url)).toEqual(['https://rest.iad-01.braze.com/users/track']);
-    expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor)).toEqual(['airbridge']);
+    expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor).filter((v) => v !== undefined)).toEqual(['airbridge']);
   });
 });

@@ -228,6 +228,12 @@ With `GOOGLE_CLIENT_ID` set, `server.ts` builds `gatedApp.ts` instead of the mai
 - A session lasts 12 hours and is held in memory (at most 500). A restart signs everyone out.
 - The ID token is not checked by signature, because it comes straight from Google's token endpoint over TLS (OIDC Core 3.1.3.7).
 
+## Admin panel (`src/admin`, web mode)
+
+`/admin` is the page a signed-in analyst lands on. `adminRoutes.tsx` checks the session (no session: 302 to `/auth/login`), then renders four tabs with `AdminPages.tsx`: overview, keys (`/admin/chaves`), database (`/admin/banco`) and a link to the demo. `AdminService.ts` does the work for the panel's actions (save keys, clear keys, reset, delete, sweep) on top of the registry and the analytics hub. `keySchemas.ts` validates the keys form: the Braze endpoint must match `https://rest.<zone>.braze.(com|eu)`, the AirBridge app name and package use fixed patterns, and an empty field keeps the current value. Secret fields are password inputs rendered empty; the page shows only a mask. The keys live in `AnalyticsHub` (one `WorkspaceAnalytics` per workspace), never on disk. `onSignOut` drops them, and `WorkspaceRegistry`'s `onDelete` hook drops them on delete. Reset keeps them. The daily AI cap is `DailyQuota` (`src/agents/DailyQuota.ts`), wrapped around the agent clients by `QuotaLlmClient.ts`; it counts only with `AGENT_MODE=llm`. `admin.css` is the dark theme: a sidebar from 900 px, top tabs below it.
+
+Local test sign-in: `POST /auth/dev` (in `authRoutes.tsx`) creates a session for `DEV_LOGIN_EMAIL`. It answers 404 unless the address is loopback and Google is off.
+
 ## Prepared for product phase 2 (not implemented)
 
 | Idea | Where it would go |

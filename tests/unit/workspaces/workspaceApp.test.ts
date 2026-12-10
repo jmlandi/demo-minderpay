@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLlmClient, DEFAULT_AGENT_CONFIG, type AgentConfig } from '../../../src/agents/createLlmClient.ts';
 import { IN_MEMORY, openDatabase, type DatabaseConnection } from '../../../src/database/connection.ts';
 import type { IQuoteSource } from '../../../src/quotes/IQuoteSource.ts';
+import { AnalyticsHub } from '../../../src/workspaces/AnalyticsHub.ts';
 import { createWorkspaceApp } from '../../../src/workspaces/workspaceApp.ts';
 import type { WorkspaceApp } from '../../../src/workspaces/WorkspaceRegistry.ts';
 
@@ -25,8 +26,16 @@ function fakeQuoteSource(): IQuoteSource {
   return { fetchQuotes: async () => [{ text: FAKE_QUOTE, author: 'Test Author' }] };
 }
 
+const KEY = 'a'.repeat(32);
+
 function freshWorkspace(db: DatabaseConnection): WorkspaceApp {
-  return createWorkspaceApp(db, { allowedHosts: [HOST], agent: AGENT, quoteSource: fakeQuoteSource() });
+  return createWorkspaceApp(db, KEY, {
+    allowedHosts: [HOST],
+    agent: AGENT,
+    quoteSource: fakeQuoteSource(),
+    hub: new AnalyticsHub(),
+    dailyLimit: 30,
+  });
 }
 
 /** Signs in as the first seeded person and returns the session cookie. */

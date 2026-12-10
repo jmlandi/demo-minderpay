@@ -12,6 +12,8 @@ import { createGatedApp } from '../../src/auth/gatedApp.ts';
 import { GoogleOidcClient } from '../../src/auth/GoogleOidcClient.ts';
 import { SessionStore } from '../../src/auth/SessionStore.ts';
 import { createQuoteSource } from '../../src/quotes/createQuoteSource.ts';
+import { AnalyticsHub } from '../../src/workspaces/AnalyticsHub.ts';
+import { AdminService } from '../../src/admin/AdminService.ts';
 import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
 
@@ -72,19 +74,30 @@ function fakeGoogleFetch(): typeof fetch {
 }
 
 /** Builds the gate with a real workspace registry in the temporary folder. */
-function setup(options: { publicUrl?: string; secure?: boolean; maxWorkspaces?: number } = {}) {
+function setup(options: { publicUrl?: string; secure?: boolean; maxWorkspaces?: number; webMode?: boolean } = {}) {
   const publicUrl = options.publicUrl ?? WEB_URL;
   const secure = options.secure ?? true;
   const allowedHosts = [...LOOPBACK, new URL(publicUrl).hostname];
   const sessions = new SessionStore({ now: () => NOW });
+  const hub = new AnalyticsHub();
   const registry = new WorkspaceRegistry({
     dir,
     secret: SECRET,
     maxWorkspaces: options.maxWorkspaces,
     now: () => NOW,
-    createApp: (db) =>
-      createWorkspaceApp(db, { allowedHosts, agent: AGENT, quoteSource: createQuoteSource('local'), secureCookies: secure }),
+    createApp: (db, key) =>
+      createWorkspaceApp(db, key, {
+        allowedHosts,
+        agent: AGENT,
+        quoteSource: createQuoteSource('local'),
+        hub,
+        dailyLimit: 30,
+        secureCookies: secure,
+        webMode: options.webMode ?? false,
+      }),
+    onDelete: (key) => hub.drop(key),
   });
+  const admin = new AdminService({ registry, hub, log: () => undefined });
   registries.push(registry);
   const oidc = new GoogleOidcClient({
     clientId: CLIENT_ID,
@@ -94,7 +107,17 @@ function setup(options: { publicUrl?: string; secure?: boolean; maxWorkspaces?: 
     fetch: fakeGoogleFetch(),
     now: () => NOW,
   });
-  const app = createGatedApp({ registry, sessions, oidc, allowedHosts, secureCookies: secure, domain: 'minders.io', publicUrl });
+  const app = createGatedApp({
+    registry,
+    sessions,
+    oidc,
+    admin,
+    dailyLimit: 30,
+    allowedHosts,
+    secureCookies: secure,
+    domain: 'minders.io',
+    publicUrl,
+  });
   const get = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) =>
     app.request(path, { ...init, headers: { host: new URL(publicUrl).host, ...init.headers } });
   return { app, get, sessions, publicUrl };
@@ -180,11 +203,11 @@ describe('gate: sign-in flow', () => {
     expect(line).toContain('Max-Age=600');
   });
 
-  it('a good callback starts a session, sends the browser to the workspace, and the workspace answers', async () => {
+  it('a good callback starts a session, sends the browser to the admin panel, and the workspace answers', async () => {
     const gate = setup();
     const { callback } = await signIn(gate);
     expect(callback.status).toBe(302);
-    expect(callback.headers.get('location')).toBe('/');
+    expect(callback.headers.get('location')).toBe('/admin');
     const auth = cookieLine(callback, 'mp_auth') ?? '';
     expect(auth).toContain('HttpOnly');
     expect(auth).toContain('Secure');
@@ -193,6 +216,9 @@ describe('gate: sign-in flow', () => {
     expect(auth).toContain('Max-Age=43200');
 
     const sessionId = cookieValue(callback, 'mp_auth') ?? '';
+    const panel = await gate.get('/admin', { headers: { cookie: `mp_auth=${sessionId}`, accept: 'text/html' } });
+    expect(panel.status).toBe(200);
+
     const home = await gate.get('/', { headers: { cookie: `mp_auth=${sessionId}`, accept: 'text/html' } });
     expect(home.status).toBe(302);
     expect(home.headers.get('location')).toBe('/entrar');
@@ -299,6 +325,42 @@ describe('gate: logout and CSRF', () => {
 
     const after = await gate.get('/', { headers: { cookie: `mp_auth=${sessionId}`, accept: 'text/html' } });
     expect(after.headers.get('location')).toBe('/auth/login');
+  });
+});
+
+describe('gate: the /entrar sign-out form ends the Google session', () => {
+  it('shows the panel link and the "Sair da conta" form in web mode', async () => {
+    const gate = setup({ webMode: true });
+    const { callback } = await signIn(gate);
+    const sessionId = cookieValue(callback, 'mp_auth') ?? '';
+    const html = await (await gate.get('/entrar', { headers: { cookie: `mp_auth=${sessionId}` } })).text();
+    expect(html).toContain('href="/admin"');
+    expect(html).toContain('<form method="post" action="/auth/logout">');
+    expect(html).toContain('Sair da conta');
+  });
+
+  it('posting that form really ends the session: old cookie, /, /admin, /entrar and the session store all refuse it', async () => {
+    const gate = setup({ webMode: true });
+    const { callback } = await signIn(gate);
+    const sessionId = cookieValue(callback, 'mp_auth') ?? '';
+    expect(gate.sessions.get(sessionId)).not.toBeNull();
+
+    // The browser sends the form POST with its own origin and the session cookie.
+    const out = await gate.get('/auth/logout', {
+      method: 'POST',
+      headers: { origin: WEB_URL, cookie: `mp_auth=${sessionId}` },
+    });
+    expect(out.status).toBe(302);
+    expect(out.headers.get('location')).toBe('/auth/login');
+    expect(cookieLine(out, 'mp_auth')).toMatch(/Max-Age=0/);
+    expect(gate.sessions.get(sessionId)).toBeNull();
+
+    const cookie = { cookie: `mp_auth=${sessionId}` };
+    expect((await gate.get('/', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
+    expect((await gate.get('/admin', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
+    expect((await gate.get('/entrar', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
+    const api = await gate.get('/api/health', { headers: { ...cookie, accept: 'application/json' } });
+    expect(api.status).toBe(401);
   });
 });
 

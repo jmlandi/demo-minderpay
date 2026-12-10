@@ -1,0 +1,219 @@
+/*
+ * What it is: the look of the admin panel (/admin): dark, one sidebar on wide screens, top tabs on phones.
+ * Why it exists: the analyst's screens. No inline styles and no scripts, so the page works under the strict CSP.
+ * Used by: admin/AdminPages.tsx (linked after the shared stylesheets).
+ */
+
+.m-admin {
+  background: var(--m-black);
+  color: var(--m-white);
+  min-height: 100vh;
+  margin: 0;
+}
+
+.m-admin__shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100vh;
+}
+
+.m-admin__sidebar {
+  background: var(--m-black-soft);
+  border-bottom: 1px solid var(--m-line);
+  padding: 12px 16px;
+}
+
+.m-admin__brand {
+  font-family: var(--m-font-display);
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.m-admin__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-admin__tab {
+  color: var(--m-white);
+  text-decoration: none;
+  padding: 8px 14px;
+  border-radius: var(--m-radius-pill);
+  border: 1px solid var(--m-line);
+  font-family: var(--m-font-text);
+}
+
+.m-admin__tab--active {
+  background: var(--m-lavender);
+  color: var(--m-black);
+  border-color: var(--m-lavender);
+}
+
+.m-admin__main {
+  padding: 20px 16px 40px;
+  max-width: 1040px;
+  width: 100%;
+}
+
+.m-admin__header {
+  margin-bottom: 16px;
+}
+
+.m-admin__who {
+  font-family: var(--m-font-mono);
+  font-size: 0.9rem;
+  color: var(--m-white);
+  opacity: 0.75;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.m-admin__notice {
+  border-radius: var(--m-radius-card);
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}
+
+.m-admin__notice--ok {
+  background: var(--m-mint);
+  color: var(--m-black);
+}
+
+.m-admin__notice--error {
+  background: var(--m-coral);
+  color: var(--m-black);
+}
+
+.m-admin__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.m-admin__card,
+.m-admin__panel {
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius-card);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.m-admin__card-title,
+.m-admin__panel-title {
+  font-family: var(--m-font-display);
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
+
+.m-admin__value {
+  font-family: var(--m-font-text);
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.m-admin__text {
+  font-family: var(--m-font-text);
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+.m-admin__pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: var(--m-radius-pill);
+  font-family: var(--m-font-mono);
+  font-size: 0.85rem;
+  border: 1px solid var(--m-line);
+}
+
+.m-admin__pill--ativo {
+  background: var(--m-mint);
+  color: var(--m-black);
+  border-color: var(--m-mint);
+}
+
+.m-admin__pill--simulacao {
+  background: var(--m-lavender);
+  color: var(--m-black);
+  border-color: var(--m-lavender);
+}
+
+.m-admin__pill--sem_chave {
+  color: var(--m-white);
+  opacity: 0.7;
+}
+
+.m-admin__form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.m-admin__field {
+  display: grid;
+  gap: 4px;
+  font-family: var(--m-font-text);
+}
+
+.m-admin__field input,
+.m-admin__field select {
+  background: var(--m-black);
+  color: var(--m-white);
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  min-width: 0;
+}
+
+.m-admin__hint {
+  opacity: 0.65;
+  font-family: var(--m-font-mono);
+  font-size: 0.8rem;
+}
+
+.m-admin__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--m-font-text);
+}
+
+.m-admin .m-button {
+  justify-self: start;
+}
+
+.m-admin .m-button--ghost {
+  background: transparent;
+  color: var(--m-white);
+  border: 1px solid var(--m-line);
+}
+
+.m-admin .m-button--danger {
+  background: var(--m-coral);
+  color: var(--m-black);
+  border: 1px solid var(--m-coral);
+}
+
+/* Wide screens: sidebar on the left, three KPI cards per row. */
+@media (min-width: 900px) {
+  .m-admin__shell {
+    grid-template-columns: 220px 1fr;
+  }
+
+  .m-admin__sidebar {
+    border-bottom: none;
+    border-right: 1px solid var(--m-line);
+    padding: 24px 16px;
+  }
+
+  .m-admin__nav {
+    flex-direction: column;
+  }
+
+  .m-admin__grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

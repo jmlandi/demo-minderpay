@@ -168,3 +168,28 @@ describe('WorkspaceRegistry: list and last-used time', () => {
     expect(Math.abs(statSync(path).mtimeMs - clock)).toBeLessThan(2000);
   });
 });
+
+describe('WorkspaceRegistry: onDelete hook', () => {
+  it('runs on delete and deleteByKey with the key, but not on reset', () => {
+    const removed: string[] = [];
+    const reg = new WorkspaceRegistry({
+      dir,
+      secret: SECRET,
+      createApp: countingApp,
+      onDelete: (key) => removed.push(key),
+    });
+    const key = reg.keyFor(ANA);
+
+    reg.open(ANA);
+    reg.reset(ANA);
+    expect(removed).toEqual([]);
+
+    reg.delete(ANA);
+    expect(removed).toEqual([key]);
+
+    reg.open(ANA);
+    reg.deleteByKey(key);
+    expect(removed).toEqual([key, key]);
+    expect(existsSync(join(dir, `${key}.db`))).toBe(false);
+  });
+});

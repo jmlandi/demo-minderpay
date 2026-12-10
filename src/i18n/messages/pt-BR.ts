@@ -114,6 +114,8 @@ export const ptBR = {
     emptyAfter: 'e recarregue a página.',
     individual: 'Pessoa física',
     merchant: 'Lojista',
+    panel: 'Painel',
+    signOutAccount: 'Sair da conta',
   },
   home: {
     title: 'Início',

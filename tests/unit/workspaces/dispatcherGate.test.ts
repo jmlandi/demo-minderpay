@@ -14,7 +14,7 @@ function registryRefusing(refused: string): Pick<WorkspaceRegistry, 'open'> {
   return {
     open: (email: string) => {
       if (email === refused) throw new WorkspaceLimitError();
-      return { key: email, app: { fetch: () => new Response('workspace') } };
+      return { key: email, db: null as never, app: { fetch: () => new Response('workspace') } };
     },
   } as Pick<WorkspaceRegistry, 'open'>;
 }

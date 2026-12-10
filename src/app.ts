@@ -27,6 +27,8 @@ export interface AppOptions {
   allowedHosts?: readonly string[];
   /** true = our cookies carry the Secure attribute (the https web deployment). Default false (local mode). */
   secureCookies?: boolean;
+  /** true = web mode (sign-in with Google or the local test sign-in): /entrar shows the panel link and sign-out. */
+  webMode?: boolean;
 }
 
 /** Builds and returns the app ready to receive requests. */
@@ -64,7 +66,7 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   );
 
   app.route('/api', createApiRoutes(container.api));
-  app.route('/', createWebRoutes(container.web));
+  app.route('/', createWebRoutes(container.web, { webMode: options.webMode ?? false }));
 
   app.notFound(notFoundHandler);
   app.onError(errorHandler);

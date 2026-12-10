@@ -49,7 +49,9 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | `GOOGLE_CLIENT_ID` | *(empty)* | Google OAuth client id | Empty = local mode, exactly as before. Set = web mode: Google sign-in, one workspace per user, and `DATABASE_PATH` is not opened. See "Login Google (modo web)". |
 | `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret | Required with `GOOGLE_CLIENT_ID`. Never shown in logs or errors. |
 | `PUBLIC_URL` | *(empty)* | `https://` or `http://` address | Required with `GOOGLE_CLIENT_ID`. The address people use, without a trailing slash. Its host is allowed by the host check, and an `https://` value turns on the Secure flag for cookies. |
+| `DEV_LOGIN_EMAIL` | *(empty)* | An address of `ALLOWED_EMAIL_DOMAIN` | Local test sign-in: `/auth/login` shows a button that signs in as this address, without Google. Only works with `PUBLIC_URL` on `http://localhost` or `http://127.0.0.1`, and it is refused together with `GOOGLE_CLIENT_ID`. Leave it empty on any public deployment. |
 | `ALLOWED_EMAIL_DOMAIN` | `minders.io` | A domain name | Only verified Google accounts of this domain can sign in. Lowercased on load. |
+| `AGENT_DAILY_LIMIT` | `30` | Positive integer | Most AI questions (balance summary and chat) per workspace per day, counted in São Paulo time. Used only with `AGENT_MODE=llm`. The count restarts when the app restarts or the workspace is reset. |
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Claude model used by both agents when `AGENT_MODE=llm`. |
@@ -102,6 +104,21 @@ WORKSPACE_SECRET=at-least-32-random-characters-here
 
 Sessions live in memory for 12 hours. A restart signs everyone out. Without `GOOGLE_CLIENT_ID`, the app runs in local mode as before.
 
+After sign-in, the browser opens the admin panel at `/admin`. There each person sees the status of their demo, pastes their own Amplitude, Braze and AirBridge keys (masked, never shown again), turns on "Enviar de verdade" (send for real), resets or deletes their demo database, and opens the demo at `/`. Keys live in memory only: they are dropped on sign-out, on delete and on restart.
+
+### Testar o modo web localmente
+
+To try web mode on your computer without Google, set these four lines in `.env` (the address is an example; it must end in `ALLOWED_EMAIL_DOMAIN`):
+
+```
+DEV_LOGIN_EMAIL=analista@minders.io
+PUBLIC_URL=http://localhost:3000
+WORKSPACES_DIR=./data/workspaces
+WORKSPACE_SECRET=at-least-32-random-characters-here
+```
+
+Then run `npm run dev:web` and open `http://localhost:3000/auth/login`. The button "Entrar (modo teste local)" signs you in. This test sign-in is refused with `GOOGLE_CLIENT_ID` set, and on any address other than loopback.
+
 ## Analytics
 
 The app records page views, clicks, transfers, transactions, card and account actions, and agent usage, without
@@ -116,6 +133,7 @@ any vendor autocapture. With the default dry run, each event is printed in the t
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the server, reloading on every change |
+| `npm run dev:web` | The same server, for trying web mode with `DEV_LOGIN_EMAIL` (see "Testar o modo web localmente") |
 | `npm run build` / `npm start` | Generates `dist/` and runs the compiled version |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm test` | Runs the tests (Vitest) |
