@@ -10,6 +10,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { createI18n, type I18n } from '../i18n/index.ts';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '../i18n/locales.ts';
+import { secureCookieFlag } from './secureCookies.ts';
 
 const LOCALE_COOKIE = 'mp_locale';
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
@@ -36,7 +37,13 @@ export function localeMiddleware(): MiddlewareHandler {
 
 /** Stores the chosen language (not personal data; lasts one year). */
 export function saveLocale(c: Context, locale: Locale): void {
-  setCookie(c, LOCALE_COOKIE, locale, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: ONE_YEAR_SECONDS });
+  setCookie(c, LOCALE_COOKIE, locale, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: ONE_YEAR_SECONDS,
+    secure: secureCookieFlag(c),
+  });
 }
 
 /** Language kit of the request (with the default, if the middleware didn't run — e.g., unit tests). */

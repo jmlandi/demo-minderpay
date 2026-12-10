@@ -45,6 +45,11 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | `DATABASE_PATH` | `./data/app.db` | Any file path | SQLite database file. Created automatically (folder included) the first time it's opened. |
 | `WORKSPACES_DIR` | *(empty)* | A folder path | Off when empty: the app uses `DATABASE_PATH` only. With a folder, each user gets their own database file there, created with the demo data on first use. Workspaces unused for 3 days are deleted, or after 1 day when more than 5 exist. |
 | `WORKSPACE_SECRET` | *(empty)* | A secret of at least 32 characters | Required when `WORKSPACES_DIR` is set. It keys the file names, so keep it private. Changing it makes existing workspaces unreachable (the sweeper removes them later). Never shown in logs or errors. |
+| `MAX_WORKSPACES` | `30` | Positive integer | Most user workspaces at once. A new user past the limit sees the "demo is full" page (503). Existing users are not affected. |
+| `GOOGLE_CLIENT_ID` | *(empty)* | Google OAuth client id | Empty = local mode, exactly as before. Set = web mode: Google sign-in, one workspace per user, and `DATABASE_PATH` is not opened. See "Login Google (modo web)". |
+| `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret | Required with `GOOGLE_CLIENT_ID`. Never shown in logs or errors. |
+| `PUBLIC_URL` | *(empty)* | `https://` or `http://` address | Required with `GOOGLE_CLIENT_ID`. The address people use, without a trailing slash. Its host is allowed by the host check, and an `https://` value turns on the Secure flag for cookies. |
+| `ALLOWED_EMAIL_DOMAIN` | `minders.io` | A domain name | Only verified Google accounts of this domain can sign in. Lowercased on load. |
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Claude model used by both agents when `AGENT_MODE=llm`. |
@@ -77,6 +82,25 @@ With both keys, the 50% rate is a constant in code (`OPENAI_SHARE` in `src/agent
 `.env` is in `.gitignore`: never commit your API key.
 
 On macOS or Linux, run `chmod 600 .env` so only your user can read it.
+
+### Login Google (modo web)
+
+Web mode is for a public demo: only verified Google accounts of `ALLOWED_EMAIL_DOMAIN` can use it, and each person gets their own workspace. It needs `WORKSPACES_DIR` and `WORKSPACE_SECRET` too.
+
+1. In Google Cloud Console, create an OAuth client of type **Web application**.
+2. Add the authorized redirect URI: `${PUBLIC_URL}/auth/callback` (for example `https://demo-pay.example.com/auth/callback`).
+3. Set the OAuth consent screen user type to **Internal** (only your Google Workspace accounts can sign in).
+4. Put the values in `.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_URL`, `WORKSPACES_DIR`, `WORKSPACE_SECRET`.
+
+```
+GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-secret
+PUBLIC_URL=https://demo-pay.example.com
+WORKSPACES_DIR=./data/workspaces
+WORKSPACE_SECRET=at-least-32-random-characters-here
+```
+
+Sessions live in memory for 12 hours. A restart signs everyone out. Without `GOOGLE_CLIENT_ID`, the app runs in local mode as before.
 
 ## Analytics
 

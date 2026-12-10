@@ -10,6 +10,7 @@ import type { Account } from '../domain/entities/Account.ts';
 import type { Customer } from '../domain/entities/Customer.ts';
 import type { AccountService } from '../services/AccountService.ts';
 import type { CustomerService } from '../services/CustomerService.ts';
+import { secureCookieFlag } from './secureCookies.ts';
 
 const SESSION_COOKIE = 'mp_customer';
 const MAX_ACCOUNTS_PER_LOOKUP = 50;
@@ -33,12 +34,13 @@ export function startSession(c: Context, customerId: string): void {
     sameSite: 'Lax',
     path: '/',
     maxAge: ONE_WEEK_SECONDS,
+    secure: secureCookieFlag(c),
   });
 }
 
 /** Deletes the cookie ("Sign out"). */
 export function endSession(c: Context): void {
-  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  deleteCookie(c, SESSION_COOKIE, { path: '/', secure: secureCookieFlag(c) });
 }
 
 /**

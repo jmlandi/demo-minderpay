@@ -5,7 +5,7 @@
  */
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
-import { createWorkspaceDispatcher } from '../../../src/workspaces/dispatcher.ts';
+import { createWorkspaceDispatcher } from '../../../src/workspaces/dispatcher.tsx';
 import type { WorkspaceRegistry } from '../../../src/workspaces/WorkspaceRegistry.ts';
 
 /** A fake registry whose workspaces answer with the email they were opened for. */
