@@ -3,8 +3,8 @@
  * Why it exists: the agents collect what happened while answering and hand it over at the end. Where it goes
  *   (Amplitude, dry run, nowhere) is decided in analyticsWiring.ts. It is kept apart from IAnalyticsTracker,
  *   which records product events (pix_sent...), so that event list does not change.
- * Used by: BalanceSummaryAgent, StatementChatAgent and anthropicToolLoop (fill the recorder);
- *   implemented by AmplitudeAgentTelemetry and NoopAgentTelemetry.
+ * Used by: BalanceSummaryAgent and StatementChatAgent (create the recorder), the routed clients (note the attempt),
+ *   and the Claude and OpenAI tool loops (fill the recorder); implemented by AmplitudeAgentTelemetry and NoopAgentTelemetry.
  */
 
 export interface ModelCallRecord {
@@ -23,10 +23,20 @@ export interface ToolCallRecord {
   success: boolean;
 }
 
-/** Collects what happened during one turn. The agent creates it; the Anthropic tool loop fills it. */
+/** Collects what happened during one turn. The agent creates it; the routed client and the tool loops fill it. */
 export class AgentTurnRecorder {
   readonly modelCalls: ModelCallRecord[] = [];
   readonly toolCalls: ToolCallRecord[] = [];
+  /**
+   * Provider and model the turn was sent to. Set before the call, so a fallback that happens before the model
+   * reports anything (a deadline, for example) is still labelled with the right provider.
+   */
+  attempt: { provider: string; model: string } | null = null;
+
+  /** Notes which provider and model this turn is sent to. */
+  noteAttempt(provider: string, model: string): void {
+    this.attempt = { provider, model };
+  }
 
   /** Notes one call to the model. */
   recordModelCall(call: ModelCallRecord): void {
@@ -46,13 +56,15 @@ export interface AgentTurn {
   accountId: string;
   /** Groups the calls of one conversation. Chat: the conversation id. Summary: a new id per request. */
   sessionId: string;
+  /** true when this turn is the whole session (a summary): the session is ended right after it. Chat: false, the idle timeout ends it. */
+  endsSession: boolean;
   /** Who wrote the final text. */
   source: 'llm' | 'mock';
   /** Total time of the turn, in ms. */
   latencyMs: number;
   /** Model and tool calls made while answering (empty in demo mode). */
   recorder: AgentTurnRecorder;
-  /** Error type when Claude failed and the template answered; null otherwise. */
+  /** Error type when the LLM failed and the template answered; null otherwise. */
   fallbackErrorType: string | null;
 }
 

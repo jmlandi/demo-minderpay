@@ -22,15 +22,20 @@ const NO_PROVIDER = 'No LLM provider is configured.';
 export class RoutedLlmClient implements ILlmClient {
   readonly source = 'llm';
 
+  /**
+   * @param models model id per provider, reported to telemetry when a call is attempted.
+   */
   constructor(
     private readonly clients: Partial<Record<LlmProvider, ILlmClient>>,
     private readonly router: LlmRouter,
+    private readonly models: Partial<Record<LlmProvider, string>> = {},
   ) {}
 
   async summarize(request: SummaryRequest): Promise<string> {
     const provider = this.router.choose(null);
     const client = provider ? this.clients[provider] : undefined;
-    if (!client) throw new Error(NO_PROVIDER);
+    if (!provider || !client) throw new Error(NO_PROVIDER);
+    request.recorder?.noteAttempt(provider, this.models[provider] ?? '');
     return client.summarize(request);
   }
 }
@@ -39,10 +44,14 @@ export class RoutedLlmClient implements ILlmClient {
 export class RoutedChatLlmClient implements IChatLlmClient {
   readonly source = 'llm';
 
+  /**
+   * @param models model id per provider, reported to telemetry when a call is attempted.
+   */
   constructor(
     private readonly clients: Partial<Record<LlmProvider, IChatLlmClient>>,
     private readonly router: LlmRouter,
     private readonly store: ConversationProviderStore,
+    private readonly models: Partial<Record<LlmProvider, string>> = {},
   ) {}
 
   async reply(request: ChatRequest): Promise<string> {
@@ -52,6 +61,7 @@ export class RoutedChatLlmClient implements IChatLlmClient {
     if (!provider || !client) throw new Error(NO_PROVIDER);
     // Saved before the call, so a failed answer doesn't draw a different provider on the next question.
     if (provider !== stored) this.store.setConversationProvider(request.conversationId, provider);
+    request.recorder?.noteAttempt(provider, this.models[provider] ?? '');
     return client.reply(request);
   }
 }

@@ -64,7 +64,7 @@ export function createLlmClient(config: AgentConfig): ILlmClient {
   if (providers.includes('openai')) {
     clients.openai = new OpenAiLlmClient(new OpenAiHttpTransport(config.openai.apiKey), config.openai.model);
   }
-  return new RoutedLlmClient(clients, new LlmRouter(providers));
+  return new RoutedLlmClient(clients, new LlmRouter(providers), modelsOf(config));
 }
 
 /** Statement writer. The conversation's provider is kept in the store (the chat repository). */
@@ -79,7 +79,12 @@ export function createChatLlmClient(config: AgentConfig, store: ConversationProv
   if (providers.includes('openai')) {
     clients.openai = new OpenAiChatLlmClient(new OpenAiHttpTransport(config.openai.apiKey), config.openai.model, prompt);
   }
-  return new RoutedChatLlmClient(clients, new LlmRouter(providers), store);
+  return new RoutedChatLlmClient(clients, new LlmRouter(providers), store, modelsOf(config));
+}
+
+/** Model id per provider, so telemetry names the model that was asked for, even when the call fails. */
+function modelsOf(config: AgentConfig): Partial<Record<LlmProvider, string>> {
+  return { anthropic: config.anthropic.model, openai: config.openai.model };
 }
 
 function anthropicSdk(settings: ProviderSettings): Anthropic {

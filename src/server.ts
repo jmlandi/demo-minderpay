@@ -31,7 +31,6 @@ const analytics = createAnalyticsWiring({
     appName: env.AIRBRIDGE_APP_NAME,
     packageName: env.AIRBRIDGE_PACKAGE_NAME,
   },
-  model: env.ANTHROPIC_MODEL,
 });
 const container = createContainer({
   db,

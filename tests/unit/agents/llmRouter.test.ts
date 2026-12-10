@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RoutedChatLlmClient, type ConversationProviderStore } from '../../../src/agents/RoutedLlmClient.ts';
+import { AgentTurnRecorder } from '../../../src/analytics/AgentTelemetry.ts';
+import { RoutedChatLlmClient, RoutedLlmClient, type ConversationProviderStore } from '../../../src/agents/RoutedLlmClient.ts';
 import { LlmRouter, OPENAI_SHARE } from '../../../src/agents/llmRouter.ts';
 import type { IChatLlmClient } from '../../../src/agents/IChatLlmClient.ts';
+import type { ILlmClient } from '../../../src/agents/ILlmClient.ts';
 import type { LlmProvider } from '../../../src/domain/llmProvider.ts';
 
 /** A random source that returns the values in order, then keeps repeating the last one. */
@@ -94,5 +96,48 @@ describe('RoutedChatLlmClient', () => {
   it('throws when no provider is configured', async () => {
     const client = new RoutedChatLlmClient({}, new LlmRouter([]), memoryStore());
     await expect(client.reply(request)).rejects.toThrow('No LLM provider is configured.');
+  });
+
+  it('notes the provider and model before the call, so telemetry can label a later failure', async () => {
+    const recorder = new AgentTurnRecorder();
+    const client = new RoutedChatLlmClient(
+      { openai: fakeChat('openai') },
+      new LlmRouter(['openai']),
+      memoryStore(),
+      { openai: 'gpt-4.1-mini' },
+    );
+    await client.reply({ ...request, recorder });
+
+    expect(recorder.attempt).toEqual({ provider: 'openai', model: 'gpt-4.1-mini' });
+  });
+
+  it('keeps the attempt when the provider call fails', async () => {
+    const recorder = new AgentTurnRecorder();
+    const failing: IChatLlmClient = {
+      source: 'llm',
+      reply: async () => {
+        throw new Error('boom');
+      },
+    };
+    const client = new RoutedChatLlmClient(
+      { anthropic: failing },
+      new LlmRouter(['anthropic']),
+      memoryStore(),
+      { anthropic: 'claude-haiku-5-5' },
+    );
+    await expect(client.reply({ ...request, recorder })).rejects.toThrow('boom');
+
+    expect(recorder.attempt).toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5' });
+  });
+});
+
+describe('RoutedLlmClient', () => {
+  it('notes the drawn provider and model on the summary call', async () => {
+    const summary: ILlmClient = { source: 'llm', summarize: async () => 'resumo' };
+    const recorder = new AgentTurnRecorder();
+    const client = new RoutedLlmClient({ openai: summary }, new LlmRouter(['openai']), { openai: 'gpt-4.1-mini' });
+
+    expect(await client.summarize({ recorder } as never)).toBe('resumo');
+    expect(recorder.attempt).toEqual({ provider: 'openai', model: 'gpt-4.1-mini' });
   });
 });

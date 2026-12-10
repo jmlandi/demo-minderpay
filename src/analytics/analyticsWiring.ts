@@ -32,8 +32,6 @@ export interface AnalyticsOptions {
   };
   braze: { apiKey: string; endpoint: string };
   airbridge: { apiToken: string; appName: string; packageName: string };
-  /** Claude model id, reported on the LLM calls. */
-  model: string;
   /** Sends the vendor requests; tests replace it. Defaults to fetch. */
   post?: HttpPost;
   /** Where dry-run lines go; defaults to console.log. */
@@ -56,7 +54,6 @@ export function createAnalyticsWiring({
   amplitude,
   braze,
   airbridge,
-  model,
   post,
   log,
 }: AnalyticsOptions): AnalyticsWiring {
@@ -100,7 +97,8 @@ export function createAnalyticsWiring({
   return {
     tracker: new CompositeTracker([amplitudeTracker, brazeTracker, airbridgeTracker]),
     // Dry run when the AI key is empty: the SDK prints the agent events instead of sending them.
-    telemetry: new AmplitudeAgentTelemetry(ai, 'anthropic', model),
+    // The provider and model of each turn come from the turn itself, so Claude and OpenAI are labelled correctly.
+    telemetry: new AmplitudeAgentTelemetry(ai),
     shutdown: async () => {
       await Promise.all([
         amplitudeClient.flush().promise,

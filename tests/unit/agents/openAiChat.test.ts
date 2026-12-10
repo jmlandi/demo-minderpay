@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AgentTurnRecorder } from '../../../src/analytics/AgentTelemetry.ts';
 import {
   OpenAiHttpError,
   OpenAiHttpTransport,
@@ -132,6 +133,73 @@ describe('OpenAiHttpTransport', () => {
     expect(error).toBeInstanceOf(OpenAiHttpError);
     expect((error as OpenAiHttpError).status).toBe(401);
     expect((error as Error).message).not.toContain('secret echo');
+  });
+});
+
+describe('runOpenAiToolLoop recording', () => {
+  const withUsage = (completion: OpenAiCompletion, promptTokens: number, completionTokens: number): OpenAiCompletion => ({
+    ...completion,
+    usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens },
+  });
+
+  it('records each OpenAI call (tokens) and each tool call (success)', async () => {
+    const { transport } = scriptedTransport([
+      withUsage(toolCallsFor('search_transactions', { text: 'uber' }), 412, 37),
+      withUsage(stopWith('Você gastou R$ 42,40.'), 500, 20),
+    ]);
+    const recorder = new AgentTurnRecorder();
+    await runOpenAiToolLoop({
+      transport,
+      model: 'gpt-4.1-mini',
+      system: 'sys',
+      tools,
+      messages,
+      runTool: () => ({ total: 'R$ 42,40' }),
+      recorder,
+    });
+
+    expect(recorder.modelCalls.map((call) => [call.provider, call.model, call.inputTokens, call.outputTokens, call.errorType])).toEqual([
+      ['openai', 'gpt-4.1-mini', 412, 37, null],
+      ['openai', 'gpt-4.1-mini', 500, 20, null],
+    ]);
+    expect(recorder.toolCalls).toEqual([expect.objectContaining({ name: 'search_transactions', success: true })]);
+  });
+
+  it('records a failed call with its error type, then rethrows', async () => {
+    const failing: OpenAiTransport = {
+      createCompletion: async () => {
+        throw new OpenAiHttpError(429);
+      },
+    };
+    const recorder = new AgentTurnRecorder();
+    await expect(
+      runOpenAiToolLoop({ transport: failing, model: 'gpt-4.1-mini', system: 'sys', tools, messages, runTool: () => ({}), recorder }),
+    ).rejects.toThrow(OpenAiHttpError);
+
+    expect(recorder.modelCalls).toEqual([
+      expect.objectContaining({ provider: 'openai', model: 'gpt-4.1-mini', inputTokens: 0, errorType: 'OpenAiHttpError' }),
+    ]);
+  });
+
+  it('records a failing tool as an unsuccessful tool call and sends the error back', async () => {
+    const { transport } = scriptedTransport([
+      toolCallsFor('search_transactions', { text: 'uber' }),
+      stopWith('Não consegui buscar.'),
+    ]);
+    const recorder = new AgentTurnRecorder();
+    await runOpenAiToolLoop({
+      transport,
+      model: 'gpt-4.1-mini',
+      system: 'sys',
+      tools,
+      messages,
+      runTool: () => {
+        throw new Error('falhou');
+      },
+      recorder,
+    });
+
+    expect(recorder.toolCalls).toEqual([expect.objectContaining({ name: 'search_transactions', success: false })]);
   });
 });
 
