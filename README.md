@@ -115,6 +115,7 @@ Follow a real request, for example **sending a Pix**:
 
 Then read:
 
+- `AGENTS.md` — the rules for anyone changing the code (layers, design, git, definition of done).
 - `docs/ARCHITECTURE.md` — layers, SOLID, ledger, agent.
 - `docs/GLOSSARY.md` — Pix, MDR, settlement, reversal, idempotency...
 - `docs/DECISIONS.md` — every choice made and why.
