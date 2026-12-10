@@ -22,6 +22,10 @@ describe('brand SVGs', () => {
     }
   });
 
+  it('has no badge shapes (they were removed from the welcome page)', () => {
+    expect(svgFiles.some((file) => /badge-/.test(file))).toBe(false);
+  });
+
   for (const file of svgFiles) {
     it(`${file.slice(BRAND_DIR.length + 1)} is a plain shape: no script, event attribute, link or foreignObject`, () => {
       const svg = readFileSync(file, 'utf8');
