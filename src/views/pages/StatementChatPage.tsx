@@ -8,10 +8,10 @@ import type { ChatMessageProps } from '../../domain/entities/ChatMessage.ts';
 import { Button } from '../components/Button.tsx';
 import { Card } from '../components/Card.tsx';
 import { Chip } from '../components/Chip.tsx';
+import { MAX_QUESTION_LENGTH } from '../../validators/limits.ts';
 import { useI18n } from '../useI18n.ts';
 import { StatementTabs } from './StatementPage.tsx';
 
-const MAX_QUESTION_LENGTH = 500;
 
 export interface StatementChatPageProps {
   messages: ChatMessageProps[];

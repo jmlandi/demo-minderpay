@@ -62,7 +62,7 @@ export class StatementChatAgent {
       conversationId,
       question,
       history,
-      toolbox: createStatementToolbox(this.insights, accountId),
+      toolbox: createStatementToolbox(this.insights, accountId, locale),
       locale,
       recorder,
     };
@@ -101,7 +101,7 @@ export class StatementChatAgent {
     request: ChatRequest,
   ): Promise<{ text: string; source: 'llm' | 'mock'; fallbackErrorType: string | null }> {
     try {
-      const text = await withTimeout(this.llm.reply(request), this.timeoutMs);
+      const text = await withTimeout((signal) => this.llm.reply({ ...request, signal }), this.timeoutMs);
       return { text, source: this.llm.source, fallbackErrorType: null };
     } catch (error) {
       const errorType = errorTypeOf(error);

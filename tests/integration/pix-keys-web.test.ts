@@ -9,7 +9,7 @@ import { createTestApp } from './testApp.ts';
 function createBrowser(app: ReturnType<typeof createTestApp>['app']) {
   let cookie = '';
   async function send(method: 'GET' | 'POST', path: string, form?: Record<string, string>) {
-    const headers: Record<string, string> = cookie ? { cookie } : {};
+    const headers: Record<string, string> = cookie ? { cookie, host: 'localhost:3000' } : { host: 'localhost:3000' };
     if (form) headers['content-type'] = 'application/x-www-form-urlencoded';
     const response = await app.request(path, { method, headers, body: form ? new URLSearchParams(form) : undefined });
     const setCookie = response.headers.get('set-cookie');

@@ -8,6 +8,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { createAnalyticsWiring } from './analytics/analyticsWiring.ts';
 import { loadEnv } from './config/env.ts';
+import { allowedHostsFor } from './middlewares/hostGuard.ts';
 import { createContainer } from './container.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
@@ -42,10 +43,12 @@ const container = createContainer({
     openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
   },
 });
-const app = createApp(container);
+const app = createApp(container, { allowedHosts: allowedHostsFor(env.HOST) });
 
-const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`Minders Pay running at http://localhost:${info.port}`);
+const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
+  // IPv6 addresses need brackets in a URL.
+  const address = info.family === 'IPv6' ? `[${info.address}]` : info.address;
+  console.log(`Minders Pay running at http://${address}:${info.port}`);
 });
 
 // Send the queued vendor requests before the process stops.

@@ -1,5 +1,5 @@
 {
-  // Configuração do TypeScript usada pelo editor, pelo `npm run typecheck` e pelos testes.
+  // TypeScript configuration used by the editor, `npm run typecheck` and the tests.
   "compilerOptions": {
     "target": "ES2023",
     "module": "nodenext",

@@ -1,5 +1,5 @@
 {
-  // Configuração só para gerar o JavaScript de produção em dist/ (`npm run build`).
+  // Configuration only for generating the production JavaScript in dist/ (`npm run build`).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,

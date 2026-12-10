@@ -21,7 +21,7 @@ describe('GET /api/health', () => {
 
   it('the "Sign in as…" screen is server-rendered HTML', async () => {
     const { app } = createTestApp();
-    const response = await app.request('/entrar');
+    const response = await app.request('/entrar', { headers: { host: 'localhost:3000' } });
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('<!DOCTYPE html>');
   });

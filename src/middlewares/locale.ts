@@ -13,6 +13,10 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '../i18n/locales.ts';
 
 const LOCALE_COOKIE = 'mp_locale';
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
+/** Control characters (0x00-0x1F, 0x7F) and backslashes: refused in a return path (decision 138). */
+const UNSAFE_RETURN_CHARS = /[\u0000-\u001f\u007f\\]/;
+/** Stand-in origin used only to parse the return path; never sent anywhere. */
+const RETURN_ORIGIN = 'http://local';
 
 /** Teaches Hono that `c.get('i18n')` exists on every route. Docs: https://hono.dev/docs/api/context#contextvariablemap */
 declare module 'hono' {
@@ -45,6 +49,14 @@ export function i18nOf(c: Context): I18n {
  * "//site.com", "https://..." or "/\\site" become "/" (avoids redirecting outside the app).
  */
 export function safeReturnPath(raw: string | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
-  return raw;
+  if (!raw || !raw.startsWith('/') || UNSAFE_RETURN_CHARS.test(raw)) return '/';
+  let target: URL;
+  try {
+    target = new URL(raw, RETURN_ORIGIN);
+  } catch {
+    return '/';
+  }
+  // A browser drops tabs and newlines inside a redirect target, and "/\\host" reads as "//host": the URL must stay on our origin.
+  if (target.origin !== RETURN_ORIGIN) return '/';
+  return `${target.pathname}${target.search}`;
 }

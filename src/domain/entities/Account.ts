@@ -124,14 +124,19 @@ export class Account {
     this.setBalance(this.props.balance.add(amount));
   }
 
+  /** Money can only go out (balance or card) while the account is ACTIVE; blocked and closed ones are rejected. */
+  ensureActive(): void {
+    if (this.props.status !== 'ACTIVE') {
+      throw new BusinessRuleError('ACCOUNT_NOT_ACTIVE', 'A conta precisa estar ativa para movimentar saídas.');
+    }
+  }
+
   /**
    * Takes an amount from the balance. Requires an active account and enough balance (the balance never goes negative).
    * Just like `credit`, only LedgerService should call it.
    */
   debit(amount: Money): void {
-    if (this.props.status !== 'ACTIVE') {
-      throw new BusinessRuleError('ACCOUNT_NOT_ACTIVE', 'A conta precisa estar ativa para movimentar saídas.');
-    }
+    this.ensureActive();
     if (this.props.balance.isLessThan(amount)) {
       throw new InsufficientFundsError();
     }

@@ -21,7 +21,7 @@ export class AnthropicLlmClient implements ILlmClient {
   ) {}
 
   /** Asks for the summary. Errors (network, refusal, too many rounds) bubble up so the agent falls back to the mock. */
-  async summarize({ period, question, toolbox, locale, recorder }: SummaryRequest): Promise<string> {
+  async summarize({ period, question, toolbox, locale, recorder, signal }: SummaryRequest): Promise<string> {
     return runToolLoop({
       client: this.client,
       model: this.model,
@@ -30,6 +30,7 @@ export class AnthropicLlmClient implements ILlmClient {
       messages: [{ role: 'user', content: buildSummaryUserMessage(period, question) }],
       runTool: (name, input) => runTool(toolbox, name, input),
       recorder,
+      signal,
     });
   }
 }

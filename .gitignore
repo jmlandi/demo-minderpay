@@ -1,21 +1,21 @@
 # =====================================================================
-# Minders Pay — o que NÃO vai para o repositório
+# Minders Pay — what does NOT go into the repository
 # =====================================================================
 
-# --- Dependências e build -------------------------------------------
+# --- Dependencies and build -------------------------------------------
 node_modules/
 dist/
 *.tsbuildinfo
 
-# --- Segredos e configuração local ----------------------------------
-# .env tem a ANTHROPIC_API_KEY: nunca versionar. O .env.example (sem segredos) fica.
+# --- Secrets and local configuration ----------------------------------
+# .env holds the ANTHROPIC_API_KEY: never commit it. .env.example (no secrets) stays.
 .env
 .env.*
 !.env.example
 
-# --- Banco SQLite local ----------------------------------------------
-# O banco é recriado com `npm run db:reset && npm run db:seed`.
-# A pasta data/ fica no repositório só por causa do .gitkeep.
+# --- Local SQLite database ----------------------------------------------
+# The database is recreated with `npm run db:reset && npm run db:seed`.
+# The data/ folder is in the repository only because of .gitkeep.
 data/*
 !data/.gitkeep
 *.db
@@ -25,7 +25,7 @@ data/*
 *.sqlite
 *.sqlite3
 
-# --- Testes e cobertura -----------------------------------------------
+# --- Tests and coverage -----------------------------------------------
 coverage/
 .vitest-cache/
 
@@ -34,10 +34,10 @@ logs/
 *.log
 npm-debug.log*
 
-# --- Ferramentas locais -----------------------------------------------
-# Configurações pessoais do Claude Code (as compartilhadas, .claude/settings.json, podem ir)
+# --- Local tools -----------------------------------------------
+# Personal Claude Code settings (the shared ones, .claude/settings.json, may be committed)
 .claude/settings.local.json
-# Editores
+# Editors
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
@@ -45,11 +45,11 @@ npm-debug.log*
 *.swp
 *~
 
-# --- Sistema operacional ----------------------------------------------
+# --- Operating system ----------------------------------------------
 .DS_Store
 Thumbs.db
 Desktop.ini
 
-# --- Temporários --------------------------------------------------------
+# --- Temporary files --------------------------------------------------------
 tmp/
 *.tmp

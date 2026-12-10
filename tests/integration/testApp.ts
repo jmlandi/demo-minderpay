@@ -23,7 +23,7 @@ export function createTestApp() {
    * Pass `idempotencyKey` on routes that move money.
    */
   async function request(method: string, path: string, body?: unknown, idempotencyKey?: string) {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { host: 'localhost:3000' };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
     const response = await app.request(path, {

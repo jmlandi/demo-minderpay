@@ -24,7 +24,7 @@ export class AnthropicChatLlmClient implements IChatLlmClient {
    * Sends the history (only the texts of previous messages) + the current question.
    * No account id, name, document, email or phone goes into the message.
    */
-  async reply({ question, history, toolbox, locale, recorder }: ChatRequest): Promise<string> {
+  async reply({ question, history, toolbox, locale, recorder, signal }: ChatRequest): Promise<string> {
     return runToolLoop({
       client: this.client,
       model: this.model,
@@ -36,6 +36,7 @@ export class AnthropicChatLlmClient implements IChatLlmClient {
       ],
       runTool: (name, input) => runStatementTool(toolbox, name, input, locale),
       recorder,
+      signal,
     });
   }
 }

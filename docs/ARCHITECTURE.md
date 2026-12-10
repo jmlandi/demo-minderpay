@@ -66,7 +66,7 @@ src/
   controllers/       api/ (JSON) and web/ (pages)
   routes/            api.routes.ts and web.routes.ts
   validators/        Zod schemas for the API and for the screens' forms
-  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language) and pageView (analytics)
+  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language), pageView (analytics) and hostGuard (allowed Host names; `app.ts` also sets the security headers)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
@@ -98,7 +98,9 @@ tests/               unit/ (domain and services with fakes) and integration/ (ro
 BalanceSummaryAgent
   ├── BalanceInsightsService  → ALL the numbers (figures): balance, inflows, outflows, categories...
   ├── ILlmClient              → only the TEXT
+  │     ├── RoutedLlmClient      picks one of the below per call (see "Choosing the LLM")
   │     ├── AnthropicLlmClient   Claude with tool use (get_balance, get_period_summary, list_top_transactions)
+  │     ├── OpenAiLlmClient      OpenAI with the same tools (openAiChat.ts)
   │     └── MockLlmClient        template; default (AGENT_MODE=mock) and backup on any failure
   └── guardrails              accountId fixed in code, read-only tools, no personal data
                               to the model, at most 4 sentences, 20 s deadline with fallback to the mock
@@ -113,7 +115,9 @@ StatementChatAgent   (Statement's "Chat" tab and POST /api/agent/statement-chat)
   ├── IChatRepository          saved conversation (agent_conversations / agent_messages tables)
   ├── StatementToolbox         statement reads via BalanceInsightsService (searchTransactions adds everything up)
   ├── IChatLlmClient           only the TEXT
+  │     ├── RoutedChatLlmClient      uses the provider saved on the conversation (see "Choosing the LLM")
   │     ├── AnthropicChatLlmClient   Claude with tool use: search_transactions, get_balance, get_period_summary
+  │     ├── OpenAiChatLlmClient      OpenAI with the same tools (openAiChat.ts)
   │     └── MockChatLlmClient        "demo mode": understands simple questions by keywords
   └── guardrails               session account, read-only tools (input validated with Zod),
                                no personal data to the model, at most 5 sentences, deadline + fallback

@@ -1,0 +1,9 @@
+# What it is: findings the secret scan (gitleaks) must skip, one exact fingerprint per line
+#   (commit:file:rule:line), so a real secret anywhere else still fails CI.
+# Why it exists: these two are known false alarms in past commits, and history is never rewritten.
+# Used by: the "Secret scan" job in .github/workflows/ci.yml and a local `gitleaks git` run.
+
+# Fake Braze key in a test (`braze-secret-key-123`): it checks that keys are never logged.
+fe9cc3307c56e2841a4e1d0c5a3388ec8ed2a721:tests/unit/analytics/debugMode.test.ts:generic-api-key:12
+# Idempotency-Key example in the API samples (`deposito-joana-0001`), not a credential.
+493d6194e5fe3cd9e7999dc09b59af85f76bd8da:docs/api.http:generic-api-key:66
