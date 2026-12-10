@@ -5,8 +5,9 @@
  *   inline style attributes).
  * Timeline (page total 2s; every step uses var(--m-ease) and fill-mode both):
  *   the shapes scene fades in 0-400ms; quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s
- *   goes home (the default page transition). Each shape crosses the sharp window once inside the 2s: it comes out
- *   of the blurred area, is sharp for a moment, and goes back.
+ *   goes home (the default page transition). Each shape moves along one straight line, linearly, from a point in
+ *   the blur to another point in the blur. On the way it crosses the sharp window beside the quote, never behind
+ *   it: the paths are chosen so no shape box touches the quote text (checked in tests and in the browser).
  * Layers: the scene (z 0) and the glass (z 1) are siblings of the quote (z 2), never its parents. No transform or
  *   filter on any ancestor of the fixed layers, or backdrop-filter sees nothing. Shapes animate transform only;
  *   blur radii never animate.
@@ -44,8 +45,10 @@
   animation: m-welcome-scene-in 400ms var(--m-ease) 0ms both;
 }
 
-/* Each shape is centred on the screen (left and top 50%, pulled back by half its size). Its base transform is its
-   rest spot; the drift keyframes move it through the centre and out the other side. */
+/* Each shape is centred on the screen (left and top 50%, pulled back by half its size). --rx/--ry is its rest spot
+   (reduced motion: no animation, so it stays there). The drift runs from --x0/--y0 to --x2/--y2, linearly, and back.
+   Positions are in vw/vh so the paths scale with the screen. Each path was checked (1512x866): no shape box touches
+   the quote text at any time, and at each sample time at most two shapes are inside the sharp window. */
 .m-welcome__shape {
   position: absolute;
   top: 50%;
@@ -54,18 +57,17 @@
   height: auto;
   margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
   will-change: transform;
-  transform: translate(var(--rx), var(--ry));
-  animation: m-welcome-drift var(--dur) var(--m-ease) var(--delay) infinite alternate;
+  transform: translate(var(--rx), var(--ry)) rotate(0deg);
+  animation: m-welcome-drift var(--dur) linear var(--delay) infinite alternate;
 }
 
-/* One set of values per shape. The negative delay puts each shape's pass through the centre at a different time
-   (at 0.6s to 1.8s), so the shapes do not all cross at once. Durations are 5-6s, so each drift is slow. */
-.m-welcome__shape--1 { --size: 240px; --rx: -34vw; --ry: -26vh; --x0: -34vw; --y0: -26vh; --x2: 32vw; --y2: 22vh; --rot: 120deg; --dur: 6s; --delay: -2.4s; }
-.m-welcome__shape--2 { --size: 200px; --rx: 36vw; --ry: -20vh; --x0: 36vw; --y0: -20vh; --x2: -30vw; --y2: 26vh; --rot: -90deg; --dur: 5s; --delay: -1.1s; }
-.m-welcome__shape--3 { --size: 180px; --rx: -30vw; --ry: 30vh; --x0: -30vw; --y0: 30vh; --x2: 34vw; --y2: -28vh; --rot: 180deg; --dur: 6s; --delay: -2.2s; }
-.m-welcome__shape--4 { --size: 480px; --rx: 40vw; --ry: 36vh; --x0: 40vw; --y0: 36vh; --x2: -40vw; --y2: -36vh; --rot: 60deg; --dur: 6s; --delay: -1.2s; }
-.m-welcome__shape--5 { --size: 110px; --rx: -30vw; --ry: 8vh; --x0: -30vw; --y0: 8vh; --x2: 30vw; --y2: -10vh; --rot: 90deg; --dur: 5s; --delay: -1.3s; }
-.m-welcome__shape--6 { --size: 130px; --rx: 30vw; --ry: 34vh; --x0: 30vw; --y0: 34vh; --x2: -34vw; --y2: -30vh; --rot: -60deg; --dur: 6s; --delay: -2s; }
+/* One straight lane per shape, with its own speed and start offset (durations 2.5-3s, delays 0 to -0.6s). */
+.m-welcome__shape--1 { --size: 240px; --x0: 16.01vw; --y0: 7.84vh; --x2: 36.09vw; --y2: -23.42vh; --rx: 17.19vw; --ry: -10.62vh; --rot: 120deg; --dur: 2.5s; --delay: -0.3s; }
+.m-welcome__shape--2 { --size: 200px; --x0: 24.88vw; --y0: -13.12vh; --x2: 16.57vw; --y2: 14.32vh; --rx: 19.97vw; --ry: 19.05vh; --rot: -90deg; --dur: 2.9s; --delay: -0.2s; }
+.m-welcome__shape--3 { --size: 180px; --x0: -9.69vw; --y0: 43.14vh; --x2: -22.37vw; --y2: -9.49vh; --rx: 6.61vw; --ry: -31.06vh; --rot: 180deg; --dur: 2.7s; --delay: -0.1s; }
+.m-welcome__shape--4 { --size: 480px; --x0: 34.39vw; --y0: -25.4vh; --x2: 29.1vw; --y2: 30.02vh; --rx: 34.39vw; --ry: -25.4vh; --rot: 60deg; --dur: 3s; --delay: -0.3s; }
+.m-welcome__shape--5 { --size: 110px; --x0: 9.8vw; --y0: -5.56vh; --x2: 33.13vw; --y2: 2.03vh; --rx: -16.53vw; --ry: 23.09vh; --rot: 90deg; --dur: 2.9s; --delay: -0.4s; }
+.m-welcome__shape--6 { --size: 130px; --x0: 25.44vw; --y0: -11.21vh; --x2: 7.28vw; --y2: 32.94vh; --rx: 16.07vw; --ry: 13.16vh; --rot: -60deg; --dur: 2.9s; --delay: -0.5s; }
 
 /* Glass: fixed over the scene and under the quote. Each layer has its own blur; the clear window is in the middle. */
 .m-welcome__glass {
@@ -80,12 +82,13 @@
   inset: 0;
 }
 
-/* Heavy blur outside a soft oval around the quote. The oval stays clear, so the quote sits in a sharp window. */
+/* Heavy blur over the whole screen, except a clear oval in the middle (26% by 20% of the screen). The quote and the
+   shapes that cross beside it are sharp inside the oval; the soft edge runs from 80% to 100% of the oval's radius. */
 .m-welcome__blur--heavy {
   -webkit-backdrop-filter: blur(40px) saturate(140%);
   backdrop-filter: blur(40px) saturate(140%);
-  -webkit-mask-image: radial-gradient(ellipse 38% 30% at 50% 50%, transparent 80%, #000 100%);
-  mask-image: radial-gradient(ellipse 38% 30% at 50% 50%, transparent 80%, #000 100%);
+  -webkit-mask-image: radial-gradient(ellipse 26% 20% at 50% 50%, transparent 80%, #000 100%);
+  mask-image: radial-gradient(ellipse 26% 20% at 50% 50%, transparent 80%, #000 100%);
 }
 
 /* Light blur on one diagonal band. */
@@ -147,9 +150,9 @@
   to   { opacity: 1; }
 }
 
-/* Transform only. The shape goes from its off-screen start, through the centre at 50%, to its off-screen end. */
+/* Transform only, two keyframes, linear: the shape moves in a straight line from its start point to its end point
+   and back (alternate). No easing, so it never lingers at one spot. */
 @keyframes m-welcome-drift {
-  0% { transform: translate(var(--x0), var(--y0)) rotate(0deg); }
-  50% { transform: translate(0, 0) rotate(var(--rot)); }
-  100% { transform: translate(var(--x2), var(--y2)) rotate(calc(var(--rot) * 2)); }
+  from { transform: translate(var(--x0), var(--y0)) rotate(0deg); }
+  to { transform: translate(var(--x2), var(--y2)) rotate(var(--rot)); }
 }
