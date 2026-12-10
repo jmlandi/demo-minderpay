@@ -72,7 +72,8 @@ src/
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
   analytics/         trackingPlan (every event), GovernedTracker (check + routing), one tracker per provider, agent telemetry, analyticsWiring (dry run or live)
-  database/          connection, migrations, reset, seed and seedHistory (the 90-day story)
+  database/          connection, migrations, reset, seed (CLI), seedDemo (the demo data), seedHistory (the 90-day story), files (delete a database and its side files)
+  workspaces/        per-user databases (engine only): WorkspaceRegistry, WorkspaceSweeper, dispatcher, workspaceKey (HMAC file names), workspaceApp (setup of one workspace)
 public/styles/       tokens.css, base.css, components.css, transitions.css
 public/js/track.js   click tracking (the app works without it)
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
@@ -212,6 +213,10 @@ Each turn sends `[Agent] User Message` (metadata only, no question text), its to
 flushes, so the events leave the app without waiting for shutdown. A one-shot summary also sends `[Agent] Session End`
 (`endsSession`), so its session closes. A chat session stays open until the SDK's idle timeout. `server.ts` flushes
 the AI client on SIGINT and SIGTERM through `analytics.shutdown()`.
+
+## Per-user workspaces (engine only)
+
+With `WORKSPACES_DIR` set, each user gets their own SQLite file. The file name is the first 32 hex characters of an HMAC-SHA256 of the trimmed, lowercased email, keyed with `WORKSPACE_SECRET` (`workspaces/workspaceKey.ts`), so the name shows nothing about the person. `WorkspaceRegistry` opens each file once and keeps the connection; the first open runs the migrations and seeds the demo data (`workspaceApp.ts`). The file's modification time is its last-used time. `WorkspaceSweeper.ts` runs at start and then hourly, and deletes workspaces idle for more than 3 days, or more than 1 day when more than 5 exist. `dispatcher.ts` sends a request to the signed-in user's workspace and answers 401 without a user; it is built and tested but not mounted until the sign-in change. With the folder unset, nothing changes.
 
 ## Prepared for product phase 2 (not implemented)
 

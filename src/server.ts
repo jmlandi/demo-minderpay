@@ -13,6 +13,9 @@ import { createContainer } from './container.ts';
 import { createQuoteSource } from './quotes/createQuoteSource.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
+import { createWorkspaceApp } from './workspaces/workspaceApp.ts';
+import { WorkspaceRegistry } from './workspaces/WorkspaceRegistry.ts';
+import { startSweeper } from './workspaces/WorkspaceSweeper.ts';
 
 const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
@@ -49,6 +52,17 @@ const app = createApp(container, { allowedHosts: allowedHostsFor(env.HOST) });
 // Loads the welcome page quotes in the background, so the first sign-in does not wait for the API.
 container.services.quotes.warm();
 
+// Per-user workspaces: off unless WORKSPACES_DIR is set. They are built here but not mounted yet (the sign-in comes in a later change).
+const workspaces =
+  env.WORKSPACES_DIR === ''
+    ? null
+    : new WorkspaceRegistry({
+        dir: env.WORKSPACES_DIR,
+        secret: env.WORKSPACE_SECRET,
+        createApp: (db) => createWorkspaceApp(db, { allowedHosts: allowedHostsFor(env.HOST) }),
+      });
+const sweeper = workspaces ? startSweeper(workspaces) : null;
+
 const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
   // IPv6 addresses need brackets in a URL.
   const address = info.family === 'IPv6' ? `[${info.address}]` : info.address;
@@ -59,6 +73,8 @@ const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     server.close();
+    sweeper?.stop();
+    workspaces?.closeAll();
     analytics.shutdown().finally(() => process.exit(0));
   });
 }

@@ -43,6 +43,8 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | `PORT` | `3000` | Positive integer | HTTP port of the local server. Change it to run two instances side by side. |
 | `HOST` | `127.0.0.1` | An IP address or host name | Who can reach the app. `127.0.0.1`: this computer only. `0.0.0.0`: **exposes it to your whole network**, where anyone can move demo money, read statements and use your LLM key, because the API has no sign-in. Requests must also use one of these host names: `localhost`, `127.0.0.1`, `[::1]` or this value; others get 403. |
 | `DATABASE_PATH` | `./data/app.db` | Any file path | SQLite database file. Created automatically (folder included) the first time it's opened. |
+| `WORKSPACES_DIR` | *(empty)* | A folder path | Off when empty: the app uses `DATABASE_PATH` only. With a folder, each user gets their own database file there, created with the demo data on first use. Workspaces unused for 3 days are deleted, or after 1 day when more than 5 exist. |
+| `WORKSPACE_SECRET` | *(empty)* | A secret of at least 32 characters | Required when `WORKSPACES_DIR` is set. It keys the file names, so keep it private. Changing it makes existing workspaces unreachable (the sweeper removes them later). Never shown in logs or errors. |
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Claude model used by both agents when `AGENT_MODE=llm`. |
