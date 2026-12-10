@@ -46,7 +46,7 @@ export function i18nOf(c: Context): I18n {
 
 /**
  * Where to go back to after switching language. Only accepts internal paths ("/extrato?aba=..."):
- * "//site.com", "https://..." or "/\\site" become "/" (avoids redirecting outside the app).
+ * "//site.com", "https://...", "/\\site" or "/.//site" become "/" (avoids redirecting outside the app).
  */
 export function safeReturnPath(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || UNSAFE_RETURN_CHARS.test(raw)) return '/';

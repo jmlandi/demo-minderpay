@@ -21,15 +21,15 @@ import { createStatementToolbox } from './statementTools.ts';
 const MAX_SENTENCES = 5;
 /** How many previous messages go as context to the model (5 questions + 5 answers). */
 const CONTEXT_MESSAGES = 10;
+/** Sent in place of a demo-mode answer, because demo answers name real counterparties. */
+const MOCK_ANSWER_PLACEHOLDER = '(demo answer omitted)';
 /** How many messages the screen shows. */
 const DISPLAY_MESSAGES = 50;
 export const DEFAULT_CHAT_TIMEOUT_MS = 20_000;
-/** Demo answers name real counterparties, so the live model gets this placeholder for them instead. */
-const DEMO_CONTEXT_PLACEHOLDER = '(earlier answer from demo mode, not shown)';
 
 /** What the live model may see of a stored message as context. */
 function contextContent(message: ChatMessage): string {
-  return message.role === 'assistant' && message.source === 'mock' ? DEMO_CONTEXT_PLACEHOLDER : message.content;
+  return message.role === 'assistant' && message.source === 'mock' ? MOCK_ANSWER_PLACEHOLDER : message.content;
 }
 
 export class StatementChatAgent {

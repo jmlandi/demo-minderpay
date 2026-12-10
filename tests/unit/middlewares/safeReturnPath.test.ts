@@ -32,6 +32,7 @@ describe('safeReturnPath', () => {
     for (const unsafe of ['/.//attacker.example', '/%2e//attacker.example', '//local//attacker.example']) {
       expect(safeReturnPath(unsafe), unsafe).toBe('/');
     }
+    expect(safeReturnPath('/./extrato?aba=pix')).toBe('/extrato?aba=pix');
   });
 
   it('keeps an encoded tab as plain text on this site', () => {

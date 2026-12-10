@@ -132,7 +132,25 @@ describe('StatementChatAgent', () => {
     expect((await agent.ask(accountId, 'Qual foi meu maior gasto?')).content).toContain('Mercado Central');
     await agent.ask(accountId, 'E o segundo maior?');
 
-    expect(JSON.stringify(requests[1]?.history)).not.toContain('Mercado Central');
+    expect(requests[1]?.history[1]).toEqual({ role: 'assistant', content: '(demo answer omitted)' });
+    const sent = JSON.stringify(requests[1]?.history);
+    for (const name of ['Mercado Central', 'Uber', '99', 'Nuvem Tecnologia']) expect(sent).not.toContain(name);
+  });
+
+  it('keeps an answer from the live model word for word in the history', async () => {
+    const requests: ChatRequest[] = [];
+    const spyLlm: IChatLlmClient = {
+      source: 'llm',
+      reply: async (request) => {
+        requests.push(request);
+        return 'Você gastou R$ 10,00 com café.';
+      },
+    };
+    const { agent, accountId } = setup(spyLlm);
+    await agent.ask(accountId, 'Primeira');
+    await agent.ask(accountId, 'Segunda');
+
+    expect(requests[1]?.history[1]).toEqual({ role: 'assistant', content: 'Você gastou R$ 10,00 com café.' });
   });
 
   it('resposta limitada a 5 frases', async () => {
