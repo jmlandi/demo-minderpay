@@ -33,8 +33,8 @@ export class AmplitudeAgentTelemetry implements IAgentTelemetry {
           errorType: call.errorType,
         });
       }
-      // A timeout fires outside the tool loop, so no failed model call was recorded: note the failure here,
-      // labelled with the provider and model the turn was sent to ("none" if no provider was reached).
+      // Some failures happen outside a model call (no provider, a deadline between calls), so none is recorded
+      // as failed: note the failure here, labelled with the provider and model the turn was sent to ("none" if no provider was reached).
       const failedCallRecorded = turn.recorder.modelCalls.some((call) => call.errorType !== null);
       if (turn.fallbackErrorType && !failedCallRecorded) {
         const attempt = turn.recorder.attempt ?? { provider: 'none', model: '' };

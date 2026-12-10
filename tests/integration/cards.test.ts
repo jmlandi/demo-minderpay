@@ -62,6 +62,33 @@ describe('/api/cards', () => {
     expect((await request('GET', `/api/cards/${id}/purchases`)).body.data).toHaveLength(1);
   });
 
+  it('422 for a credit purchase while the account is blocked; 201 once it is active again', async () => {
+    const { request, accountId } = await setup();
+    const card = await request('POST', '/api/cards', { accountId, kind: 'CREDIT', limitCents: 10_000 });
+    const path = `/api/cards/${card.body.data.id}/purchases`;
+    const body = { amountCents: 1000, merchantName: 'Loja' };
+
+    await request('PATCH', `/api/accounts/${accountId}`, { status: 'BLOCKED' });
+    const blocked = await request('POST', path, body, 'purchase-key-1');
+    expect(blocked.status).toBe(422);
+    expect(blocked.body.error.code).toBe('ACCOUNT_NOT_ACTIVE');
+
+    await request('PATCH', `/api/accounts/${accountId}`, { status: 'ACTIVE' });
+    expect((await request('POST', path, body, 'purchase-key-1')).status).toBe(201);
+  });
+
+  it('422 for a credit purchase on a closed account', async () => {
+    const { request } = createTestApp();
+    const accountId = await createCustomerWithAccount(request, personInput());
+    const card = await request('POST', '/api/cards', { accountId, kind: 'CREDIT', limitCents: 10_000 });
+    expect((await request('DELETE', `/api/accounts/${accountId}`)).body.data.status).toBe('CLOSED');
+
+    const purchase = { amountCents: 1000, merchantName: 'Loja' };
+    const rejected = await request('POST', `/api/cards/${card.body.data.id}/purchases`, purchase, 'purchase-key-1');
+    expect(rejected.status).toBe(422);
+    expect(rejected.body.error.code).toBe('ACCOUNT_NOT_ACTIVE');
+  });
+
   it("the database doesn't even have a column for the full number or CVV", async () => {
     const { db } = await setup();
     const columns = (db.prepare('PRAGMA table_info(cards)').all() as { name: string }[]).map((c) => c.name);
