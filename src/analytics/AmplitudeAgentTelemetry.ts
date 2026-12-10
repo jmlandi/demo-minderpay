@@ -9,19 +9,19 @@ import type { AmplitudeAI } from '@amplitude/ai';
 import { type AgentTurn, type IAgentTelemetry } from './AgentTelemetry.ts';
 
 export class AmplitudeAgentTelemetry implements IAgentTelemetry {
-  constructor(
-    private readonly ai: AmplitudeAI,
-    /** Provider and model of Claude, used to report a call that failed before the template answered. */
-    private readonly llmProvider: string,
-    private readonly llmModel: string,
-  ) {}
+  constructor(private readonly ai: AmplitudeAI) {}
 
-  /** Fire-and-forget (runSync): the reply doesn't wait for the network. */
+  /**
+   * Fire-and-forget: the reply doesn't wait for the network. runSync records the events synchronously (so the
+   * order and the content are fixed at once); the flush then sends them now. runSync does not flush by itself,
+   * so without the flush the events would wait for the SDK's timer or for shutdown.
+   */
   recordTurn(turn: AgentTurn): void {
-    const session = this.ai.agent(turn.agentName, { userId: turn.accountId }).session({
-      sessionId: turn.sessionId,
-    });
+    const agent = this.ai.agent(turn.agentName, { userId: turn.accountId });
+    const session = agent.session({ sessionId: turn.sessionId });
     session.runSync((s) => {
+      // The question text is not sent (metadata_only); the event only marks that a user turn happened.
+      s.trackUserMessage('');
       for (const call of turn.recorder.toolCalls) {
         s.trackToolCall(call.name, call.latencyMs, call.success);
       }
@@ -33,10 +33,12 @@ export class AmplitudeAgentTelemetry implements IAgentTelemetry {
           errorType: call.errorType,
         });
       }
-      // A timeout fires outside the tool loop, so no failed model call was recorded: note the failure here.
+      // A timeout fires outside the tool loop, so no failed model call was recorded: note the failure here,
+      // labelled with the provider and model the turn was sent to ("none" if no provider was reached).
       const failedCallRecorded = turn.recorder.modelCalls.some((call) => call.errorType !== null);
       if (turn.fallbackErrorType && !failedCallRecorded) {
-        s.trackAiMessage('', this.llmModel, this.llmProvider, turn.latencyMs, {
+        const attempt = turn.recorder.attempt ?? { provider: 'none', model: '' };
+        s.trackAiMessage('', attempt.model, attempt.provider, turn.latencyMs, {
           isError: true,
           errorType: turn.fallbackErrorType,
         });
@@ -46,5 +48,11 @@ export class AmplitudeAgentTelemetry implements IAgentTelemetry {
         s.trackSpan('template_answer', turn.latencyMs);
       }
     });
+    // A one-shot session (a summary) ends with its only turn. A chat session ends on the SDK's idle timeout.
+    if (turn.endsSession) {
+      agent.trackSessionEnd({ sessionId: turn.sessionId });
+    }
+    // Send the events now. The return value is the SDK's flush handle; the reply does not wait for it.
+    void this.ai.flush();
   }
 }

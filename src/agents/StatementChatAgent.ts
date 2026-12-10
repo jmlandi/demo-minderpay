@@ -80,6 +80,8 @@ export class StatementChatAgent {
       agentName: 'statement-chat',
       accountId,
       sessionId: conversationId,
+      // A chat continues across turns: the SDK's idle timeout ends the session, not this turn.
+      endsSession: false,
       source,
       latencyMs: elapsedMs(started),
       recorder,

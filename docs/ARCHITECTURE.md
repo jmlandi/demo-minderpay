@@ -176,6 +176,15 @@ latency, tool calls, and the fallback reason. `AmplitudeAgentTelemetry` turns it
 (`AI Response`, `Tool Call`) with `metadata_only` content, so no message text leaves the app. The statement agent's
 `turn` counts every stored message, so it keeps growing after the context window is full.
 
+Each `AI Response` carries the provider and model that answered: `anthropic` or `openai` per call. A fallback
+before the model reports anything uses the provider and model that were asked (the routed client notes them in the
+turn recorder), so Claude and OpenAI failures are not mixed up in Amplitude.
+
+Each turn sends `[Agent] User Message` (metadata only, no question text), its tool calls and model calls, and then
+flushes, so the events leave the app without waiting for shutdown. A one-shot summary also sends `[Agent] Session End`
+(`endsSession`), so its session closes. A chat session stays open until the SDK's idle timeout. `server.ts` flushes
+the AI client on SIGINT and SIGTERM through `analytics.shutdown()`.
+
 ## Prepared for product phase 2 (not implemented)
 
 | Idea | Where it would go |

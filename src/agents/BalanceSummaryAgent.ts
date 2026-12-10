@@ -76,6 +76,8 @@ export class BalanceSummaryAgent {
       agentName: 'balance-summary',
       accountId: input.accountId,
       sessionId: randomUUID(),
+      // A summary is one request: its session ends with this turn.
+      endsSession: true,
       source,
       latencyMs: elapsedMs(started),
       recorder,

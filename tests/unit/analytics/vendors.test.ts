@@ -148,7 +148,6 @@ function wiringOptions(
     amplitude: { apiKey: '', serverZone: 'US' as const },
     braze: { apiKey: overrides.brazeKey ?? '', endpoint: 'https://rest.iad-01.braze.com' },
     airbridge: { apiToken: overrides.airbridgeToken ?? '', appName: 'minders-pay', packageName: 'com.minders.pay.demo' },
-    model: 'claude-test',
     post: overrides.post,
     log: overrides.log,
   };
