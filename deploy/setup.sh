@@ -73,7 +73,10 @@ apt-get install -y caddy
 if ! id -u minderpay >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin minderpay
 fi
-install -d -m 0750 -o minderpay -g minderpay "$DATA_DIR"
+# Root creates the data folder only when it is missing; the subfolders below are created as the app user.
+if [[ ! -d "$DATA_DIR" ]]; then
+  install -d -m 0750 -o minderpay -g minderpay "$DATA_DIR"
+fi
 # Created as the app user, so root never follows a path the app user could have swapped for a symlink.
 sudo -u minderpay mkdir -p -m 0700 "$WORKSPACES_DIR"
 install -d -m 0750 -o root -g minderpay "$ENV_DIR"

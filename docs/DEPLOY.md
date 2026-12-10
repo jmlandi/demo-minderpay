@@ -92,7 +92,7 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 
 | What you want | Command (in the VM's SSH terminal) |
 |---|---|
-| Update to the newest version | `sudo bash /opt/minderpay/deploy/update.sh` |
+| Update to the newest version (goes back to the last working version by itself if the new one fails) | `sudo bash /opt/minderpay/deploy/update.sh` |
 | See if the app is running | `systemctl status minderpay` |
 | Read the latest log lines | `sudo journalctl -u minderpay -n 100` |
 | Restart the app | `sudo systemctl restart minderpay` |

@@ -14,7 +14,7 @@ readonly RELEASES_DIR="${APP_ROOT}/releases"
 readonly CURRENT_LINK="${APP_ROOT}/current"
 readonly BUILD_USER="minderpay-build"
 readonly BUILD_HOME="/var/lib/minderpay-build"
-readonly BUILD_SRC="${BUILD_HOME}/src"
+readonly BUILD_SRC="${BUILD_HOME}/work"
 readonly APP_PORT=3000
 readonly KEEP_RELEASES=3
 
@@ -48,21 +48,20 @@ build_as_builder() {
 # Builds HEAD of the clone into a new release folder. Skips the build when that release already exists.
 install_release() {
   local sha stage
-  sha="$(git -C "$APP_DIR" rev-parse HEAD)"
+  sha="$(git -C "$APP_DIR" rev-parse --short HEAD)"
   NEW_RELEASE="${RELEASES_DIR}/${sha}"
   if [[ -f "${NEW_RELEASE}/dist/server.js" ]]; then
-    say "Versão ${sha:0:7} já estava pronta. Não rebuild."
+    say "Versão ${sha} já estava pronta. Não rebuild."
     return 0
   fi
 
   ensure_build_user
   install -d -m 0755 -o root -g root "$APP_ROOT" "$RELEASES_DIR"
 
-  # Fresh scratch copy of HEAD. Root extracts it, then hands it to the build user.
+  # Fresh work folder, extracted by the build user from HEAD. Root only reads the git clone.
   rm -rf -- "$BUILD_SRC"
-  install -d -m 0700 "$BUILD_SRC"
-  git -C "$APP_DIR" archive HEAD | tar -x -C "$BUILD_SRC"
-  chown -R "${BUILD_USER}:${BUILD_USER}" "$BUILD_SRC"
+  sudo -u "$BUILD_USER" install -d -m 0700 "$BUILD_SRC"
+  git -C "$APP_DIR" archive HEAD | sudo -u "$BUILD_USER" tar -x -C "$BUILD_SRC"
 
   build_as_builder ci
   build_as_builder run build
@@ -72,7 +71,7 @@ install_release() {
   stage="${RELEASES_DIR}/.stage-${sha}"
   rm -rf -- "$stage"
   install -d -m 0755 "$stage" "$stage/src" "$stage/src/database" "$stage/src/agents"
-  cp -a --no-preserve=ownership "$BUILD_SRC/dist" "$BUILD_SRC/public" "$BUILD_SRC/node_modules" "$BUILD_SRC/package.json" "$stage/"
+  cp -a --no-preserve=ownership "$BUILD_SRC/dist" "$BUILD_SRC/public" "$BUILD_SRC/node_modules" "$BUILD_SRC/package.json" "$BUILD_SRC/package-lock.json" "$stage/"
   cp -a --no-preserve=ownership "$BUILD_SRC/src/database/migrations" "$stage/src/database/"
   cp -a --no-preserve=ownership "$BUILD_SRC/src/agents/prompts" "$stage/src/agents/"
   chown -R root:root "$stage"
@@ -83,7 +82,7 @@ install_release() {
   rm -rf -- "$NEW_RELEASE"
   mv -T "$stage" "$NEW_RELEASE"
   rm -rf -- "$BUILD_SRC"
-  say "Versão ${sha:0:7} construída."
+  say "Versão ${sha} construída."
 }
 
 # Points `current` at the given release folder. Renames a new link over the old one, so there is no gap.
