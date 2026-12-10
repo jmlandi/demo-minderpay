@@ -16,7 +16,7 @@ A **demo** payments app, running locally, to simulate fintech flows:
 - **Merchant** (Stone / InfinitePay style): charges via Pix, debit, credit in installments and payment link,
   with fee (MDR) and net amount.
 - **MindersPay Agent** (the Statement's "Chat" tab): answers questions about the statement and makes 7/30-day
-  or monthly summaries. The numbers always come from the system; the text comes from Claude (or from demo mode, without an API key).
+  or monthly summaries. The numbers always come from the system; the text comes from an AI model (or from demo mode, without an API key).
 - **Portuguese or English**: PT | EN button in the header (the API stays in Portuguese).
 
 > Fictional data. Nothing here moves real money.

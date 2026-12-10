@@ -26,6 +26,29 @@ describe('createTelemetryScrubber', () => {
     expect(scrubber().text('Joa\u0303o da Silva pagou')).toBe('Contato 1 pagou');
   });
 
+  it.each([
+    ['a double space', 'Lucas  Prado', 'Contato 1'],
+    ['a line break', 'Lucas\nPrado', 'Contato 1'],
+    ['a tab', 'Lucas\tPrado', 'Contato 1'],
+    ['bold marks around it', '**Lucas Prado**', '**Contato 1**'],
+    ['italic marks inside it', '_Lucas_ Prado', '_Contato 1'],
+    ['bold marks on each word', '**Lucas** **Prado**', '**Contato 1**'],
+    ['code and strike marks', '`Lucas` ~Prado~', '`Contato 1~'],
+    ['accents dropped across a line break', 'JOAO\nDA   SILVA', 'Contato 1'],
+  ])('finds a name written with %s', (_label, written, expected) => {
+    expect(scrubber().text(`paguei ${written} hoje`)).toBe(`paguei ${expected} hoje`);
+  });
+
+  it('gives the same number to a name however its words are spaced', () => {
+    expect(scrubber().text('Lucas Prado e Lucas\n**Prado')).toBe('Contato 1 e Contato 1');
+  });
+
+  it('still does not find a spaced name inside a longer word', () => {
+    const text = 'XLucas  Prado, Lucas\nPradotti e LucasPrado';
+
+    expect(scrubber().text(text)).toBe(text);
+  });
+
   it('drops descriptions', () => {
     expect(scrubber().text('Venda: Café especial 1kg, depois jantar.')).toBe('Venda: […], depois […].');
   });

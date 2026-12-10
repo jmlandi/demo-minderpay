@@ -131,6 +131,38 @@ describe('agent telemetry content', () => {
     expect(sentText()).not.toContain(secret);
   });
 
+  it.each([
+    ['a CPF with spaces', '123 456 789 09', '[cpf]'],
+    ['a CPF with a slash', '123.456.789/09', '[cpf]'],
+    ['a CPF with commas', '123,456,789-09', '[cpf]'],
+    ['a phone with dots', '11.91234.5678', '[phone]'],
+    ['a mobile without area code', '91234-5678', '[phone]'],
+    ['a spaced mobile without area code', '9 1234 5678', '[phone]'],
+    ['a mobile without area code or separators', '912345678', '[phone]'],
+    ['a landline without area code', '3456-7890', '[phone]'],
+  ])('masks the whole of %s', (_label, secret, placeholder) => {
+    createAnalyticsWiring(options()).telemetry.recordTurn(chatTurn(`meu dado: ${secret} ok`, `anotei ${secret}.`));
+
+    expect(sentText()).toContain(`meu dado: ${placeholder} ok`);
+    expect(sentText()).toContain(`anotei ${placeholder}.`);
+    expect(sentText()).not.toContain(secret);
+  });
+
+  it.each([
+    ['a money amount', 'R$ 1.234,56'],
+    ['an amount in the hundreds of millions', 'R$ 123.456.789,09'],
+    ['the same amount written in English', 'R$ 123,456,789.09'],
+    ['an amount in cents', '"amountCents":12345678'],
+    ['a date', '24/11/2026'],
+    ['two dates side by side', '01/11/2026 24/11/2026'],
+    ['an ISO date', '2026-11-24'],
+    ['an id with number groups', 'a1b2c3d4-1234-5678-9abc-def012345678'],
+  ])('does not mask %s', (_label, plain) => {
+    createAnalyticsWiring(options()).telemetry.recordTurn(chatTurn('quanto?', `foi ${plain} ok`));
+
+    expect(sentText()).toContain(JSON.stringify(`foi ${plain} ok`).slice(1, -1));
+  });
+
   it('keeps amounts and dates readable', () => {
     const reply = 'Em 10/12/2026 você gastou R$ 12.345,67 em 3 lançamentos.';
     createAnalyticsWiring(options()).telemetry.recordTurn(chatTurn('quanto?', reply));
