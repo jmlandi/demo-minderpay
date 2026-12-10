@@ -19,7 +19,7 @@ export function ErrorPage({ status, message }: ErrorPageProps) {
       <p class="m-eyebrow">{t.errors.eyebrow(status)}</p>
       <h1 class="m-page-title m-display">{t.errors.heading}</h1>
       <p>{message}</p>
-      <Button href="/" variant="primary">
+      <Button href="/" variant="primary" track="error_back_home">
         {t.errors.backHome}
       </Button>
     </div>

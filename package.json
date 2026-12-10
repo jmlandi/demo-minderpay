@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:reset": "tsx src/database/reset.ts",
-    "db:seed": "tsx src/database/seed.ts"
+    "db:seed": "tsx src/database/seed.ts",
+    "tracking-plan": "tsx src/analytics/writeTrackingPlan.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

@@ -12,7 +12,6 @@
  *   3. The "current state" (credit purchases, pending/paid charges) is done by the services, dated today.
  * The "random" values come from a fixed-seed generator: running it again produces the same story.
  */
-import { ConsoleTracker } from '../analytics/ConsoleTracker.ts';
 import { loadEnv } from '../config/env.ts';
 import { createContainer } from '../container.ts';
 import type { TransactionCategory, TransactionKind } from '../domain/enums.ts';
@@ -74,7 +73,8 @@ interface HistoryEvent {
 const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
 runMigrations(db);
-const { services } = createContainer({ db, analytics: new ConsoleTracker() });
+// Default analytics: events are checked against the tracking plan and printed, never sent.
+const { services } = createContainer({ db });
 
 if (services.customers.list({ page: 1, limit: 1 }).total > 0) {
   console.log('The database already has data. Run `npm run db:reset` before the seed.');
