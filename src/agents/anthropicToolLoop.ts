@@ -27,12 +27,15 @@ export interface ToolLoopRequest {
   runTool: (name: string, input: unknown) => unknown;
   /** Optional: notes each model and tool call for telemetry. */
   recorder?: AgentTurnRecorder;
+  /** Optional: cancels the call in progress and stops new rounds. */
+  signal?: AbortSignal;
 }
 
 /** Talks to Claude until it finishes the text and returns that text. */
 export async function runToolLoop(request: ToolLoopRequest): Promise<string> {
   const messages = [...request.messages];
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    request.signal?.throwIfAborted();
     const response = await createMessage(request, messages);
 
     if (response.stop_reason !== 'tool_use') return finalText(response);
@@ -51,15 +54,18 @@ async function createMessage(
 ): Promise<Anthropic.Message> {
   const started = performance.now();
   try {
-    const response = await request.client.messages.create({
-      model: request.model,
-      max_tokens: MAX_TOKENS,
-      system: request.system,
-      tools: request.tools,
-      // Short answers don't need long reasoning: low effort = faster and cheaper.
-      output_config: { effort: 'low' },
-      messages,
-    });
+    const response = await request.client.messages.create(
+      {
+        model: request.model,
+        max_tokens: MAX_TOKENS,
+        system: request.system,
+        tools: request.tools,
+        // Short answers don't need long reasoning: low effort = faster and cheaper.
+        output_config: { effort: 'low' },
+        messages,
+      },
+      { signal: request.signal },
+    );
     request.recorder?.recordModelCall({
       provider: 'anthropic',
       model: request.model,
@@ -76,7 +82,7 @@ async function createMessage(
       latencyMs: elapsedMs(started),
       inputTokens: 0,
       outputTokens: 0,
-      errorType: errorTypeOf(error),
+      errorType: request.signal?.aborted ? 'timeout' : errorTypeOf(error),
     });
     throw error;
   }

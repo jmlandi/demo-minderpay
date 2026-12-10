@@ -44,8 +44,10 @@ const container = createContainer({
 });
 const app = createApp(container);
 
-const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`Minders Pay running at http://localhost:${info.port}`);
+const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
+  // IPv6 addresses need brackets in a URL.
+  const address = info.family === 'IPv6' ? `[${info.address}]` : info.address;
+  console.log(`Minders Pay running at http://${address}:${info.port}`);
 });
 
 // Send the queued vendor requests before the process stops.

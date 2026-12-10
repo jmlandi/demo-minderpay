@@ -91,7 +91,7 @@ export class BalanceSummaryAgent {
     request: SummaryRequest,
   ): Promise<{ text: string; source: 'llm' | 'mock'; fallbackErrorType: string | null }> {
     try {
-      const text = await withTimeout(this.llm.summarize(request), this.timeoutMs);
+      const text = await withTimeout((signal) => this.llm.summarize({ ...request, signal }), this.timeoutMs);
       return { text, source: this.llm.source, fallbackErrorType: null };
     } catch (error) {
       // We only log the error type (no user data) and carry on with the mock.
