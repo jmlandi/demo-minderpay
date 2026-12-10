@@ -4,9 +4,11 @@
  *   1. the conversation is saved (the user reviews it and the agent has context);
  *   2. the account comes from the session/route — never from the model — and the tools only read;
  *   3. if Claude fails or is slow, demo mode answers (the user always gets an answer);
- *   4. the answer is trimmed to at most 5 sentences.
+ *   4. the answer is trimmed to at most 5 sentences;
+ *   5. each turn is reported to telemetry (model and tool calls, fallback), separate from the product events.
  * Used by: chat controllers (Statement screen and API).
  */
+import { AgentTurnRecorder, type IAgentTelemetry, elapsedMs, errorTypeOf, NoopAgentTelemetry } from '../analytics/AgentTelemetry.ts';
 import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import { ChatMessage } from '../domain/entities/ChatMessage.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
@@ -31,6 +33,7 @@ export class StatementChatAgent {
     private readonly fallback: IChatLlmClient,
     private readonly analytics: IAnalyticsTracker,
     private readonly timeoutMs: number = DEFAULT_CHAT_TIMEOUT_MS,
+    private readonly telemetry: IAgentTelemetry = new NoopAgentTelemetry(),
   ) {}
 
   /** Messages of the account's current conversation (empty if it hasn't chatted yet). */
@@ -44,15 +47,25 @@ export class StatementChatAgent {
    * Nonexistent account → NotFoundError.
    */
   async ask(accountId: string, question: string, locale: Locale = DEFAULT_LOCALE): Promise<ChatMessage> {
+    const started = performance.now();
     this.insights.balance(accountId); // validates the account before storing anything
     const conversationId = this.chats.findCurrentConversationId(accountId) ?? this.chats.createConversation(accountId);
+    // Counted before this question is stored. The context below is capped, so it can't give the turn number.
+    const messagesBefore = this.chats.countMessages(conversationId);
     const history = this.chats
       .listMessages(conversationId, CONTEXT_MESSAGES)
       .map((message) => ({ role: message.role, content: message.content }));
 
     this.chats.addMessage(ChatMessage.create(conversationId, 'user', question));
-    const request: ChatRequest = { question, history, toolbox: createStatementToolbox(this.insights, accountId), locale };
-    const { text, source } = await this.answer(request);
+    const recorder = new AgentTurnRecorder();
+    const request: ChatRequest = {
+      question,
+      history,
+      toolbox: createStatementToolbox(this.insights, accountId),
+      locale,
+      recorder,
+    };
+    const { text, source, fallbackErrorType } = await this.answer(request);
 
     const reply = ChatMessage.create(conversationId, 'assistant', limitSentences(text, MAX_SENTENCES), source);
     this.chats.addMessage(reply);
@@ -60,7 +73,16 @@ export class StatementChatAgent {
     this.analytics.track('statement_agent_question_asked', {
       accountId,
       source,
-      turn: Math.floor(history.length / 2) + 1,
+      turn: Math.floor(messagesBefore / 2) + 1,
+    });
+    this.telemetry.recordTurn({
+      agentName: 'statement-chat',
+      accountId,
+      sessionId: conversationId,
+      source,
+      latencyMs: elapsedMs(started),
+      recorder,
+      fallbackErrorType,
     });
     return reply;
   }
@@ -71,13 +93,18 @@ export class StatementChatAgent {
     this.chats.createConversation(accountId);
   }
 
-  /** Tries the LLM with a deadline; on any failure, uses demo mode. */
-  private async answer(request: ChatRequest): Promise<{ text: string; source: 'llm' | 'mock' }> {
+  /** Tries the LLM with a deadline; on any failure, uses demo mode and says why. */
+  private async answer(
+    request: ChatRequest,
+  ): Promise<{ text: string; source: 'llm' | 'mock'; fallbackErrorType: string | null }> {
     try {
-      return { text: await withTimeout(this.llm.reply(request), this.timeoutMs), source: this.llm.source };
+      const text = await withTimeout(this.llm.reply(request), this.timeoutMs);
+      return { text, source: this.llm.source, fallbackErrorType: null };
     } catch (error) {
-      console.warn(`[agent] LLM unavailable in chat, using mock: ${error instanceof Error ? error.name : 'error'}`);
-      return { text: await this.fallback.reply(request), source: this.fallback.source };
+      const errorType = errorTypeOf(error);
+      console.warn(`[agent] LLM unavailable in chat, using mock: ${errorType}`);
+      const text = await this.fallback.reply(request);
+      return { text, source: this.fallback.source, fallbackErrorType: errorType };
     }
   }
 }

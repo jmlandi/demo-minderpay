@@ -4,6 +4,7 @@
  *   and the mock serves as a backup when the LLM fails or there is no API key.
  * Used by: BalanceSummaryAgent; implemented by AnthropicLlmClient and MockLlmClient.
  */
+import type { AgentTurnRecorder } from '../analytics/AgentTelemetry.ts';
 import type { Locale } from '../i18n/locales.ts';
 import type { BalanceInsights, SummaryPeriod } from '../services/BalanceInsightsService.ts';
 import type { ReadOnlyToolbox } from './tools.ts';
@@ -18,6 +19,8 @@ export interface SummaryRequest {
   toolbox: ReadOnlyToolbox;
   /** Text language (the screen's; the API uses Portuguese). */
   locale: Locale;
+  /** Optional: where the LLM client notes its model and tool calls for telemetry. */
+  recorder?: AgentTurnRecorder;
 }
 
 export interface ILlmClient {

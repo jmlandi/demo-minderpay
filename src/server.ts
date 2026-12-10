@@ -6,6 +6,7 @@
  */
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { createAnalyticsWiring } from './analytics/analyticsWiring.ts';
 import { loadEnv } from './config/env.ts';
 import { createContainer } from './container.ts';
 import { openDatabase } from './database/connection.ts';
@@ -15,12 +16,33 @@ const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
 runMigrations(db);
 
+// Each vendor is a dry run while its key is empty: events are built and printed, nothing is sent.
+const analytics = createAnalyticsWiring({
+  amplitude: { apiKey: env.AMPLITUDE_API_KEY, serverZone: env.AMPLITUDE_SERVER_ZONE },
+  braze: { apiKey: env.BRAZE_API_KEY, endpoint: env.BRAZE_REST_ENDPOINT },
+  airbridge: {
+    apiToken: env.AIRBRIDGE_API_TOKEN,
+    appName: env.AIRBRIDGE_APP_NAME,
+    packageName: env.AIRBRIDGE_PACKAGE_NAME,
+  },
+  model: env.ANTHROPIC_MODEL,
+});
 const container = createContainer({
   db,
+  analytics: analytics.tracker,
+  telemetry: analytics.telemetry,
   agent: { mode: env.AGENT_MODE, apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
 });
 const app = createApp(container);
 
-serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Minders Pay running at http://localhost:${info.port}`);
 });
+
+// Send the queued vendor requests before the process stops.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    server.close();
+    analytics.shutdown().finally(() => process.exit(0));
+  });
+}

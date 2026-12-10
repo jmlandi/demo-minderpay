@@ -4,9 +4,12 @@
  * Why it exists: puts the pieces together safely:
  *   1. the numbers (`figures`) ALWAYS come from BalanceInsightsService, never from the model;
  *   2. the text comes from the LLM; if it fails or is slow, it falls back to the mock (the user always gets an answer);
- *   3. the final text is trimmed to at most 4 sentences.
+ *   3. the final text is trimmed to at most 4 sentences;
+ *   4. each request is reported to telemetry (model and tool calls, fallback), separate from the product events.
  * Used by: agent controllers (API and screen).
  */
+import { randomUUID } from 'node:crypto';
+import { AgentTurnRecorder, type IAgentTelemetry, elapsedMs, errorTypeOf, NoopAgentTelemetry } from '../analytics/AgentTelemetry.ts';
 import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
 import type {
@@ -44,39 +47,56 @@ export class BalanceSummaryAgent {
     private readonly fallback: ILlmClient,
     private readonly analytics: IAnalyticsTracker,
     private readonly timeoutMs: number = DEFAULT_AGENT_TIMEOUT_MS,
+    private readonly telemetry: IAgentTelemetry = new NoopAgentTelemetry(),
   ) {}
 
   /** Generates the summary. Throws NotFoundError if the account doesn't exist; LLM errors become the fallback. */
   async summarize(input: BalanceSummaryInput): Promise<BalanceSummary> {
+    const started = performance.now();
     const figures = this.insights.insights(input.accountId, input.period);
     const locale = input.locale ?? DEFAULT_LOCALE;
+    const recorder = new AgentTurnRecorder();
     const request: SummaryRequest = {
       period: input.period,
       question: input.question,
       insights: figures,
       toolbox: createToolbox(this.insights, input.accountId, locale),
       locale,
+      recorder,
     };
 
-    const { text, source } = await this.writeSummary(request);
+    const { text, source, fallbackErrorType } = await this.writeSummary(request);
     this.analytics.track('agent_summary_requested', {
       accountId: input.accountId,
       period: input.period,
       source,
       hasQuestion: Boolean(input.question),
     });
+    this.telemetry.recordTurn({
+      agentName: 'balance-summary',
+      accountId: input.accountId,
+      sessionId: randomUUID(),
+      source,
+      latencyMs: elapsedMs(started),
+      recorder,
+      fallbackErrorType,
+    });
     return { summary: limitSentences(text, MAX_SENTENCES), figures, source };
   }
 
   /** Tries the LLM with a deadline; on any failure, uses the fallback (mock). */
-  private async writeSummary(request: SummaryRequest): Promise<{ text: string; source: 'llm' | 'mock' }> {
+  private async writeSummary(
+    request: SummaryRequest,
+  ): Promise<{ text: string; source: 'llm' | 'mock'; fallbackErrorType: string | null }> {
     try {
       const text = await withTimeout(this.llm.summarize(request), this.timeoutMs);
-      return { text, source: this.llm.source };
+      return { text, source: this.llm.source, fallbackErrorType: null };
     } catch (error) {
       // We only log the error type (no user data) and carry on with the mock.
-      console.warn(`[agent] LLM unavailable, using mock: ${error instanceof Error ? error.name : 'error'}`);
-      return { text: await this.fallback.summarize(request), source: this.fallback.source };
+      const errorType = errorTypeOf(error);
+      console.warn(`[agent] LLM unavailable, using mock: ${errorType}`);
+      const text = await this.fallback.summarize(request);
+      return { text, source: this.fallback.source, fallbackErrorType: errorType };
     }
   }
 }

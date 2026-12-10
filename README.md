@@ -45,6 +45,13 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use Claude with tool use. |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it, the app warns on the console and stays in `mock`. |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Model used by both agents (balance summary and statement chat) when `AGENT_MODE=llm`. |
+| `AMPLITUDE_API_KEY` | *(empty)* | Your Amplitude project API key | Empty = dry run: analytics events and agent telemetry are built and printed, nothing is sent. With a key, they go to Amplitude. |
+| `AMPLITUDE_SERVER_ZONE` | `US` | `US` \| `EU` | Data region of your Amplitude project. It must match the project, or events are rejected. |
+| `BRAZE_API_KEY` | *(empty)* | Braze REST API key with `users.track` | Empty = dry run: each product event's Braze request is printed, nothing is sent. With a key, events go to Braze as custom events (`external_id` = account id). |
+| `BRAZE_REST_ENDPOINT` | `https://rest.iad-01.braze.com` | Your instance's REST endpoint | Must be the REST endpoint of your Braze instance (the dashboard URL does not work). |
+| `AIRBRIDGE_API_TOKEN` | *(empty)* | AirBridge API token | Empty = dry run: the request is printed, nothing is sent. With a token, product events go to AirBridge as in-app events. |
+| `AIRBRIDGE_APP_NAME` | *(empty)* | Your AirBridge app name | Required with a token: it is part of the endpoint URL. |
+| `AIRBRIDGE_PACKAGE_NAME` | `com.minders.pay.demo` | Package name | The demo app's package name that AirBridge attributes events to. |
 
 Common setups:
 
