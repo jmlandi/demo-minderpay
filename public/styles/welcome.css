@@ -6,8 +6,9 @@
  * Timeline (page total 2s; every step uses var(--m-ease) and fill-mode both):
  *   the shapes scene fades in 0-400ms; quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s
  *   goes home (the default page transition). Each shape moves along one straight line, linearly, from a point in
- *   the blur to another point in the blur. On the way it crosses the sharp window beside the quote, never behind
- *   it: the paths are chosen so no shape box touches the quote text (checked in tests and in the browser).
+ *   the blur to another point in the blur. On the way it crosses the sharp window: beside the quote on a wide
+ *   screen, above and below it on a phone (portrait). No shape box touches the quote text (checked by
+ *   tests/unit/welcome/shapePaths.test.ts).
  * Layers: the scene (z 0) and the glass (z 1) are siblings of the quote (z 2), never its parents. No transform or
  *   filter on any ancestor of the fixed layers, or backdrop-filter sees nothing. Shapes animate transform only;
  *   blur radii never animate.
@@ -47,8 +48,8 @@
 
 /* Each shape is centred on the screen (left and top 50%, pulled back by half its size). --rx/--ry is its rest spot
    (reduced motion: no animation, so it stays there). The drift runs from --x0/--y0 to --x2/--y2, linearly, and back.
-   Positions are in vw/vh so the paths scale with the screen. Each path was checked (1512x866): no shape box touches
-   the quote text at any time, and at each sample time at most two shapes are inside the sharp window. */
+   Sizes are in vmin with a clamp, so they scale with the screen but stay between 48 px and their cap. Positions are
+   in vw/vh. The lanes here are for landscape screens; the portrait lanes (further down) replace them on phones. */
 .m-welcome__shape {
   position: absolute;
   top: 50%;
@@ -61,13 +62,28 @@
   animation: m-welcome-drift var(--dur) linear var(--delay) infinite alternate;
 }
 
-/* One straight lane per shape, with its own speed and start offset (durations 2.5-3s, delays 0 to -0.6s). */
-.m-welcome__shape--1 { --size: 240px; --x0: 16.01vw; --y0: 7.84vh; --x2: 36.09vw; --y2: -23.42vh; --rx: 17.19vw; --ry: -10.62vh; --rot: 120deg; --dur: 2.5s; --delay: -0.3s; }
-.m-welcome__shape--2 { --size: 200px; --x0: 24.88vw; --y0: -13.12vh; --x2: 16.57vw; --y2: 14.32vh; --rx: 19.97vw; --ry: 19.05vh; --rot: -90deg; --dur: 2.9s; --delay: -0.2s; }
-.m-welcome__shape--3 { --size: 180px; --x0: -9.69vw; --y0: 43.14vh; --x2: -22.37vw; --y2: -9.49vh; --rx: 6.61vw; --ry: -31.06vh; --rot: 180deg; --dur: 2.7s; --delay: -0.1s; }
-.m-welcome__shape--4 { --size: 480px; --x0: 34.39vw; --y0: -25.4vh; --x2: 29.1vw; --y2: 30.02vh; --rx: 34.39vw; --ry: -25.4vh; --rot: 60deg; --dur: 3s; --delay: -0.3s; }
-.m-welcome__shape--5 { --size: 110px; --x0: 9.8vw; --y0: -5.56vh; --x2: 33.13vw; --y2: 2.03vh; --rx: -16.53vw; --ry: 23.09vh; --rot: 90deg; --dur: 2.9s; --delay: -0.4s; }
-.m-welcome__shape--6 { --size: 130px; --x0: 25.44vw; --y0: -11.21vh; --x2: 7.28vw; --y2: 32.94vh; --rx: 16.07vw; --ry: 13.16vh; --rot: -60deg; --dur: 2.9s; --delay: -0.5s; }
+/* One straight lane per shape, with its own speed and start offset (durations 2.5-3s, delays 0 to -0.6s).
+   Landscape lanes: three shapes on the left half and three on the right; at least three of them cross the sharp
+   window, always beside the quote. Sizes: starburst 26vmin (cap 240px), sun-yellow 23vmin (200px), flower 21vmin (180px), sun-indigo-large
+   55vmin (480px), badge-green 13vmin (110px), badge-pink 15vmin (130px). */
+.m-welcome__shape--1 { --size: clamp(48px, 26vmin, 240px); --x0: -18.06vw; --y0: -25.12vh; --x2: -26.17vw; --y2: 16.38vh; --rx: -33.58vw; --ry: -33.71vh; --rot: -145.86deg; --dur: 2.5s; --delay: -0.3s; }
+.m-welcome__shape--2 { --size: clamp(48px, 23vmin, 200px); --x0: 15.12vw; --y0: -20.09vh; --x2: -34.89vw; --y2: -25.98vh; --rx: -10.34vw; --ry: 18.56vh; --rot: 21.83deg; --dur: 2.9s; --delay: -0.2s; }
+.m-welcome__shape--3 { --size: clamp(48px, 21vmin, 180px); --x0: 16.82vw; --y0: -26.84vh; --x2: 22.65vw; --y2: 33.43vh; --rx: -23.58vw; --ry: -25.83vh; --rot: -160.4deg; --dur: 2.7s; --delay: -0.1s; }
+.m-welcome__shape--4 { --size: clamp(48px, 55vmin, 480px); --x0: 34.37vw; --y0: -15.64vh; --x2: 26.76vw; --y2: 32.72vh; --rx: 31.16vw; --ry: -30.05vh; --rot: -125.5deg; --dur: 3s; --delay: -0.3s; }
+.m-welcome__shape--5 { --size: clamp(48px, 13vmin, 110px); --x0: 15.46vw; --y0: -16.14vh; --x2: 28.98vw; --y2: 28.51vh; --rx: -14.33vw; --ry: -33.64vh; --rot: 73.87deg; --dur: 2.9s; --delay: -0.4s; }
+.m-welcome__shape--6 { --size: clamp(48px, 15vmin, 130px); --x0: -8.38vw; --y0: -33.91vh; --x2: -26.71vw; --y2: 22.04vh; --rx: -30.72vw; --ry: -14.67vh; --rot: -89.92deg; --dur: 2.9s; --delay: -0.5s; }
+
+/* Phones (portrait): the quote is a wide band across the middle of the screen. Each lane runs above or below that
+   band, so no shape crosses it; at least three shapes pass through the clear window, above and below the quote.
+   Only the positions change: sizes, durations and delays stay as above. */
+@media (orientation: portrait) {
+  .m-welcome__shape--1 { --x0: 21.67vw; --y0: -14.92vh; --x2: -24.36vw; --y2: -14.68vh; --rx: -34.24vw; --ry: -22.63vh; --rot: -11.8deg; }
+  .m-welcome__shape--2 { --x0: 20.48vw; --y0: 22.78vh; --x2: -22.51vw; --y2: 10.36vh; --rx: 25.34vw; --ry: -17.42vh; --rot: -113.18deg; }
+  .m-welcome__shape--3 { --x0: -11.46vw; --y0: 31.6vh; --x2: 21.03vw; --y2: 28.06vh; --rx: -22.28vw; --ry: -24.02vh; --rot: -160.25deg; }
+  .m-welcome__shape--4 { --x0: -34.04vw; --y0: 23.67vh; --x2: 19.42vw; --y2: 28.96vh; --rx: 23.86vw; --ry: 21.92vh; --rot: -67.34deg; }
+  .m-welcome__shape--5 { --x0: -33.14vw; --y0: 24.94vh; --x2: -20.67vw; --y2: 16.53vh; --rx: 5.08vw; --ry: -28.69vh; --rot: -167.97deg; }
+  .m-welcome__shape--6 { --x0: -20.59vw; --y0: 12.9vh; --x2: 18.21vw; --y2: 16.88vh; --rx: 11.74vw; --ry: 28.89vh; --rot: -81.66deg; }
+}
 
 /* Glass: fixed over the scene and under the quote. Each layer has its own blur; the clear window is in the middle. */
 .m-welcome__glass {
