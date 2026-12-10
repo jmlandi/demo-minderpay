@@ -1,7 +1,8 @@
 /**
- * What it is: contract for whoever answers questions about the statement — Claude or demo mode.
- * Why it exists: StatementChatAgent doesn't know which of the two it uses; the mock is the backup when the LLM fails.
- * Used by: StatementChatAgent; implemented by AnthropicChatLlmClient and MockChatLlmClient.
+ * What it is: contract for whoever answers questions about the statement — Claude, OpenAI or demo mode.
+ * Why it exists: StatementChatAgent doesn't know which one it uses; the mock is the backup when the LLM fails.
+ * Used by: StatementChatAgent; implemented by RoutedChatLlmClient (Claude or OpenAI), AnthropicChatLlmClient,
+ *   OpenAiChatLlmClient and MockChatLlmClient.
  */
 import type { AgentTurnRecorder } from '../analytics/AgentTelemetry.ts';
 import type { ChatRole } from '../domain/entities/ChatMessage.ts';
@@ -14,6 +15,8 @@ export interface ChatTurn {
 }
 
 export interface ChatRequest {
+  /** Conversation the question belongs to; the routed client keeps its provider for the whole conversation. */
+  conversationId: string;
   /** Current question. */
   question: string;
   /** Previous messages of the conversation (context), in chronological order. */

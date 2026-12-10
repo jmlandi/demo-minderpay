@@ -14,9 +14,18 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).default('./data/app.db'),
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  /** OpenAI API key. With it (and/or ANTHROPIC_API_KEY) and AGENT_MODE=llm, the agents can use OpenAI. */
+  OPENAI_API_KEY: z.string().default(''),
+  OPENAI_MODEL: z.string().min(1).default('gpt-4.1-mini'),
   AGENT_MODE: z.enum(['mock', 'llm']).default('mock'),
   /** Amplitude project key. Empty = dry run: events are built and printed, never sent. */
   AMPLITUDE_API_KEY: z.string().default(''),
+  /** Amplitude AI key (Agent Analytics). A different key from AMPLITUDE_API_KEY. Empty = agent telemetry dry run. */
+  AMPLITUDE_AI_API_KEY: z.string().default(''),
+  /** true (default) = no vendor sends anything, even with keys. false = each vendor with a key sends for real. */
+  DRY_RUN: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+  /** true = the vendor SDKs and request logs run in debug mode (verbose SDK logs, request and response lines). */
+  ANALYTICS_DEBUG: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   /** Amplitude data region of the project. */
   AMPLITUDE_SERVER_ZONE: z.enum(['US', 'EU']).default('US'),
   /** Braze REST API key (users.track permission). Empty = dry run. */

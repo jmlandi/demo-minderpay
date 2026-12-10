@@ -59,6 +59,7 @@ export class StatementChatAgent {
     this.chats.addMessage(ChatMessage.create(conversationId, 'user', question));
     const recorder = new AgentTurnRecorder();
     const request: ChatRequest = {
+      conversationId,
       question,
       history,
       toolbox: createStatementToolbox(this.insights, accountId),

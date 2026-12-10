@@ -1,13 +1,14 @@
 /**
  * What it is: in-memory conversation repository, for tests.
- * Used by: StatementChatAgent unit tests.
+ * Used by: StatementChatAgent unit tests and the routed chat client tests.
  */
 import { randomUUID } from 'node:crypto';
 import type { ChatMessage } from '../../src/domain/entities/ChatMessage.ts';
+import type { LlmProvider } from '../../src/domain/llmProvider.ts';
 import type { IChatRepository } from '../../src/repositories/interfaces/IChatRepository.ts';
 
 export class InMemoryChatRepository implements IChatRepository {
-  readonly conversations: { id: string; accountId: string }[] = [];
+  readonly conversations: { id: string; accountId: string; provider: LlmProvider | null }[] = [];
   readonly messages: ChatMessage[] = [];
 
   findCurrentConversationId(accountId: string): string | null {
@@ -16,8 +17,17 @@ export class InMemoryChatRepository implements IChatRepository {
 
   createConversation(accountId: string): string {
     const id = randomUUID();
-    this.conversations.push({ id, accountId });
+    this.conversations.push({ id, accountId, provider: null });
     return id;
+  }
+
+  conversationProvider(conversationId: string): LlmProvider | null {
+    return this.conversations.find((conversation) => conversation.id === conversationId)?.provider ?? null;
+  }
+
+  setConversationProvider(conversationId: string, provider: LlmProvider): void {
+    const conversation = this.conversations.find((item) => item.id === conversationId);
+    if (conversation) conversation.provider = provider;
   }
 
   listMessages(conversationId: string, limit: number): ChatMessage[] {

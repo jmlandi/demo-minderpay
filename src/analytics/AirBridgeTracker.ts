@@ -24,6 +24,8 @@ export interface AirBridgeOptions {
   post?: HttpPost;
   /** Where dry-run lines go; defaults to console.log. */
   log?: (line: string) => void;
+  /** Debug mode: also logs each live request body and the response status (never the token). */
+  debug?: boolean;
 }
 
 export class AirBridgeTracker implements IAnalyticsTracker {
@@ -51,11 +53,14 @@ export class AirBridgeTracker implements IAnalyticsTracker {
       this.log(JSON.stringify({ type: 'dry_run', vendor: 'airbridge', url, body: JSON.parse(body) }));
       return;
     }
+    // Debug: the request body goes to the log, the Authorization header never does.
+    if (this.options.debug) this.log(JSON.stringify({ type: 'debug_request', vendor: 'airbridge', url, body: JSON.parse(body) }));
     const request = this.post(url, {
       headers: { Authorization: `Bearer ${this.options.apiToken}`, 'Content-Type': 'application/json' },
       body,
     })
       .then((response) => {
+        if (this.options.debug) this.log(JSON.stringify({ type: 'debug_response', vendor: 'airbridge', status: response.status }));
         if (!response.ok) this.log(JSON.stringify({ type: 'vendor_error', vendor: 'airbridge', status: response.status }));
       })
       .catch((error: unknown) => {

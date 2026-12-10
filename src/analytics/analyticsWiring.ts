@@ -2,11 +2,12 @@
  * What it is: builds the analytics pieces from the vendor keys: product events (Amplitude or console, plus Braze
  *   and AirBridge) and Amplitude agent telemetry.
  * Why it exists: every vendor runs in dry run when its key is empty (the default): the request is built and printed,
- *   nothing is sent. With a key, that vendor gets the events. Only server.ts calls this.
+ *   nothing is sent. With a key, that vendor gets the events. ANALYTICS_DEBUG=true turns on each SDK's debug logs too.
+ *   Only server.ts calls this.
  * Used by: server.ts.
  */
 import { AIConfig, AmplitudeAI, ContentMode } from '@amplitude/ai';
-import { createInstance } from '@amplitude/analytics-node';
+import { createInstance, Types } from '@amplitude/analytics-node';
 import { AmplitudeAgentTelemetry } from './AmplitudeAgentTelemetry.ts';
 import { AirBridgeTracker } from './AirBridgeTracker.ts';
 import { AmplitudeTracker } from './AmplitudeTracker.ts';
@@ -18,7 +19,17 @@ import type { IAnalyticsTracker } from './IAnalyticsTracker.ts';
 import type { HttpPost } from './httpPost.ts';
 
 export interface AnalyticsOptions {
-  amplitude: { apiKey: string; serverZone: 'US' | 'EU' };
+  /** true (default) = no vendor sends anything. false = each vendor with a key sends for real. */
+  dryRun?: boolean;
+  /** true = debug mode for every vendor: verbose SDK logs and request/response lines. */
+  debug?: boolean;
+  amplitude: {
+    /** Product events key (AMPLITUDE_API_KEY). Empty = product events are printed, not sent. */
+    apiKey: string;
+    /** Agent telemetry key (AMPLITUDE_AI_API_KEY). A different key from apiKey. Empty = telemetry is printed, not sent. */
+    aiApiKey?: string;
+    serverZone: 'US' | 'EU';
+  };
   braze: { apiKey: string; endpoint: string };
   airbridge: { apiToken: string; appName: string; packageName: string };
   /** Claude model id, reported on the LLM calls. */
@@ -40,6 +51,8 @@ export interface AnalyticsWiring {
 
 /** Builds the analytics wiring. Each vendor is dry run when its key is empty; live when it has one. */
 export function createAnalyticsWiring({
+  dryRun = true,
+  debug = false,
   amplitude,
   braze,
   airbridge,
@@ -47,28 +60,54 @@ export function createAnalyticsWiring({
   post,
   log,
 }: AnalyticsOptions): AnalyticsWiring {
-  const amplitudeLive = amplitude.apiKey.length > 0;
+  // Verbose SDK logs only in debug mode; the default stays silent.
+  const logLevel = debug ? Types.LogLevel.Verbose : Types.LogLevel.None;
+
+  // Live means: DRY_RUN is off AND the vendor has a key. Either one missing keeps that vendor in dry run.
+  const live = !dryRun;
+
+  // Product events: their own client and key. The log level is set in init(), which only runs when live.
+  const amplitudeLive = live && amplitude.apiKey.length > 0;
   const amplitudeClient = createInstance();
   if (amplitudeLive) {
-    amplitudeClient.init(amplitude.apiKey, { serverZone: amplitude.serverZone });
+    amplitudeClient.init(amplitude.apiKey, { serverZone: amplitude.serverZone, logLevel });
+  }
+
+  // Agent telemetry: a second client with the AI key, so each key is used for its own product.
+  const aiLive = live && (amplitude.aiApiKey ?? '').length > 0;
+  const aiClient = createInstance();
+  if (aiLive) {
+    aiClient.init(amplitude.aiApiKey ?? '', { serverZone: amplitude.serverZone, logLevel });
   }
   const ai = new AmplitudeAI({
-    amplitude: amplitudeClient,
+    amplitude: aiClient,
     // metadata_only: message text, tool inputs and outputs never leave the app.
-    config: new AIConfig({ contentMode: ContentMode.METADATA_ONLY, redactPii: true, dryRun: !amplitudeLive }),
+    config: new AIConfig({
+      contentMode: ContentMode.METADATA_ONLY,
+      redactPii: true,
+      dryRun: !aiLive,
+      debug,
+    }),
   });
-  const brazeTracker = new BrazeTracker({ ...braze, post, log });
-  const airbridgeTracker = new AirBridgeTracker({ ...airbridge, post, log });
+
+  // An empty key makes the tracker a dry run, so DRY_RUN=true hides the keys from it.
+  const brazeTracker = new BrazeTracker({ ...braze, apiKey: live ? braze.apiKey : '', post, log, debug });
+  const airbridgeTracker = new AirBridgeTracker({ ...airbridge, apiToken: live ? airbridge.apiToken : '', post, log, debug });
   const amplitudeTracker: IAnalyticsTracker = amplitudeLive
     ? new AmplitudeTracker(amplitudeClient)
     : new ConsoleTracker();
 
   return {
     tracker: new CompositeTracker([amplitudeTracker, brazeTracker, airbridgeTracker]),
-    // Dry run when Amplitude has no key: the SDK prints the agent events instead of sending them.
+    // Dry run when the AI key is empty: the SDK prints the agent events instead of sending them.
     telemetry: new AmplitudeAgentTelemetry(ai, 'anthropic', model),
     shutdown: async () => {
-      await Promise.all([amplitudeClient.flush().promise, brazeTracker.flush(), airbridgeTracker.flush()]);
+      await Promise.all([
+        amplitudeClient.flush().promise,
+        aiClient.flush().promise,
+        brazeTracker.flush(),
+        airbridgeTracker.flush(),
+      ]);
     },
   };
 }

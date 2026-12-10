@@ -29,7 +29,11 @@ describe('POST /api/agent/balance-summary', () => {
     const container = createContainer({
       db,
       analytics: new FakeTracker(),
-      agent: { mode: 'llm', apiKey: '', model: 'claude-haiku-5-5' },
+      agent: {
+        mode: 'llm',
+        anthropic: { apiKey: '', model: 'claude-haiku-5-5' },
+        openai: { apiKey: '', model: 'gpt-4.1-mini' },
+      },
     });
     const app = createApp(container);
     const customer = container.services.customers.create(personInput());

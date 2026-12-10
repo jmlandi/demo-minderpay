@@ -80,7 +80,7 @@ export function createContainer({
   analytics = new ConsoleTracker(),
   agent = DEFAULT_AGENT_CONFIG,
   llmClient = createLlmClient(agent),
-  chatLlmClient = createChatLlmClient(agent),
+  chatLlmClient,
   telemetry = new NoopAgentTelemetry(),
 }: ContainerOptions) {
   // 1) Repositories: the only classes that speak SQL.
@@ -92,6 +92,7 @@ export function createContainer({
   const cardPurchaseRepository = new SqliteCardPurchaseRepository(db);
   const chargeRepository = new SqliteChargeRepository(db);
   const unitOfWork = new SqliteUnitOfWork(db);
+  const chatRepository = new SqliteChatRepository(db);
 
   // 2) Services: receive the repositories as interfaces.
   const customerService = new CustomerService(customerRepository, accountRepository);
@@ -136,10 +137,12 @@ export function createContainer({
     undefined,
     telemetry,
   );
+  // The statement client keeps each conversation's provider in the chat repository.
+  const chatLlm = chatLlmClient ?? createChatLlmClient(agent, chatRepository);
   const statementChatAgent = new StatementChatAgent(
     insightsService,
-    new SqliteChatRepository(db),
-    chatLlmClient,
+    chatRepository,
+    chatLlm,
     new MockChatLlmClient(),
     analytics,
     undefined,

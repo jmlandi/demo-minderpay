@@ -140,8 +140,11 @@ describe('CompositeTracker', () => {
 });
 
 /** Wiring options with every vendor key empty (dry run), plus optional overrides. */
-function wiringOptions(overrides: { brazeKey?: string; airbridgeToken?: string; post?: HttpPost; log?: (l: string) => void } = {}) {
+function wiringOptions(
+  overrides: { brazeKey?: string; airbridgeToken?: string; dryRun?: boolean; post?: HttpPost; log?: (l: string) => void } = {},
+) {
   return {
+    dryRun: overrides.dryRun,
     amplitude: { apiKey: '', serverZone: 'US' as const },
     braze: { apiKey: overrides.brazeKey ?? '', endpoint: 'https://rest.iad-01.braze.com' },
     airbridge: { apiToken: overrides.airbridgeToken ?? '', appName: 'minders-pay', packageName: 'com.minders.pay.demo' },
@@ -164,10 +167,22 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor)).toEqual(['braze', 'airbridge']);
   });
 
-  it('with Braze and AirBridge keys, sends the product event to both', async () => {
+  it('with Braze and AirBridge keys but DRY_RUN on (default), still sends nothing', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { sent, post } = fakePost();
     const wiring = createAnalyticsWiring(wiringOptions({ brazeKey: 'braze-key', airbridgeToken: 'ab-token', post }));
+    wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    await wiring.shutdown();
+
+    expect(sent).toHaveLength(0);
+  });
+
+  it('with DRY_RUN off and Braze and AirBridge keys, sends the product event to both', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { sent, post } = fakePost();
+    const wiring = createAnalyticsWiring(
+      wiringOptions({ brazeKey: 'braze-key', airbridgeToken: 'ab-token', dryRun: false, post }),
+    );
     wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
     await wiring.shutdown();
 
@@ -175,5 +190,19 @@ describe('createAnalyticsWiring (dry run by default)', () => {
       'https://api.airbridge.io/events/v2/apps/minders-pay/mobile-app/9360',
       'https://rest.iad-01.braze.com/users/track',
     ]);
+  });
+
+  it('with DRY_RUN off but no key for a vendor, that vendor stays in dry run', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { sent, post } = fakePost();
+    const lines: string[] = [];
+    const wiring = createAnalyticsWiring(
+      wiringOptions({ brazeKey: 'braze-key', dryRun: false, post, log: (l) => lines.push(l) }),
+    );
+    wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    await wiring.shutdown();
+
+    expect(sent.map((s) => s.url)).toEqual(['https://rest.iad-01.braze.com/users/track']);
+    expect(lines.map((l) => (JSON.parse(l) as { vendor?: string }).vendor)).toEqual(['airbridge']);
   });
 });

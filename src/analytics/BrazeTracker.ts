@@ -16,6 +16,8 @@ export interface BrazeOptions {
   post?: HttpPost;
   /** Where dry-run lines go; defaults to console.log. */
   log?: (line: string) => void;
+  /** Debug mode: also logs each live request body and the response status (never the key). */
+  debug?: boolean;
 }
 
 export class BrazeTracker implements IAnalyticsTracker {
@@ -40,11 +42,15 @@ export class BrazeTracker implements IAnalyticsTracker {
       this.log(JSON.stringify({ type: 'dry_run', vendor: 'braze', path: '/users/track', body: JSON.parse(body) }));
       return;
     }
-    const request = this.post(`${this.options.endpoint}/users/track`, {
+    const url = `${this.options.endpoint}/users/track`;
+    // Debug: the request body goes to the log, the Authorization header never does.
+    if (this.options.debug) this.log(JSON.stringify({ type: 'debug_request', vendor: 'braze', url, body: JSON.parse(body) }));
+    const request = this.post(url, {
       headers: { Authorization: `Bearer ${this.options.apiKey}`, 'Content-Type': 'application/json' },
       body,
     })
       .then((response) => {
+        if (this.options.debug) this.log(JSON.stringify({ type: 'debug_response', vendor: 'braze', status: response.status }));
         if (!response.ok) this.log(JSON.stringify({ type: 'vendor_error', vendor: 'braze', status: response.status }));
       })
       .catch((error: unknown) => {
