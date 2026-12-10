@@ -51,7 +51,7 @@ describe('dispatcher: workspace cap', () => {
       headers: { 'x-test-user': 'nova@minders.io', accept: 'text/html' },
     });
     expect(response.status).toBe(503);
-    expect(await response.text()).toContain('A demo está cheia agora. Tente de novo mais tarde.');
+    expect(await response.text()).toContain('Too many people are testing right now. Try again later.');
   });
 
   it('lets other users through', async () => {

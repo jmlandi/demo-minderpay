@@ -119,7 +119,7 @@ WORKSPACES_DIR=./data/workspaces
 WORKSPACE_SECRET=at-least-32-random-characters-here
 ```
 
-Then run `npm run dev:web` and open `http://localhost:3000/auth/login`. The button "Entrar (modo teste local)" signs you in. This test sign-in is refused with `GOOGLE_CLIENT_ID` set, and on any address other than loopback.
+Then run `npm run dev:web` and open `http://localhost:3000/auth/login`. The button "Sign in (local test mode)" signs you in. This test sign-in is refused with `GOOGLE_CLIENT_ID` set, and on any address other than loopback.
 
 ## Analytics
 

@@ -29,9 +29,30 @@
 }
 
 .m-admin__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.m-admin__brand .m-logo {
+  width: auto;
+  height: 28px;
+}
+
+.m-admin__brand-name {
   font-family: var(--m-font-display);
-  margin: 0 0 8px;
   font-size: 1.1rem;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.m-admin__brand-tag {
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border: 1px solid var(--m-admin-line);
+  border-radius: var(--m-radius-pill);
 }
 
 .m-admin__nav {
@@ -49,17 +70,6 @@
   font-family: var(--m-font-text);
 }
 
-/* The sign-out button looks like a tab; the form around it only stacks it in the nav. */
-.m-admin__tab--button {
-  display: block;
-  width: 100%;
-  background: transparent;
-  text-align: left;
-  font: inherit;
-  font-family: var(--m-font-text);
-  cursor: pointer;
-}
-
 .m-admin__tab--active {
   background: var(--m-lavender);
   color: var(--m-black);
@@ -70,19 +80,67 @@
   padding: 20px 16px 40px;
   max-width: 1040px;
   width: 100%;
+  /* Lets a wide table scroll inside its box instead of stretching the whole page on phones. */
+  min-width: 0;
 }
 
-.m-admin__header {
-  margin-bottom: 16px;
+/* Actions, set apart from the tabs: a row under them on phones, the bottom of the sidebar on wide screens. */
+.m-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m-admin-line);
+}
+
+.m-admin__actions form {
+  display: flex;
+  flex: 1;
 }
 
 .m-admin__who {
+  order: -1;
+  flex-basis: 100%;
   font-family: var(--m-font-mono);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   color: var(--m-white);
   opacity: 0.75;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.m-admin__action {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--m-radius-pill);
+  font-family: var(--m-font-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--m-black);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.m-admin__action--demo {
+  background: var(--m-cyan);
+}
+
+.m-admin__action--demo:hover {
+  background: color-mix(in srgb, var(--m-cyan) 85%, var(--m-black));
+}
+
+.m-admin__action--signout {
+  background: var(--m-coral);
+}
+
+.m-admin__action--signout:hover {
+  background: color-mix(in srgb, var(--m-coral) 85%, var(--m-black));
 }
 
 .m-admin__notice {
@@ -133,6 +191,10 @@
   font-family: var(--m-font-text);
   opacity: 0.85;
   line-height: 1.5;
+}
+
+.m-admin__text a {
+  color: var(--m-cyan);
 }
 
 .m-admin__pill {
@@ -213,7 +275,7 @@
   border: 1px solid var(--m-coral);
 }
 
-/* "Ao vivo": the toolbar, then one row per event, newest first. */
+/* "Live": the toolbar, then one row per event, newest first. */
 .m-admin__live-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -316,7 +378,7 @@
   overflow-wrap: anywhere;
 }
 
-/* "Guia": numbered steps, the destination definitions, and the tracked-events table. */
+/* "Guide": numbered steps, the destination definitions, and the tracked-events table. */
 .m-admin__steps {
   font-family: var(--m-font-text);
   line-height: 1.6;
@@ -376,14 +438,54 @@
     grid-template-columns: 220px 1fr;
   }
 
+  /* The sidebar stays on screen while the page scrolls, so the actions are always at the bottom of the window. */
   .m-admin__sidebar {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
     border-bottom: none;
     border-right: 1px solid var(--m-admin-line);
     padding: 24px 16px;
   }
 
+  /* The sidebar is too narrow for one line: the logo sits beside the name, with the tag under it. */
+  .m-admin__brand {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    row-gap: 4px;
+  }
+
+  .m-admin__brand .m-logo {
+    grid-row: span 2;
+  }
+
+  .m-admin__brand-tag {
+    justify-self: start;
+  }
+
   .m-admin__nav {
     flex-direction: column;
+  }
+
+  .m-admin__actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+
+  .m-admin__who {
+    order: 0;
+    flex-basis: auto;
+  }
+
+  .m-admin__action {
+    flex: none;
+    width: 100%;
   }
 
   .m-admin__grid {
