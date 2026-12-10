@@ -28,7 +28,8 @@ import {
   type TransactionSearchResult,
 } from '../services/BalanceInsightsService.ts';
 import { createI18n } from '../i18n/index.ts';
-import type { Locale } from '../i18n/locales.ts';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
+import { type CounterpartyLabeler, createCounterpartyLabeler } from './counterpartyLabels.ts';
 import { formatBalance, formatPeriodSummary, formatTransactionForModel, periodProperty } from './tools.ts';
 
 const DEFAULT_SEARCH_LIMIT = 5;
@@ -40,15 +41,22 @@ export interface StatementToolbox {
   search(criteria: TransactionSearch): TransactionSearchResult;
   /** Names of who paid/received — demo mode uses them to recognize "Uber", "Mercado Central"... */
   counterparties(): string[];
+  /** Labels the names of this run ("Contato 1"); the same toolbox keeps the same labels across tool calls. */
+  counterpartyLabel: CounterpartyLabeler;
 }
 
-/** Creates the toolbox bound to an account. */
-export function createStatementToolbox(insights: BalanceInsightsService, accountId: string): StatementToolbox {
+/** Creates the toolbox bound to an account, for one agent run. */
+export function createStatementToolbox(
+  insights: BalanceInsightsService,
+  accountId: string,
+  locale: Locale = DEFAULT_LOCALE,
+): StatementToolbox {
   return {
     balance: () => insights.balance(accountId),
     periodSummary: (period) => insights.insights(accountId, period),
     search: (criteria) => insights.searchTransactions(accountId, criteria),
     counterparties: () => insights.counterparties(accountId),
+    counterpartyLabel: createCounterpartyLabeler(locale),
   };
 }
 
@@ -144,7 +152,7 @@ export function runStatementTool(toolbox: StatementToolbox, name: string, input:
       period: result.period,
       count: result.count,
       total: createI18n(locale).fmt.money(result.totalCents),
-      items: result.items.map((item) => formatTransactionForModel(item, locale)),
+      items: result.items.map((item) => formatTransactionForModel(item, locale, toolbox.counterpartyLabel)),
     };
   }
   throw new Error(`Unknown tool: ${name}`);
