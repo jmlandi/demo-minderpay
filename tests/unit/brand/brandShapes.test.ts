@@ -16,8 +16,10 @@ const svgFiles = readdirSync(BRAND_DIR, { recursive: true })
   .map((name) => join(BRAND_DIR, name));
 
 describe('brand SVGs', () => {
-  it('has the shapes the welcome page uses', () => {
-    expect(svgFiles.length).toBeGreaterThanOrEqual(6);
+  it('has the four shapes the welcome page uses, by name', () => {
+    for (const name of ['starburst-indigo.svg', 'sun-yellow.svg', 'flower-red.svg', 'sun-indigo-large.svg']) {
+      expect(svgFiles.some((file) => file.endsWith(`/${name}`))).toBe(true);
+    }
   });
 
   for (const file of svgFiles) {

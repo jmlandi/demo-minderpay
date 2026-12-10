@@ -2,9 +2,10 @@
  * What it is: a test of the welcome page shape paths in public/styles/welcome.css.
  * Why it exists: the brand shapes drift behind the quote. This reads the CSS numbers (default lanes for landscape,
  *   the portrait block for phones) and simulates each shape every 50 ms from 0 to 2 s, with the same timing as the
- *   browser (linear, alternate, negative delay). It checks that no shape box touches the quote text, that the sharp
- *   window is crossed by at least 3 shapes and never holds more than 3, and that phones get lanes above and below
- *   the quote band. The simulation is an estimate: the browser check is in the PR.
+ *   browser (linear, alternate, negative delay). It checks that no shape box touches the quote text, that the three
+ *   small shapes each cross the sharp window at some point, that at most 2 of the 4 shapes are inside it at any
+ *   step, and that phones get lanes above and below the quote band. The simulation is an estimate: the browser
+ *   check is in the PR.
  * Used by: `npm test`.
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -14,7 +15,10 @@ import { describe, expect, it } from 'vitest';
 
 const CSS_FILE = fileURLToPath(new URL('../../../public/styles/welcome.css', import.meta.url));
 const SHAPES_DIR = fileURLToPath(new URL('../../../public/brand/shapes/', import.meta.url));
-const SHAPE_FILES = ['starburst-indigo', 'sun-yellow', 'flower-red', 'sun-indigo-large', 'badge-green', 'badge-pink'];
+const SHAPE_FILES = ['starburst-indigo', 'sun-yellow', 'flower-red', 'sun-indigo-large'];
+// The three small shapes (indexes 0-2) must each cross the clear oval; the large one (index 3) may stay in the blur.
+const SMALL_SHAPES = [0, 1, 2];
+const SHAPE_COUNT = SHAPE_FILES.length;
 
 // The quote box, as in the page: 11px text, at most 32 characters wide, 80px tall, centred; 24px side padding.
 const QUOTE_MAX_W = 11 * 0.55 * 32; // 193.6 px
@@ -113,9 +117,10 @@ function laneFrom(vars: VarMap | undefined, n: number): Lane {
   };
 }
 
-const LANDSCAPE_LANES: Lane[] = [1, 2, 3, 4, 5, 6].map((n) => laneFrom(defaultRules.get(n), n));
+const SHAPE_NUMBERS = Array.from({ length: SHAPE_COUNT }, (_, index) => index + 1);
+const LANDSCAPE_LANES: Lane[] = SHAPE_NUMBERS.map((n) => laneFrom(defaultRules.get(n), n));
 // The portrait block only overrides the positions; sizes, durations and delays come from the default rules.
-const PORTRAIT_LANES: Lane[] = [1, 2, 3, 4, 5, 6].map((n) => {
+const PORTRAIT_LANES: Lane[] = SHAPE_NUMBERS.map((n) => {
   const merged: VarMap = new Map([...(defaultRules.get(n) ?? []), ...(portraitRules.get(n) ?? [])]);
   return laneFrom(merged, n);
 });
@@ -197,16 +202,16 @@ function samples(W: number, H: number, lanes: Lane[]): Box[][] {
 }
 
 describe('welcome.css shape lanes: structure', () => {
-  it('has six default lanes, each with a size, a path, a rest point and timing', () => {
-    expect(LANDSCAPE_LANES).toHaveLength(6);
+  it('has four default lanes, each with a size, a path, a rest point and timing', () => {
+    expect(LANDSCAPE_LANES).toHaveLength(4);
     for (const lane of LANDSCAPE_LANES) {
       expect(lane.size.vmin).toBeGreaterThan(0);
       expect(lane.size.max).toBeGreaterThanOrEqual(lane.size.min);
     }
   });
 
-  it('has portrait overrides for all six shapes', () => {
-    for (const n of [1, 2, 3, 4, 5, 6]) {
+  it('has portrait overrides for all four shapes', () => {
+    for (const n of SHAPE_NUMBERS) {
       expect(portraitRules.get(n)?.get('x0')).toBeDefined();
       expect(portraitRules.get(n)?.get('rot')).toBeDefined();
     }
@@ -253,17 +258,17 @@ describe('welcome.css shape lanes: landscape (default lanes)', () => {
         });
       });
 
-      it('at least 3 shapes enter the clear oval at some point', () => {
+      it('each of the three small shapes enters the clear oval at some point', () => {
         const entered = new Set<number>();
         boxes.forEach((frame) => frame.forEach((box, index) => {
           if (inside(box)) entered.add(index);
         }));
-        expect(entered.size).toBeGreaterThanOrEqual(3);
+        for (const index of SMALL_SHAPES) expect(entered.has(index)).toBe(true);
       });
 
-      it('at every step at least 3 shapes stay outside the clear oval', () => {
+      it('at every step at least 2 shapes stay outside the clear oval', () => {
         for (const frame of boxes) {
-          expect(frame.filter(inside).length).toBeLessThanOrEqual(3);
+          expect(frame.filter(inside).length).toBeLessThanOrEqual(2);
         }
       });
 
@@ -299,17 +304,17 @@ describe('welcome.css shape lanes: portrait (phones)', () => {
         for (const frame of boxes) for (const box of frame) expect(crossesBand(box)).toBe(false);
       });
 
-      it('at least 3 shapes enter the clear oval, above and below the quote, at some point', () => {
+      it('each of the three small shapes enters the clear oval, above and below the quote, at some point', () => {
         const entered = new Set<number>();
         boxes.forEach((frame) => frame.forEach((box, index) => {
           if (inside(box)) entered.add(index);
         }));
-        expect(entered.size).toBeGreaterThanOrEqual(3);
+        for (const index of SMALL_SHAPES) expect(entered.has(index)).toBe(true);
       });
 
-      it('at every step at least 3 shapes stay outside the clear oval', () => {
+      it('at every step at least 2 shapes stay outside the clear oval', () => {
         for (const frame of boxes) {
-          expect(frame.filter(inside).length).toBeLessThanOrEqual(3);
+          expect(frame.filter(inside).length).toBeLessThanOrEqual(2);
         }
       });
 
@@ -329,7 +334,7 @@ describe('welcome.css shape lanes: portrait (phones)', () => {
 });
 
 describe('welcome.css shape lanes: assets', () => {
-  it('the six shape files the lanes use exist in public/brand/shapes', () => {
+  it('the four shape files the lanes use exist in public/brand/shapes', () => {
     const files = new Set(readdirSync(SHAPES_DIR).map(String));
     for (const file of SHAPE_FILES) expect(files.has(`${file}.svg`)).toBe(true);
   });

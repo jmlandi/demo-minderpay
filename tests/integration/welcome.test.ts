@@ -74,8 +74,9 @@ describe('welcome page', () => {
     const html = await response.text();
 
     expect(html).toContain('<div class="m-welcome__scene" aria-hidden="true">');
-    expect(html.match(/class="m-welcome__shape /g)?.length).toBe(6);
+    expect(html.match(/class="m-welcome__shape /g)?.length).toBe(4);
     expect(html).toContain('src="/static/brand/shapes/sun-yellow.svg" alt=""');
+    expect(html).not.toMatch(/badge/i);
     expect(html).toContain('<div class="m-welcome__glass" aria-hidden="true">');
     expect(html).toContain('m-welcome__blur--heavy');
   });

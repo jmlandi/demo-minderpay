@@ -21,8 +21,6 @@ export function WelcomePage({ quote }: WelcomePageProps) {
         <img src="/static/brand/shapes/sun-yellow.svg" alt="" class="m-welcome__shape m-welcome__shape--2" decoding="async" />
         <img src="/static/brand/shapes/flower-red.svg" alt="" class="m-welcome__shape m-welcome__shape--3" decoding="async" />
         <img src="/static/brand/shapes/sun-indigo-large.svg" alt="" class="m-welcome__shape m-welcome__shape--4" decoding="async" />
-        <img src="/static/brand/shapes/badge-green.svg" alt="" class="m-welcome__shape m-welcome__shape--5" decoding="async" />
-        <img src="/static/brand/shapes/badge-pink.svg" alt="" class="m-welcome__shape m-welcome__shape--6" decoding="async" />
       </div>
       <div class="m-welcome__glass" aria-hidden="true">
         <span class="m-welcome__blur m-welcome__blur--heavy"></span>
