@@ -62,7 +62,8 @@ src/
   config/            env.ts (validates .env), fees.ts (fictional fee table)
   domain/            entities, value objects (Money, Document, PixKeyValue), enums, errors
   repositories/      interfaces/ (contracts) and sqlite/ (SQL implementations)
-  services/          business rules; fees/ holds the fee strategies
+  services/          business rules; fees/ holds the fee strategies; QuoteService caches the welcome page quote
+  quotes/            quote sources for the welcome page: DummyJSON (live) or six local quotes (QUOTES_MODE)
   controllers/       api/ (JSON) and web/ (pages)
   routes/            api.routes.ts and web.routes.ts
   validators/        Zod schemas for the API and for the screens' forms

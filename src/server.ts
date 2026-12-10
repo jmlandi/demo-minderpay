@@ -10,6 +10,7 @@ import { createAnalyticsWiring } from './analytics/analyticsWiring.ts';
 import { loadEnv } from './config/env.ts';
 import { allowedHostsFor } from './middlewares/hostGuard.ts';
 import { createContainer } from './container.ts';
+import { createQuoteSource } from './quotes/createQuoteSource.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
 
@@ -37,6 +38,7 @@ const container = createContainer({
   db,
   analytics: analytics.tracker,
   telemetry: analytics.telemetry,
+  quoteSource: createQuoteSource(env.QUOTES_MODE),
   agent: {
     mode: env.AGENT_MODE,
     anthropic: { apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
@@ -44,6 +46,8 @@ const container = createContainer({
   },
 });
 const app = createApp(container, { allowedHosts: allowedHostsFor(env.HOST) });
+// Loads the welcome page quotes in the background, so the first sign-in does not wait for the API.
+container.services.quotes.warm();
 
 const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
   // IPv6 addresses need brackets in a URL.

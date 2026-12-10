@@ -25,7 +25,7 @@ import {
 
 export function createWebRoutes(controllers: WebControllers): Hono<WebEnv> {
   const web = new Hono<WebEnv>();
-  const { auth, maybeAuth, session, events, home, statement, pix, charges, cards, agent } = controllers;
+  const { auth, maybeAuth, session, events, home, statement, pix, charges, cards, agent, welcome } = controllers;
   const withId = validate('param', idParamSchema);
   const withIdempotencyKey = validate('form', idempotencyFormSchema);
 
@@ -43,6 +43,9 @@ export function createWebRoutes(controllers: WebControllers): Hono<WebEnv> {
     const { elementId, screen } = c.req.valid('form');
     return events.click(c, elementId, screen);
   });
+
+  // Welcome page after "Sign in as…": shows a quote, then goes to home
+  web.get('/boas-vindas', auth, (c) => welcome.show(c));
 
   // Home and statement
   web.get('/', auth, (c) => home.show(c));

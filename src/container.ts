@@ -37,7 +37,10 @@ import { HomeWebController } from './controllers/web/HomeWebController.tsx';
 import { PixWebController } from './controllers/web/PixWebController.tsx';
 import { SessionWebController } from './controllers/web/SessionWebController.tsx';
 import { StatementWebController } from './controllers/web/StatementWebController.tsx';
+import { WelcomeWebController } from './controllers/web/WelcomeWebController.tsx';
 import type { DatabaseConnection } from './database/connection.ts';
+import { LocalQuoteSource } from './quotes/LocalQuoteSource.ts';
+import type { IQuoteSource } from './quotes/IQuoteSource.ts';
 import { optionalSession, requireSession } from './middlewares/session.ts';
 import { SqliteAccountRepository } from './repositories/sqlite/SqliteAccountRepository.ts';
 import { SqliteCardPurchaseRepository, SqliteCardRepository } from './repositories/sqlite/SqliteCardRepository.ts';
@@ -56,6 +59,7 @@ import { createDefaultFeeRegistry } from './services/fees/index.ts';
 import { LedgerService } from './services/LedgerService.ts';
 import { PixKeyService } from './services/PixKeyService.ts';
 import { PixService } from './services/PixService.ts';
+import { QuoteService } from './services/QuoteService.ts';
 import { TransactionService } from './services/TransactionService.ts';
 
 /** External dependencies the container receives (swappable in tests). */
@@ -70,6 +74,8 @@ export interface ContainerOptions {
   chatLlmClient?: IChatLlmClient;
   /** Agent turn telemetry (Amplitude or nothing). Defaults to nothing. */
   telemetry?: IAgentTelemetry;
+  /** Quote source for the welcome page. Defaults to the local list, so tests and the seed never use the network. */
+  quoteSource?: IQuoteSource;
 }
 
 export type Container = ReturnType<typeof createContainer>;
@@ -84,6 +90,7 @@ export function createContainer({
   llmClient = createLlmClient(agent),
   chatLlmClient,
   telemetry = new NoopAgentTelemetry(),
+  quoteSource = new LocalQuoteSource(),
 }: ContainerOptions) {
   // 1) Repositories: the only classes that speak SQL.
   const customerRepository = new SqliteCustomerRepository(db);
@@ -151,6 +158,9 @@ export function createContainer({
     telemetry,
   );
 
+  // Welcome page quotes: the live source, with the local list as the fallback.
+  const quotes = new QuoteService(quoteSource, new LocalQuoteSource());
+
   // 3) Controllers: receive the services.
   return {
     /** Used by app.ts to record page views. */
@@ -167,6 +177,7 @@ export function createContainer({
       insights: insightsService,
       agent: balanceSummaryAgent,
       statementChat: statementChatAgent,
+      quotes,
     },
     api: {
       health: new HealthApiController(),
@@ -191,6 +202,7 @@ export function createContainer({
       charges: new ChargeWebController(chargeService),
       cards: new CardWebController(cardService),
       agent: new AgentWebController(balanceSummaryAgent),
+      welcome: new WelcomeWebController(quotes),
     },
   };
 }

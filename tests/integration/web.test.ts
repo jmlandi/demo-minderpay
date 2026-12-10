@@ -34,7 +34,7 @@ function setup() {
 
 async function signIn(world: ReturnType<typeof setup>, customerId: string) {
   const response = await world.browser.post('/entrar', { customerId });
-  expect(response).toMatchObject({ status: 302, location: '/' });
+  expect(response).toMatchObject({ status: 302, location: '/boas-vindas' });
 }
 
 async function deposit(world: ReturnType<typeof setup>, cents: number) {

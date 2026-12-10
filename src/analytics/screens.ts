@@ -9,6 +9,7 @@ import type { Screen } from './trackingPlan.ts';
 const SCREEN_BY_PATH: Record<string, Screen> = {
   '/': 'home',
   '/entrar': 'sign_in',
+  '/boas-vindas': 'welcome',
   '/extrato': 'statement',
   '/resumo': 'summary',
   '/pix': 'pix_key',
