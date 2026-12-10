@@ -140,6 +140,26 @@ describe('seed story: the plot', () => {
   });
 });
 
+describe('seed story: balances', () => {
+  const entries = runStory();
+
+  it('never takes an account below zero', () => {
+    const balances = new Map<string, number>();
+    for (const entry of entries) {
+      const signed = entry.direction === 'CREDIT' ? entry.amount.cents : -entry.amount.cents;
+      const balance = (balances.get(entry.accountId) ?? 0) + signed;
+      balances.set(entry.accountId, balance);
+      expect(balance, `${entry.accountId} after ${entry.type} on ${entry.occurredAt}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('puts the savings on day 90, inside M1', () => {
+    const savings = findOne(entries, (entry) => entry.accountId === PERSONAL && entry.kind === 'DEPOSIT');
+    expect(calendarDaysBefore(NOW, savings.occurredAt)).toBe(HISTORY_DAYS);
+    expect(monthIndex(NOW, savings.occurredAt)).toBe(0);
+  });
+});
+
 describe('seed story: determinism and the random source', () => {
   it('gives the same entries for the same seed and now', () => {
     expect(normalise(runStory())).toEqual(normalise(runStory()));

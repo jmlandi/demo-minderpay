@@ -18,6 +18,8 @@ const LAST_HOUR = 21;
 const MINUTES_PER_HOUR = 60;
 /** Days ago on which each month starts (salary and fixed bills repeat on these days). */
 const MONTH_STARTS = [89, 59, 29] as const;
+/** Her savings, withdrawn on day 90: they fund the capital she puts into the café. */
+const SAVINGS_CENTS = 1_200_000;
 
 /** Seeded pseudo-random generator (mulberry32): the same seed gives the same story. */
 export function createRandom(seed: number) {
@@ -111,6 +113,7 @@ function daysAgo(ctx: SeedHistoryContext, days: number): Date {
 function personalEvents(ctx: SeedHistoryContext): HistoryEvent[] {
   const { accountId } = ctx.personal;
   const events: HistoryEvent[] = [];
+  events.push(savingsWithdrawal(ctx));
   for (const start of MONTH_STARTS) events.push(...monthlyBills(ctx, start));
   for (const day of [89, 59]) events.push(pixIn(ctx, accountId, day, salary()));
   events.push(cardPurchase(ctx, 77, 'Escola de Dados Online', 'EDUCATION', 29_900, 29_900));
@@ -125,6 +128,24 @@ function personalEvents(ctx: SeedHistoryContext): HistoryEvent[] {
     events.push(supplierPayment(ctx, ctx.personal.accountId, day, 'Distribuidora Grão Fino', 'Café em grãos', 45_000, 70_000));
   }
   return events;
+}
+
+/** Savings credited to her account on day 90, before any other entry, so she never starts from zero. */
+function savingsWithdrawal(ctx: SeedHistoryContext): HistoryEvent {
+  return {
+    when: daysAgo(ctx, HISTORY_DAYS),
+    record: (occurredAt) =>
+      ctx.record({
+        accountId: ctx.personal.accountId,
+        type: 'DEPOSIT',
+        kind: 'DEPOSIT',
+        direction: 'CREDIT',
+        amount: Money.fromCents(SAVINGS_CENTS),
+        category: 'INCOME',
+        description: 'Resgate da poupança',
+        occurredAt,
+      }),
+  };
 }
 
 function salary(): PixDetails {
