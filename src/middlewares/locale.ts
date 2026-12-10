@@ -58,5 +58,7 @@ export function safeReturnPath(raw: string | undefined): string {
   }
   // A browser drops tabs and newlines inside a redirect target, and "/\\host" reads as "//host": the URL must stay on our origin.
   if (target.origin !== RETURN_ORIGIN) return '/';
-  return `${target.pathname}${target.search}`;
+  const path = `${target.pathname}${target.search}`;
+  // The origin check passes "/.//host" (the parser drops the "/."), but the redirect would read "//host" as another site.
+  return path.startsWith('//') ? '/' : path;
 }

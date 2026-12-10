@@ -28,6 +28,12 @@ describe('safeReturnPath', () => {
     }
   });
 
+  it('refuses paths a browser reads as protocol-relative after normalising', () => {
+    for (const unsafe of ['/.//attacker.example', '/%2e//attacker.example', '//local//attacker.example']) {
+      expect(safeReturnPath(unsafe), unsafe).toBe('/');
+    }
+  });
+
   it('keeps an encoded tab as plain text on this site', () => {
     const result = safeReturnPath('/%09/attacker.example');
     expect(result).toBe('/%09/attacker.example');

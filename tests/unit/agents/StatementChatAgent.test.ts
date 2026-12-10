@@ -116,6 +116,25 @@ describe('StatementChatAgent', () => {
     expect((await slowWorld.agent.ask(slowWorld.accountId, 'qual meu saldo?')).source).toBe('mock');
   });
 
+  it('does not send demo-mode answers with real names back to the live model', async () => {
+    const requests: ChatRequest[] = [];
+    let calls = 0;
+    const flaky: IChatLlmClient = {
+      source: 'llm',
+      reply: async (request) => {
+        requests.push(request);
+        if (calls++ === 0) throw new Error('fora do ar');
+        return 'Ok.';
+      },
+    };
+    const { agent, accountId } = setup(flaky);
+    // The demo answer names the merchant ("Mercado Central"); the live model must not see that name.
+    expect((await agent.ask(accountId, 'Qual foi meu maior gasto?')).content).toContain('Mercado Central');
+    await agent.ask(accountId, 'E o segundo maior?');
+
+    expect(JSON.stringify(requests[1]?.history)).not.toContain('Mercado Central');
+  });
+
   it('resposta limitada a 5 frases', async () => {
     const chatty: IChatLlmClient = { source: 'llm', reply: async () => 'Um. Dois. Três. Quatro. Cinco. Seis. Sete.' };
     const { agent, accountId } = setup(chatty);
