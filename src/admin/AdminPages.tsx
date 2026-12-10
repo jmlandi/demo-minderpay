@@ -1,11 +1,11 @@
 /**
- * What it is: the admin screens (Overview, Live, Keys, Database, Guide) and their shared frame, in English only.
+ * What it is: the content of the admin screens (Overview, Live, Keys, Database, Guide), in English only. The frame
+ *   around them is AdminLayout.tsx.
  * Why it exists: the analyst who does not code sees the status of their own demo, each event as it flows, and how to
  *   test the three tools, without a terminal. Secrets are never written back into the HTML: the password inputs are
  *   always empty and only a mask is shown.
  * Used by: admin/adminRoutes.tsx.
  */
-import { raw } from 'hono/html';
 import type { Child, FC } from 'hono/jsx';
 import type { AdminKeysView, AdminOverview } from './AdminService.ts';
 import {
@@ -16,17 +16,6 @@ import {
 } from '../analytics/trackingPlan.ts';
 import type { AnalyticsEvent } from '../analytics/IAnalyticsTracker.ts';
 import type { VendorStatus } from '../workspaces/WorkspaceAnalytics.ts';
-import { Logo } from '../views/components/Logo.tsx';
-
-export type AdminTab = 'overview' | 'live' | 'keys' | 'database' | 'guide';
-
-const TABS: Array<{ id: AdminTab; label: string; href: string }> = [
-  { id: 'overview', label: 'Overview', href: '/admin' },
-  { id: 'live', label: 'Live', href: '/admin/live' },
-  { id: 'keys', label: 'Keys', href: '/admin/keys' },
-  { id: 'database', label: 'Database', href: '/admin/database' },
-  { id: 'guide', label: 'Guide', href: '/admin/guide' },
-];
 
 const STATUS_LABEL: Record<VendorStatus, string> = {
   sem_chave: 'No key',
@@ -34,90 +23,52 @@ const STATUS_LABEL: Record<VendorStatus, string> = {
   ativo: 'Active',
 };
 
+const VENDOR_LABEL: Record<DestinationName, string> = {
+  amplitude: 'Amplitude',
+  braze: 'Braze',
+  airbridge: 'AirBridge',
+};
+
+const DESTINATIONS = Object.keys(DESTINATION_ROUTES) as DestinationName[];
+
 const TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'short',
   timeStyle: 'short',
   timeZone: 'America/Sao_Paulo',
 });
 
-/** Shared frame: head, the stylesheets, and the sidebar (wide screens) or top block (phones) with brand, tabs and actions. */
-export const AdminLayout: FC<{ tab: AdminTab; email: string; message?: string; error?: string; children?: Child }> = ({
-  tab,
-  email,
-  message,
-  error,
-  children,
-}) => (
-  <>
-    {raw('<!DOCTYPE html>')}
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex" />
-        <title>Admin | Minders Pay</title>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" />
-        <link rel="stylesheet" href="/static/styles/tokens.css" />
-        <link rel="stylesheet" href="/static/styles/base.css" />
-        <link rel="stylesheet" href="/static/styles/components.css" />
-        <link rel="stylesheet" href="/static/styles/admin.css" />
-      </head>
-      <body class="m-admin">
-        <div class="m-admin__shell">
-          <aside class="m-admin__sidebar">
-            <div class="m-admin__brand">
-              <Logo />
-              <p class="m-admin__brand-name">Minders Pay</p>
-              <span class="m-admin__brand-tag">Admin</span>
-            </div>
-            <nav class="m-admin__nav" aria-label="Admin">
-              {TABS.map((item) => (
-                <a
-                  href={item.href}
-                  class={item.id === tab ? 'm-admin__tab m-admin__tab--active' : 'm-admin__tab'}
-                  aria-current={item.id === tab ? 'page' : undefined}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-            <div class="m-admin__actions">
-              <a
-                class="m-admin__action m-admin__action--demo"
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open demo (opens in a new tab)"
-              >
-                Open demo ↗
-              </a>
-              <p class="m-admin__who">{email}</p>
-              <form method="post" action="/auth/logout">
-                <button type="submit" class="m-admin__action m-admin__action--signout">
-                  Sign out
-                </button>
-              </form>
-            </div>
-          </aside>
-          <main class="m-admin__main">
-            {message ? <p class="m-admin__notice m-admin__notice--ok">{message}</p> : null}
-            {error ? <p class="m-admin__notice m-admin__notice--error">{error}</p> : null}
-            {children}
-          </main>
-        </div>
-      </body>
-    </html>
-  </>
-);
-
 const Pill: FC<{ status: VendorStatus }> = ({ status }) => (
   <span class={`m-admin__pill m-admin__pill--${status}`}>{STATUS_LABEL[status]}</span>
 );
 
-/** The first thing on the overview: what this panel is for, in three steps. */
-const IntroPanel: FC = () => (
-  <section class="m-admin__panel">
-    <h2 class="m-admin__panel-title">Your demo</h2>
+/** The dark card on top of the overview: whether events really leave, and the status of each vendor. */
+const SendingHero: FC<{ overview: AdminOverview }> = ({ overview }) => (
+  <section class="m-admin__hero" aria-label="Sending">
+    <h2 class="m-admin__hero-label">Sending</h2>
+    <p class="m-admin__hero-value">{overview.sendForReal ? 'Sending for real' : 'Dry run only'}</p>
+    <ul class="m-admin__hero-chips" aria-label="Vendor status">
+      {DESTINATIONS.map((vendor) => (
+        <li class="m-admin__hero-chip">
+          <span>{VENDOR_LABEL[vendor]}</span>
+          <Pill status={overview.status[vendor]} />
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+/** One number tile, like the shortcut tiles of the demo. */
+const Kpi: FC<{ label: string; value: string }> = ({ label, value }) => (
+  <article class="m-admin__kpi m-admin__cell--third">
+    <h2 class="m-admin__kpi-label">{label}</h2>
+    <p class="m-admin__kpi-value">{value}</p>
+  </article>
+);
+
+/** What this panel is for, in three steps. */
+const IntroCard: FC = () => (
+  <section class="m-admin__card m-admin__intro">
+    <h2 class="m-admin__card-title">Your demo</h2>
     <p class="m-admin__text">
       This panel controls your own copy of the Minders Pay demo. 1) Paste your Amplitude, Braze or AirBridge keys in{' '}
       <a href="/admin/keys">Keys</a>. 2) Click Open demo and do something, like a Pix. 3) Watch the event arrive in{' '}
@@ -126,79 +77,70 @@ const IntroPanel: FC = () => (
   </section>
 );
 
-/** "Overview": the intro, one card per vendor, the send mode, the daily AI cap and the last use. */
+/** "Overview": the send mode and vendor status, the daily AI cap, the recent events, the last use, and the intro. */
 export const OverviewPage: FC<{ overview: AdminOverview; dailyLimit: number }> = ({ overview, dailyLimit }) => (
   <>
-    <IntroPanel />
-    <section class="m-admin__grid" aria-label="Status">
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Amplitude</h2>
-        <Pill status={overview.status.amplitude} />
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Braze</h2>
-        <Pill status={overview.status.braze} />
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">AirBridge</h2>
-        <Pill status={overview.status.airbridge} />
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Sending</h2>
-        <p class="m-admin__value">{overview.sendForReal ? 'Send for real' : 'Dry run only'}</p>
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Daily AI limit</h2>
-        <p class="m-admin__value">{dailyLimit} calls</p>
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Last used</h2>
-        <p class="m-admin__value">
-          {overview.lastUsedMs === null ? 'Database not created yet' : TIME_FORMAT.format(new Date(overview.lastUsedMs))}
-        </p>
-      </article>
-      <article class="m-admin__card">
-        <h2 class="m-admin__card-title">Recent events</h2>
-        <p class="m-admin__value">{overview.recentEvents}</p>
-      </article>
-    </section>
+    <SendingHero overview={overview} />
+    <Kpi label="Daily AI limit" value={`${dailyLimit} calls`} />
+    <Kpi label="Recent events" value={String(overview.recentEvents)} />
+    <Kpi
+      label="Last used"
+      value={
+        overview.lastUsedMs === null ? 'Database not created yet' : TIME_FORMAT.format(new Date(overview.lastUsedMs))
+      }
+    />
+    <IntroCard />
   </>
+);
+
+/** The row above the live list: search, filter, pause and the connection state. */
+const LiveToolbar: FC = () => (
+  <div class="m-admin__live-toolbar">
+    <label class="m-admin__field">
+      <span>Search by name</span>
+      <input type="search" id="live-filter-name" autocomplete="off" spellcheck={false} />
+    </label>
+    <label class="m-admin__field">
+      <span>Show</span>
+      <select id="live-filter-kind">
+        <option value="todos">Everything</option>
+        <option value="event">Events</option>
+        <option value="ai_turn">AI replies</option>
+        <option value="rejected">Rejected</option>
+      </select>
+    </label>
+    <button type="button" class="m-admin-btn m-admin-btn--secondary" id="live-pause" aria-pressed="false">
+      Pause
+    </button>
+    <p class="m-admin__conn" id="live-status" role="status" aria-live="polite" data-state="connecting">
+      Connecting…
+    </p>
+  </div>
 );
 
 /** "Live": each event of the workspace as it happens. live.js keeps the list up to date from the stream. */
 export const LivePage: FC = () => (
   <>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Live events</h2>
-      <p class="m-admin__text">
-        Open the demo in another tab and do something, like a Pix. Each event shows up here within 1 second.
-      </p>
-      <p class="m-admin__text">
+    <section class="m-admin__live">
+      <LiveToolbar />
+      <p class="m-admin__hint">
         <strong>Dry run:</strong> the event is built and shown, but nothing leaves the server. <strong>Sent:</strong> it
         was really sent to the vendor (only with the key saved and "Send for real" checked).
       </p>
-      <div class="m-admin__live-toolbar">
-        <label class="m-admin__field">
-          <span>Search by name</span>
-          <input type="search" id="live-filter-name" autocomplete="off" spellcheck={false} />
-        </label>
-        <label class="m-admin__field">
-          <span>Show</span>
-          <select id="live-filter-kind">
-            <option value="todos">Everything</option>
-            <option value="event">Events</option>
-            <option value="ai_turn">AI replies</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </label>
-        <button type="button" class="m-button m-button--ghost m-admin__live-pause" id="live-pause" aria-pressed="false">
-          Pause
-        </button>
-      </div>
-      <p class="m-admin__hint" id="live-status" role="status" aria-live="polite">
-        Connecting…
-      </p>
       <ol class="m-admin__live-list" id="live-list" aria-label="Events"></ol>
+      {/* Shown by the stylesheet only while the list above is empty. */}
+      <div class="m-admin__empty">
+        <p class="m-admin__text">No events yet. Open the demo and do something, like a Pix.</p>
+        <a
+          class="m-admin-btn m-admin-btn--primary"
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open demo (opens in a new tab)"
+        >
+          Open demo ↗
+        </a>
+      </div>
     </section>
     <script src="/static/js/live.js" defer></script>
   </>
@@ -214,19 +156,70 @@ const CATEGORY_LABEL: Record<EventCategory, string> = {
   agent: 'Agent',
 };
 
-const VENDOR_LABEL: Record<DestinationName, string> = {
-  amplitude: 'Amplitude',
-  braze: 'Braze',
-  airbridge: 'AirBridge',
+const DESTINATION_CARDS: Array<{ name: string; text: string }> = [
+  { name: 'Amplitude', text: 'Gets every event: screens, clicks, account, transfers, transactions, cards and agents.' },
+  {
+    name: 'Braze',
+    text: 'Gets only what the person did with the account: account, transfers, transactions, cards and agents.',
+  },
+  { name: 'AirBridge', text: 'Same group as Braze: only what the person did with the account.' },
+  {
+    name: 'Amplitude AI',
+    text: 'Gets the agent replies (balance summary and statement chat), shown as "AI reply" rows. It keeps only ids, numbers, where the reply came from, and the model and tool names, never the text of the question or the reply.',
+  },
+];
+
+const EventRow: FC<{ name: AnalyticsEvent }> = ({ name }) => {
+  const plan = TRACKING_PLAN[name];
+  return (
+    <tr>
+      <th scope="row">
+        <code>{name}</code>
+      </th>
+      <td>
+        <span class="m-admin__tag">{CATEGORY_LABEL[plan.category]}</span>
+      </td>
+      <td>{plan.description}</td>
+      {DESTINATIONS.map((destination) => {
+        const sent = DESTINATION_ROUTES[destination].includes(plan.category);
+        return <td class={sent ? 'm-admin__yes' : 'm-admin__no'}>{sent ? '✓' : '—'}</td>;
+      })}
+    </tr>
+  );
 };
 
-const DESTINATIONS = Object.keys(DESTINATION_ROUTES) as DestinationName[];
+/** The tracked events. The box around the table scrolls, so a phone never scrolls the whole page sideways. */
+const EventTable: FC = () => (
+  <section class="m-admin__card">
+    <h2 class="m-admin__card-title">Tracked events</h2>
+    <p class="m-admin__text">✓ = the event goes to that destination. — = it does not.</p>
+    <div class="m-admin__table-wrap" role="region" aria-label="Tracked events table" tabindex={0}>
+      <table class="m-admin__table">
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Group</th>
+            <th scope="col">What it is</th>
+            {DESTINATIONS.map((name) => (
+              <th scope="col">{VENDOR_LABEL[name]}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {(Object.keys(TRACKING_PLAN) as AnalyticsEvent[]).map((name) => (
+            <EventRow name={name} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+);
 
 /** "Guide": how to test the three tools with the demo, and which events reach each one (from the tracking plan). */
 export const GuidePage: FC = () => (
   <>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">How to test with the demo</h2>
+    <section class="m-admin__card">
+      <h2 class="m-admin__card-title">How to test with the demo</h2>
       <ol class="m-admin__steps">
         <li>In Keys, save the keys you have. Without a key, everything stays in dry run.</li>
         <li>Leave "Send for real" unchecked to only see what would be sent, or check it to send for real.</li>
@@ -234,57 +227,13 @@ export const GuidePage: FC = () => (
         <li>Go back to Live: the event shows up with its name, its destinations and the mode of each one.</li>
       </ol>
     </section>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">The destinations</h2>
-      <dl class="m-admin__defs">
-        <dt>Amplitude</dt>
-        <dd>Gets every event: screens, clicks, account, transfers, transactions, cards and agents.</dd>
-        <dt>Braze</dt>
-        <dd>Gets only what the person did with the account: account, transfers, transactions, cards and agents.</dd>
-        <dt>AirBridge</dt>
-        <dd>Same group as Braze: only what the person did with the account.</dd>
-        <dt>Amplitude AI</dt>
-        <dd>
-          Gets the agent replies (balance summary and statement chat), shown as "AI reply" rows. It keeps only ids,
-          numbers, where the reply came from, and the model and tool names, never the text of the question or the reply.
-        </dd>
-      </dl>
-    </section>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Tracked events</h2>
-      <p class="m-admin__text">✓ = the event goes to that destination. — = it does not.</p>
-      <div class="m-admin__table-wrap">
-        <table class="m-admin__table">
-          <thead>
-            <tr>
-              <th scope="col">Event</th>
-              <th scope="col">Group</th>
-              <th scope="col">What it is</th>
-              {DESTINATIONS.map((name) => (
-                <th scope="col">{VENDOR_LABEL[name]}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(Object.keys(TRACKING_PLAN) as AnalyticsEvent[]).map((name) => {
-              const plan = TRACKING_PLAN[name];
-              return (
-                <tr>
-                  <th scope="row">
-                    <code>{name}</code>
-                  </th>
-                  <td>{CATEGORY_LABEL[plan.category]}</td>
-                  <td>{plan.description}</td>
-                  {DESTINATIONS.map((destination) => (
-                    <td>{DESTINATION_ROUTES[destination].includes(plan.category) ? '✓' : '—'}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    {DESTINATION_CARDS.map((card) => (
+      <article class="m-admin__card m-admin__destination m-admin__cell--quarter">
+        <h2 class="m-admin__card-title">{card.name}</h2>
+        <p class="m-admin__text">{card.text}</p>
+      </article>
+    ))}
+    <EventTable />
   </>
 );
 
@@ -297,108 +246,164 @@ const SecretField: FC<{ name: string; label: string; mask: string }> = ({ name, 
   </label>
 );
 
-/** "Keys": the four vendor secrets (masked), the plain settings, the send toggle, and clear-all. */
-export const KeysPage: FC<{ keys: AdminKeysView }> = ({ keys }) => (
-  <>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Your keys</h2>
-      <p class="m-admin__text">
-        Keys stay in server memory only: they are gone when you sign out, when the server restarts or when the database is
-        deleted. An empty field keeps the current key.
-      </p>
-      <form method="post" action="/admin/keys" class="m-admin__form">
-        <SecretField name="amplitudeApiKey" label="Amplitude: project key" mask={keys.masked.amplitudeApiKey} />
-        <SecretField name="amplitudeAiApiKey" label="Amplitude AI: key" mask={keys.masked.amplitudeAiApiKey} />
-        <label class="m-admin__field">
-          <span>Amplitude: region</span>
-          <select name="amplitudeServerZone">
-            <option value="US" selected={keys.amplitudeServerZone === 'US'}>
-              US
-            </option>
-            <option value="EU" selected={keys.amplitudeServerZone === 'EU'}>
-              EU
-            </option>
-          </select>
-        </label>
-        <SecretField name="brazeApiKey" label="Braze: REST key" mask={keys.masked.brazeApiKey} />
-        <label class="m-admin__field">
-          <span>Braze: REST endpoint</span>
-          <input type="text" name="brazeEndpoint" value={keys.brazeEndpoint} autocomplete="off" />
-          <small class="m-admin__hint">Only rest.&lt;region&gt;.braze.com or .braze.eu</small>
-        </label>
-        <SecretField name="airbridgeApiToken" label="AirBridge: token" mask={keys.masked.airbridgeApiToken} />
-        <label class="m-admin__field">
-          <span>AirBridge: app name</span>
-          <input type="text" name="airbridgeAppName" value={keys.airbridgeAppName} autocomplete="off" />
-        </label>
-        <label class="m-admin__field">
-          <span>AirBridge: package</span>
-          <input type="text" name="airbridgePackageName" value={keys.airbridgePackageName} autocomplete="off" />
-        </label>
-        <label class="m-admin__check">
-          <input type="checkbox" name="sendForReal" value="on" checked={keys.sendForReal} />
-          <span>Send for real (unchecked = dry run only)</span>
-        </label>
-        <button class="m-button m-button--primary" type="submit">
-          Save keys
-        </button>
-      </form>
-    </section>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Status</h2>
-      <p class="m-admin__text">
-        Amplitude <Pill status={keys.status.amplitude} /> Braze <Pill status={keys.status.braze} /> AirBridge{' '}
-        <Pill status={keys.status.airbridge} />
-      </p>
-      <form method="post" action="/admin/keys/delete">
-        <button class="m-button m-button--ghost" type="submit">
+/** A plain (not secret) setting, shown with its current value. */
+const TextField: FC<{ name: string; label: string; value: string; hint?: string }> = ({ name, label, value, hint }) => (
+  <label class="m-admin__field">
+    <span>{label}</span>
+    <input type="text" name={name} value={value} autocomplete="off" />
+    {hint ? <small class="m-admin__hint">{hint}</small> : null}
+  </label>
+);
+
+/** One vendor of the keys form: its name and status on top, then its fields. */
+const VendorCard: FC<{ vendor: DestinationName; status: VendorStatus; children?: Child }> = ({
+  vendor,
+  status,
+  children,
+}) => (
+  <fieldset class="m-admin__card m-admin__vendor">
+    <legend class="m-admin__vendor-head">
+      <span class="m-admin__card-title">{VENDOR_LABEL[vendor]}</span>
+      <Pill status={status} />
+    </legend>
+    <div class="m-admin__fields">{children}</div>
+  </fieldset>
+);
+
+const AmplitudeCard: FC<{ keys: AdminKeysView }> = ({ keys }) => (
+  <VendorCard vendor="amplitude" status={keys.status.amplitude}>
+    <SecretField name="amplitudeApiKey" label="Amplitude: project key" mask={keys.masked.amplitudeApiKey} />
+    <SecretField name="amplitudeAiApiKey" label="Amplitude AI: key" mask={keys.masked.amplitudeAiApiKey} />
+    <label class="m-admin__field">
+      <span>Amplitude: region</span>
+      <select name="amplitudeServerZone">
+        <option value="US" selected={keys.amplitudeServerZone === 'US'}>
+          US
+        </option>
+        <option value="EU" selected={keys.amplitudeServerZone === 'EU'}>
+          EU
+        </option>
+      </select>
+    </label>
+  </VendorCard>
+);
+
+/** The form with every key and setting, one card per vendor. The checkbox and the save button sit beside it. */
+const KeysForm: FC<{ keys: AdminKeysView }> = ({ keys }) => (
+  <form id="keys-form" method="post" action="/admin/keys" class="m-admin__stack m-admin__cell--wide">
+    <AmplitudeCard keys={keys} />
+    <VendorCard vendor="braze" status={keys.status.braze}>
+      <SecretField name="brazeApiKey" label="Braze: REST key" mask={keys.masked.brazeApiKey} />
+      <TextField
+        name="brazeEndpoint"
+        label="Braze: REST endpoint"
+        value={keys.brazeEndpoint}
+        hint="Only rest.<region>.braze.com or .braze.eu"
+      />
+    </VendorCard>
+    <VendorCard vendor="airbridge" status={keys.status.airbridge}>
+      <SecretField name="airbridgeApiToken" label="AirBridge: token" mask={keys.masked.airbridgeApiToken} />
+      <TextField name="airbridgeAppName" label="AirBridge: app name" value={keys.airbridgeAppName} />
+      <TextField name="airbridgePackageName" label="AirBridge: package" value={keys.airbridgePackageName} />
+    </VendorCard>
+  </form>
+);
+
+/** The send switch, "Save keys" (both belong to the keys form) and "Delete all keys" (its own form). */
+const SendingCard: FC<{ sendForReal: boolean }> = ({ sendForReal }) => (
+  <div class="m-admin__cell--side m-admin__sticky">
+    <section class="m-admin__card m-admin__stack">
+      <h2 class="m-admin__card-title">Sending</h2>
+      <label class="m-admin__check">
+        <input type="checkbox" name="sendForReal" value="on" checked={sendForReal} form="keys-form" />
+        <span>Send for real (unchecked = dry run only)</span>
+      </label>
+      <p class="m-admin__hint">An empty field keeps the current key.</p>
+      <button class="m-admin-btn m-admin-btn--primary" type="submit" form="keys-form" data-busy-label="Saving…">
+        Save keys
+      </button>
+      <form
+        method="post"
+        action="/admin/keys/delete"
+        class="m-admin__divided"
+        data-confirm="Delete all keys? You will have to paste them again."
+      >
+        <button class="m-admin-btn m-admin-btn--danger" type="submit" data-busy-label="Deleting…">
           Delete all keys
         </button>
       </form>
     </section>
+  </div>
+);
+
+/** "Keys": the vendor secrets (masked) and settings on the left, sending and saving on the right. */
+export const KeysPage: FC<{ keys: AdminKeysView }> = ({ keys }) => (
+  <>
+    <KeysForm keys={keys} />
+    <SendingCard sendForReal={keys.sendForReal} />
   </>
 );
 
-/** "Database": reset the demo data, delete the database (with confirmation), clean idle databases now. */
+/** One database action: a title, one sentence, and its form with the button at the bottom. */
+const ActionCard: FC<{ title: string; text: string; children?: Child }> = ({ title, text, children }) => (
+  <section class="m-admin__card m-admin__action-card m-admin__cell--action">
+    <h2 class="m-admin__card-title">{title}</h2>
+    <p class="m-admin__text">{text}</p>
+    {children}
+  </section>
+);
+
+const DatabaseStatus: FC<{ lastUsedMs: number | null }> = ({ lastUsedMs }) => (
+  <p class="m-admin__card m-admin__status-line">
+    <span class="m-admin__tag">{lastUsedMs === null ? 'Not created yet' : 'Created'}</span>
+    <span>
+      {lastUsedMs === null
+        ? 'It is created when you open the demo.'
+        : `Last used: ${TIME_FORMAT.format(new Date(lastUsedMs))}.`}
+    </span>
+  </p>
+);
+
+const DeleteDatabaseCard: FC = () => (
+  <ActionCard title="Delete my database" text="Deletes your data and your keys; your next visit creates the demo again.">
+    <form method="post" action="/admin/database/delete" class="m-admin__action-form">
+      <label class="m-admin__check">
+        <input type="checkbox" name="confirm" value="yes" />
+        <span>I want to delete my database</span>
+      </label>
+      <button class="m-admin-btn m-admin-btn--danger" type="submit" data-busy-label="Deleting…">
+        Delete my database
+      </button>
+    </form>
+  </ActionCard>
+);
+
+/** "Database": the status, then reset the demo data, delete the database, and clean idle databases now. */
 export const DatabasePage: FC<{ lastUsedMs: number | null }> = ({ lastUsedMs }) => (
   <>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Your demo database</h2>
-      <p class="m-admin__text">
-        {lastUsedMs === null
-          ? 'Your database has not been created yet. It is created when you open the demo.'
-          : `Last used: ${TIME_FORMAT.format(new Date(lastUsedMs))}.`}
-      </p>
-      <form method="post" action="/admin/database/reset">
-        <button class="m-button m-button--ghost" type="submit">
+    <DatabaseStatus lastUsedMs={lastUsedMs} />
+    <ActionCard title="Reset with demo data" text="Starts your demo over with fresh sample data and keeps your keys.">
+      <form method="post" action="/admin/database/reset" class="m-admin__action-form">
+        <button class="m-admin-btn m-admin-btn--secondary" type="submit" data-busy-label="Resetting…">
           Reset with demo data
         </button>
       </form>
-    </section>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Delete my database</h2>
-      <p class="m-admin__text">Deletes your data and your keys. Your next visit creates the demo again.</p>
-      <form method="post" action="/admin/database/delete" class="m-admin__form">
-        <label class="m-admin__check">
-          <input type="checkbox" name="confirm" value="yes" />
-          <span>I want to delete my database</span>
-        </label>
-        <button class="m-button m-button--danger" type="submit">
-          Delete my database
-        </button>
-      </form>
-    </section>
-    <section class="m-admin__panel">
-      <h2 class="m-admin__panel-title">Clean up idle databases</h2>
-      <p class="m-admin__text">
-        Removes databases not used for more than 3 days (or 1 day, when there are more than 5 databases). It is the same
-        rule as the automatic cleanup.
-      </p>
-      <form method="post" action="/admin/database/cleanup">
-        <button class="m-button m-button--ghost" type="submit">
+    </ActionCard>
+    <DeleteDatabaseCard />
+    <ActionCard
+      title="Clean up idle databases"
+      text="Removes databases idle for more than 3 days (1 day when there are more than 5), like the automatic cleanup."
+    >
+      <form
+        method="post"
+        action="/admin/database/cleanup"
+        class="m-admin__action-form"
+        data-confirm="Clean up idle databases now? Databases that were not used recently are removed."
+      >
+        <button class="m-admin-btn m-admin-btn--secondary" type="submit" data-busy-label="Cleaning up…">
           Clean up idle databases now
         </button>
       </form>
-    </section>
+    </ActionCard>
   </>
 );

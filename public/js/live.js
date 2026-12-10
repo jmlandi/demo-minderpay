@@ -21,8 +21,15 @@
   var pauseButton = document.getElementById('live-pause');
   if (!list || !statusLine || !nameFilter || !kindFilter || !pauseButton) return;
   if (!window.EventSource) {
+    statusLine.dataset.state = 'closed';
     statusLine.textContent = 'This browser cannot show live events.';
     return;
+  }
+
+  /** Writes the connection chip: the state picks the dot colour, the text says it in words. */
+  function connection(state, text) {
+    statusLine.dataset.state = state;
+    statusLine.textContent = text;
   }
 
   var paused = false;
@@ -43,7 +50,11 @@
   }
 
   function buildRow(entry) {
-    var row = element('li', 'm-admin__live-row');
+    var row = element('li', 'm-admin__live-row m-admin__live-row--new');
+    // The highlight plays once: without this it would play again each time a filter shows the row.
+    row.addEventListener('animationend', function () {
+      row.classList.remove('m-admin__live-row--new');
+    });
     row.dataset.kind = entry.kind;
     row.dataset.search = String(entry.name).toLowerCase();
 
@@ -63,8 +74,10 @@
 
     var props = element('dl', 'm-admin__live-props');
     Object.keys(entry.properties).forEach(function (key) {
-      props.appendChild(element('dt', '', key));
-      props.appendChild(element('dd', '', String(entry.properties[key])));
+      var pair = element('div', 'm-admin__live-prop');
+      pair.appendChild(element('dt', '', key));
+      pair.appendChild(element('dd', '', String(entry.properties[key])));
+      props.appendChild(pair);
     });
     row.appendChild(props);
     return row;
@@ -126,12 +139,13 @@
     receive(entry);
   });
   source.onopen = function () {
-    statusLine.textContent = 'Connected. Events show up here.';
+    connection('connected', 'Connected');
   };
   source.onerror = function () {
-    statusLine.textContent =
-      source.readyState === EventSource.CLOSED
-        ? 'The connection was refused or ended. Close other admin tabs and reload the page.'
-        : 'Reconnecting…';
+    if (source.readyState === EventSource.CLOSED) {
+      connection('closed', 'Closed. Close other admin tabs and reload the page.');
+      return;
+    }
+    connection('reconnecting', 'Reconnecting…');
   };
 })();
