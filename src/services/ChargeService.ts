@@ -69,13 +69,7 @@ export class ChargeService {
     const terms = toTerms(request);
     const charge = Charge.create(accountId, terms, this.feeFor(terms), request.description);
     this.charges.insert(charge);
-    this.analytics.track('charge_created', {
-      chargeId: charge.id,
-      accountId,
-      method: charge.method,
-      installments: charge.installments,
-      amountCents: charge.amount.cents,
-    });
+    this.analytics.track('charge_created', chargeProperties(charge));
     return charge;
   }
 
@@ -97,6 +91,7 @@ export class ChargeService {
     const charge = this.getById(id);
     charge.cancel();
     this.charges.update(charge);
+    this.analytics.track('charge_canceled', chargeProperties(charge));
     return charge;
   }
 
@@ -144,14 +139,7 @@ export class ChargeService {
       this.charges.update(charge);
     });
 
-    this.analytics.track('charge_paid', {
-      chargeId: charge.id,
-      accountId: charge.accountId,
-      method: charge.method,
-      installments: charge.installments,
-      amountCents: charge.amount.cents,
-      feeCents: charge.fee.cents,
-    });
+    this.analytics.track('charge_paid', { ...chargeProperties(charge), feeCents: charge.fee.cents });
     return charge;
   }
 
@@ -199,12 +187,24 @@ export class ChargeService {
       charge.markRefunded();
       this.charges.update(charge);
     });
+    this.analytics.track('charge_refunded', chargeProperties(charge));
     return charge;
   }
 
   private feeFor(terms: ChargeTerms): Money {
     return this.fees.feeFor(terms.method, terms.amount, terms.installments);
   }
+}
+
+/** What every charge event carries (no description: it is free text). */
+function chargeProperties(charge: Charge) {
+  return {
+    chargeId: charge.id,
+    accountId: charge.accountId,
+    method: charge.method,
+    installments: charge.installments,
+    amountCents: charge.amount.cents,
+  };
 }
 
 function toTerms(request: Omit<ChargeRequest, 'description'>): ChargeTerms {

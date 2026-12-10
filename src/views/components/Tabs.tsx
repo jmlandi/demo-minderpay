@@ -4,10 +4,14 @@
  *   the current tab is marked for screen readers with `aria-current`.
  * Used by: Pix pages (and the Statement, in the conversation with the agent).
  */
+import type { ClickId } from '../../analytics/trackingPlan.ts';
+
 export interface TabItem {
   href: string;
   label: string;
   active?: boolean;
+  /** Click id from the tracking plan. */
+  track?: ClickId;
 }
 
 export interface TabsProps {
@@ -25,6 +29,7 @@ export function Tabs({ items, label }: TabsProps) {
           class={`m-tabs__item${item.active ? ' m-tabs__item--active' : ''}`}
           href={item.href}
           aria-current={item.active ? 'page' : undefined}
+          data-track={item.track}
         >
           {item.label}
         </a>

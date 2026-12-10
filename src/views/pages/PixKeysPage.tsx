@@ -70,7 +70,7 @@ export function PixKeysPage(props: PixKeysPageProps) {
           error={props.createError}
           required
         />
-        <Button variant="primary" block>
+        <Button variant="primary" block track="pix_key_create">
           {t.pixKeys.create}
         </Button>
       </form>
@@ -90,14 +90,18 @@ function KeyRow({ pixKey }: { pixKey: PixKeyView }) {
       {isEmail ? (
         <div class="m-key__actions">
           <details class="m-key__edit">
-            <summary class="m-key__edit-toggle">{t.pixKeys.edit}</summary>
+            <summary class="m-key__edit-toggle" data-track="pix_key_edit">{t.pixKeys.edit}</summary>
             <form class="m-form m-key__edit-form" method="post" action={`/pix/chaves/${pixKey.id}/trocar`}>
               <Field name="email" label={t.pixKeys.newEmail} type="email" inputMode="email" value={pixKey.keyValue} required />
-              <Button variant="primary">{t.pixKeys.save}</Button>
+              <Button variant="primary" track="pix_key_save">
+                {t.pixKeys.save}
+              </Button>
             </form>
           </details>
           <form method="post" action={`/pix/chaves/${pixKey.id}/excluir`}>
-            <Button variant="ghost">{t.pixKeys.remove}</Button>
+            <Button variant="ghost" track="pix_key_delete">
+              {t.pixKeys.remove}
+            </Button>
           </form>
         </div>
       ) : (

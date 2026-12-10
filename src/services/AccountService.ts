@@ -67,6 +67,7 @@ export class AccountService {
     if (status === 'BLOCKED') account.block();
     if (status === 'ACTIVE') account.activate();
     this.accounts.update(account);
+    this.analytics.track('account_status_changed', { accountId: account.id, status: account.status });
     return account;
   }
 
@@ -75,6 +76,7 @@ export class AccountService {
     const account = this.getById(id);
     account.close();
     this.accounts.update(account);
+    this.analytics.track('account_status_changed', { accountId: account.id, status: account.status });
     return account;
   }
 

@@ -25,8 +25,8 @@ export function PixTabs({ active }: { active: 'send' | 'keys' }) {
     <Tabs
       label={t.pix.tabsAria}
       items={[
-        { href: '/pix', label: t.pix.tabSend, active: active === 'send' },
-        { href: '/pix/chaves', label: t.pix.tabKeys, active: active === 'keys' },
+        { href: '/pix', label: t.pix.tabSend, active: active === 'send', track: 'pix_tab_send' },
+        { href: '/pix/chaves', label: t.pix.tabKeys, active: active === 'keys', track: 'pix_tab_keys' },
       ]}
     />
   );
@@ -84,7 +84,7 @@ export function PixKeyPage({ pixKey, error, demoRecipients = [] }: PixKeyPagePro
           required
           autofocus
         />
-        <Button variant="primary" block>
+        <Button variant="primary" block track="pix_continue">
           {t.pix.continue}
         </Button>
       </form>
@@ -95,7 +95,11 @@ export function PixKeyPage({ pixKey, error, demoRecipients = [] }: PixKeyPagePro
           <ul class="m-demo-recipients__list">
             {demoRecipients.map((recipient) => (
               <li>
-                <a class="m-demo-recipients__item" href={`/pix/valor?chave=${encodeURIComponent(recipient.keyValue)}`}>
+                <a
+                  class="m-demo-recipients__item"
+                  href={`/pix/valor?chave=${encodeURIComponent(recipient.keyValue)}`}
+                  data-track="pix_demo_recipient"
+                >
                   <span class="m-recipient__avatar" aria-hidden="true">
                     {recipient.holderName.charAt(0)}
                   </span>
@@ -154,11 +158,11 @@ export function PixAmountPage(props: PixAmountPageProps) {
           value={props.description}
           maxLength={MAX_DESCRIPTION_LENGTH}
         />
-        <Button variant="primary" block>
+        <Button variant="primary" block track="pix_review">
           {t.pix.review}
         </Button>
       </form>
-      <Button href="/pix" variant="ghost">
+      <Button href="/pix" variant="ghost" track="pix_change_key">
         {t.pix.changeKey}
       </Button>
     </div>
@@ -200,11 +204,11 @@ export function PixConfirmPage(props: PixConfirmPageProps) {
         <input type="hidden" name="centavos" value={String(props.amountCents)} />
         <input type="hidden" name="descricao" value={props.description} />
         <input type="hidden" name="idempotencyKey" value={props.idempotencyKey} />
-        <Button variant="primary" block>
+        <Button variant="primary" block track="pix_confirm">
           {t.pix.send}
         </Button>
       </form>
-      <Button href={backHref} variant="ghost">
+      <Button href={backHref} variant="ghost" track="pix_change_amount">
         {t.pix.changeAmount}
       </Button>
     </div>
@@ -247,7 +251,7 @@ export function PixReceiptPage({ transaction }: PixReceiptPageProps) {
           <dd class="m-receipt__id">{transaction.id}</dd>
         </div>
       </dl>
-      <Button href="/" variant="primary" block>
+      <Button href="/" variant="primary" block track="pix_back_home">
         {t.pix.backHome}
       </Button>
     </div>

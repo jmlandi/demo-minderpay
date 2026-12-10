@@ -6,6 +6,7 @@
  *   "Create" sends the amount already in cents (hidden field), so it doesn't depend on the language format.
  * Used by: ChargeWebController.
  */
+import type { ClickId } from '../../analytics/trackingPlan.ts';
 import type { ChargeJson } from '../../domain/entities/Charge.ts';
 import { CHARGE_METHODS, type ChargeMethod, MAX_INSTALLMENTS } from '../../domain/enums.ts';
 import type { ChargeQuote } from '../../services/ChargeService.ts';
@@ -91,7 +92,7 @@ export function ChargesPage(props: ChargesPageProps) {
           </select>
         </div>
         <Field name="descricao" label={t.charges.description} value={props.form.description} maxLength={140} />
-        <Button variant={props.quote ? 'secondary' : 'primary'} block>
+        <Button variant={props.quote ? 'secondary' : 'primary'} block track="charge_calculate">
           {t.charges.calculate}
         </Button>
       </form>
@@ -142,7 +143,7 @@ function QuoteCard({ form, quote }: { form: ChargeFormValues; quote: ChargeQuote
         <input type="hidden" name="metodo" value={form.method} />
         <input type="hidden" name="parcelas" value={String(form.installments)} />
         <input type="hidden" name="descricao" value={form.description} />
-        <Button variant="primary" block>
+        <Button variant="primary" block track="charge_create">
           {t.charges.create}
         </Button>
       </form>
@@ -169,24 +170,43 @@ function ChargeRow({ item }: { item: ChargeListItem }) {
       </div>
       {charge.status === 'PENDING' ? (
         <div class="m-charge__actions">
-          <ActionForm action={`/cobrar/${charge.id}/pagar`} idempotencyKey={actionKey} label={t.charges.pay} primary />
-          <ActionForm action={`/cobrar/${charge.id}/cancelar`} label={t.charges.cancel} />
+          <ActionForm
+            action={`/cobrar/${charge.id}/pagar`}
+            idempotencyKey={actionKey}
+            label={t.charges.pay}
+            track="charge_pay"
+            primary
+          />
+          <ActionForm action={`/cobrar/${charge.id}/cancelar`} label={t.charges.cancel} track="charge_cancel" />
         </div>
       ) : null}
       {charge.status === 'PAID' ? (
         <div class="m-charge__actions">
-          <ActionForm action={`/cobrar/${charge.id}/reembolsar`} idempotencyKey={actionKey} label={t.charges.refund} />
+          <ActionForm
+            action={`/cobrar/${charge.id}/reembolsar`}
+            idempotencyKey={actionKey}
+            label={t.charges.refund}
+            track="charge_refund"
+          />
         </div>
       ) : null}
     </li>
   );
 }
 
-function ActionForm(props: { action: string; label: string; idempotencyKey?: string; primary?: boolean }) {
+function ActionForm(props: {
+  action: string;
+  label: string;
+  track: ClickId;
+  idempotencyKey?: string;
+  primary?: boolean;
+}) {
   return (
     <form method="post" action={props.action}>
       {props.idempotencyKey ? <input type="hidden" name="idempotencyKey" value={props.idempotencyKey} /> : null}
-      <Button variant={props.primary ? 'primary' : 'secondary'}>{props.label}</Button>
+      <Button variant={props.primary ? 'primary' : 'secondary'} track={props.track}>
+        {props.label}
+      </Button>
     </form>
   );
 }

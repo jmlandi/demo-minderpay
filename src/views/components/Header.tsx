@@ -38,7 +38,7 @@ export function Header({ title, signedIn }: HeaderProps) {
   const { locale, t } = useI18n();
   return (
     <header class="m-header">
-      <a class="m-header__brand" href="/" aria-label={t.header.homeAria}>
+      <a class="m-header__brand" href="/" aria-label={t.header.homeAria} data-track="header_home">
         <Logo />
       </a>
       {title ? <span class="m-header__title">{title}</span> : null}
@@ -53,6 +53,7 @@ export function Header({ title, signedIn }: HeaderProps) {
             lang={option}
             aria-label={t.header.languageNames[option]}
             aria-pressed={option === locale ? 'true' : 'false'}
+            data-track="header_language"
           >
             {t.header.languages[option]}
           </button>
@@ -60,7 +61,7 @@ export function Header({ title, signedIn }: HeaderProps) {
       </form>
       {signedIn ? (
         <form class="m-header__logout" method="post" action="/sair">
-          <button class="m-header__logout-button" type="submit">
+          <button class="m-header__logout-button" type="submit" data-track="header_sign_out">
             {t.header.logout}
           </button>
         </form>
