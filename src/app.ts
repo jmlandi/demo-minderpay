@@ -41,6 +41,9 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   // Browser protections on every page and API response (decision 141).
   app.use('*', securityHeaders());
 
+  // Health check (same as the web deployment): plain "ok", no data, no sign-in.
+  app.get('/healthz', (c) => c.text('ok'));
+
   // Cookies get the Secure attribute only on the https web deployment (see secureCookies.ts).
   app.use('*', secureCookiesMiddleware(options.secureCookies ?? false));
 

@@ -130,6 +130,12 @@ any vendor autocapture. With the default dry run, each event is printed in the t
 - **Where to change it:** `src/analytics/trackingPlan.ts` (events, click ids, which provider gets what)
 - **Add a provider:** one class, one line in the routing table, one line in `analyticsWiring.ts`
 
+## Publicar na web
+
+- Guia passo a passo (VM no Google Cloud, HTTPS automático, login com Google): [docs/DEPLOY.md](docs/DEPLOY.md)
+- Scripts e modelo de configuração ficam em `deploy/` (`setup.sh`, `update.sh`, `minderpay.env.example`)
+- `GET /healthz` responde `ok` sem login, usado pela VM para checar se o app está no ar
+
 ## Scripts
 
 | Command | What it does |

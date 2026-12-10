@@ -1,0 +1,30 @@
+# What it is: systemd unit that runs the MinderPay web app on the VM.
+# Why it exists: starts the app at boot, restarts it if it crashes, and limits what it can touch.
+# Used by: deploy/setup.sh (copied to /etc/systemd/system) and deploy/update.sh (restart).
+
+[Unit]
+Description=MinderPay demo (web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=minderpay
+WorkingDirectory=/opt/minderpay-app/current
+EnvironmentFile=/etc/minderpay/minderpay.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node dist/server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+# Hardening: the app runs as a user with no login shell and can write only to its data folder.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/minderpay
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

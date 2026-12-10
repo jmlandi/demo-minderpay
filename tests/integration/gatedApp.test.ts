@@ -190,6 +190,21 @@ describe('gate: no session', () => {
   });
 });
 
+describe('gate: /healthz', () => {
+  it('answers 200 "ok" to a signed-out request, with no sign-in', async () => {
+    const gate = setup();
+    const response = await gate.get('/healthz', { headers: { host: WEB_HOST } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('ok');
+  });
+
+  it('answers 403 to a wrong Host name', async () => {
+    const gate = setup();
+    const response = await gate.get('/healthz', { headers: { host: 'attacker.example' } });
+    expect(response.status).toBe(403);
+  });
+});
+
 describe('gate: sign-in flow', () => {
   it('start sets the state cookie and sends the browser to Google', async () => {
     const gate = setup();
