@@ -29,6 +29,8 @@ export interface ReadOnlyToolbox {
   getBalance(): unknown;
   getPeriodSummary(period: SummaryPeriod): unknown;
   listTopTransactions(period: SummaryPeriod, limit: number): unknown;
+  /** Labels the names of this run ("Contato 1"); telemetry uses the same labels as the model. */
+  counterpartyLabel: CounterpartyLabeler;
 }
 
 /**
@@ -42,6 +44,7 @@ export function createToolbox(
 ): ReadOnlyToolbox {
   const counterpartyLabel = createCounterpartyLabeler(locale);
   return {
+    counterpartyLabel,
     getBalance() {
       return formatBalance(insights.balance(accountId), locale);
     },

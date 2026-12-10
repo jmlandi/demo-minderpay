@@ -82,6 +82,8 @@ function spyTelemetry() {
   const reported: (string | null)[][] = [];
   const telemetry: IAgentTelemetry = {
     recordTurn: (turn: AgentTurn) => void reported.push(turn.recorder.modelCalls.map((call) => call.errorType)),
+    recordFeedback: () => undefined,
+    endSession: () => undefined,
   };
   return { telemetry, reported };
 }

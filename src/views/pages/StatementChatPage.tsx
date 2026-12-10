@@ -44,6 +44,7 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
                 {message.role === 'assistant' ? `${message.source === 'llm' ? t.chat.sourceLlm : t.chat.sourceMock} · ` : ''}
                 {fmt.time(message.createdAt)}
               </span>
+              {message.role === 'assistant' ? <FeedbackForm message={message} /> : null}
             </li>
           ))}
         </ol>
@@ -73,7 +74,11 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
             maxlength={MAX_QUESTION_LENGTH}
             placeholder={t.chat.placeholder}
             required
+            aria-describedby="chat-data-notice"
           />
+          <p class="m-chat__notice" id="chat-data-notice">
+            {t.chat.dataNotice}
+          </p>
         </div>
         <Button variant="primary" block track="chat_ask">
           {t.chat.ask}
@@ -101,6 +106,32 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Thumbs up and down for one answer: a plain form, so it works without JavaScript. The chosen one is "pressed". */
+function FeedbackForm({ message }: { message: ChatMessageProps }) {
+  const { t } = useI18n();
+  const votes = [
+    { value: 'up', icon: '👍', label: t.chat.helpful },
+    { value: 'down', icon: '👎', label: t.chat.notHelpful },
+  ] as const;
+  return (
+    <form class="m-chat__votes" id={`feedback-${message.id}`} method="post" action="/statement/chat/feedback">
+      <input type="hidden" name="messageId" value={message.id} />
+      {votes.map((vote) => (
+        <button
+          class="m-button m-chat__vote"
+          type="submit"
+          name="value"
+          value={vote.value}
+          aria-label={vote.label}
+          aria-pressed={message.feedback === vote.value ? 'true' : 'false'}
+        >
+          <span aria-hidden="true">{vote.icon}</span>
+        </button>
+      ))}
+    </form>
   );
 }
 

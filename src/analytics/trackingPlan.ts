@@ -212,4 +212,10 @@ export const TRACKING_PLAN = {
     source: answerSource,
     turn: count,
   }),
+  // "interaction" and not "agent": only Amplitude gets this one.
+  agent_feedback_given: define('interaction', 'A chat answer got a thumbs up or down', {
+    accountId: id,
+    agent: z.enum(['statement-chat']),
+    value: z.enum(['up', 'down']),
+  }),
 };

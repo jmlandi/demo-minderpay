@@ -71,7 +71,10 @@ Only the repo owner merges into `main`.
 ## Personal data and analytics
 
 - Product events carry ids and amounts only. Never send names, CPF, email or phone.
-- Personal data (CPF, email, name, phone) never goes into logs, analytics events, agent telemetry, LLM prompts or tool results, error messages, issues or PRs. No exception.
+- Personal data (CPF, email, name, phone) never goes into logs, analytics events, agent telemetry, LLM prompts or tool results, error messages, issues or PRs. One exception, for agent telemetry only (decision 160): when a workspace sends for real, the text of the agent conversations (question, reply, tool input and output) goes to Amplitude Agent Analytics.
+  - Before it leaves: counterparty names become `Contato N`, entry descriptions are dropped, and email, CPF, CNPJ and Brazilian phone numbers are redacted.
+  - Limits: a name that is not in the account's history (the holder's own included), or only part of a name, is not caught. The chat screen tells people not to type personal data.
+  - In dry run the text is never sent or printed. Nothing else (logs, product events, the live feed) may carry it.
 - Vendors stay in dry run while their key is empty. Never send data to a live service without the repo owner's approval.
 
 ## Secrets

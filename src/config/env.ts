@@ -55,7 +55,7 @@ const envShape = z.object({
   AGENT_MODE: z.enum(['mock', 'llm']).default('mock'),
   /** Amplitude project key. Empty = dry run: events are built and printed, never sent. */
   AMPLITUDE_API_KEY: z.string().default(''),
-  /** Amplitude AI key (Agent Analytics). A different key from AMPLITUDE_API_KEY. Empty = agent telemetry dry run. */
+  /** Amplitude AI key (Agent Analytics). Optional: empty = use AMPLITUDE_API_KEY, so agent events go to the same project. */
   AMPLITUDE_AI_API_KEY: z.string().default(''),
   /** true (default) = no vendor sends anything, even with keys. false = each vendor with a key sends for real. */
   DRY_RUN: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),

@@ -3,9 +3,17 @@
  * Why it exists: the agents collect what happened while answering and hand it over at the end. Where it goes
  *   (Amplitude, dry run, nowhere) is decided in analyticsWiring.ts. It is kept apart from IAnalyticsTracker,
  *   which records product events (pix_sent...), so that event list does not change.
- * Used by: BalanceSummaryAgent and StatementChatAgent (create the recorder), the routed clients (note the attempt),
- *   and the Claude and OpenAI tool loops (fill the recorder); implemented by AmplitudeAgentTelemetry and NoopAgentTelemetry.
+ * Used by: BalanceSummaryAgent and StatementChatAgent (create the recorder, send feedback and session ends), the routed
+ *   clients (note the attempt), and the Claude and OpenAI tool loops (fill the recorder); implemented by
+ *   AmplitudeAgentTelemetry, NoopAgentTelemetry and WorkspaceAnalytics.
  */
+import type { MessageFeedback } from '../domain/entities/ChatMessage.ts';
+
+/** Agent name in analytics. */
+export type AgentName = 'balance-summary' | 'statement-chat';
+
+/** Takes personal data out of a value before telemetry may see it. */
+export type ContentCleaner = (value: unknown) => unknown;
 
 export interface ModelCallRecord {
   provider: string;
@@ -21,6 +29,10 @@ export interface ToolCallRecord {
   name: string;
   latencyMs: number;
   success: boolean;
+  /** What the tool was asked. Sent only in full content mode. */
+  input?: unknown;
+  /** What the tool answered (absent when it failed). Sent only in full content mode. */
+  output?: unknown;
 }
 
 /** Collects what happened during one turn. The agent creates it; the routed client and the tool loops fill it. */
@@ -32,6 +44,9 @@ export class AgentTurnRecorder {
    * reports anything (a deadline, for example) is still labelled with the right provider.
    */
   attempt: { provider: string; model: string } | null = null;
+
+  /** `clean` runs on every tool input and output as it is recorded. */
+  constructor(private readonly clean: ContentCleaner = (value) => value) {}
 
   /** Notes which provider and model this turn is sent to. */
   noteAttempt(provider: string, model: string): void {
@@ -45,15 +60,23 @@ export class AgentTurnRecorder {
 
   /** Notes one tool the model asked for. */
   recordToolCall(call: ToolCallRecord): void {
-    this.toolCalls.push(call);
+    this.toolCalls.push({ ...call, input: this.clean(call.input), output: this.clean(call.output) });
   }
 }
 
 export interface AgentTurn {
-  /** Agent name in analytics. */
-  agentName: 'balance-summary' | 'statement-chat';
-  /** The account: becomes the analytics user id. Never the question text. */
+  agentName: AgentName;
+  /** The account: becomes the analytics user id. */
   accountId: string;
+  /**
+   * The user's question ('' when there is none), with counterparty names and descriptions already taken out.
+   * Text goes only to the AI SDK, which drops it in metadata_only; never to logs, the live feed or product events.
+   */
+  userText: string;
+  /** The final answer, cleaned the same way and under the same rule as userText. */
+  replyText: string;
+  /** Id of the answer: feedback on it points here. Chat: the stored message id. */
+  replyMessageId: string;
   /** Groups the calls of one conversation. Chat: the conversation id. Summary: a new id per request. */
   sessionId: string;
   /** true when this turn is the whole session (a summary): the session is ended right after it. Chat: false, the idle timeout ends it. */
@@ -68,15 +91,31 @@ export interface AgentTurn {
   fallbackErrorType: string | null;
 }
 
-/** Receives the telemetry of each agent turn. */
+/** A thumbs up or down on one answer. */
+export interface AgentFeedback {
+  agentName: AgentName;
+  accountId: string;
+  sessionId: string;
+  /** The same id the answer was recorded with (AgentTurn.replyMessageId). */
+  messageId: string;
+  value: MessageFeedback;
+}
+
+/** Receives the telemetry of the agents. No method may throw or make the reply wait. */
 export interface IAgentTelemetry {
-  /** Records the turn. Must not throw and must not make the reply wait. */
+  /** Records the turn. */
   recordTurn(turn: AgentTurn): void;
+  /** Records the user's vote on an answer. */
+  recordFeedback(feedback: AgentFeedback): void;
+  /** Says a session is over, so it can be analysed without waiting for the idle timeout. */
+  endSession(agentName: AgentName, accountId: string, sessionId: string): void;
 }
 
 /** Telemetry switched off: used by tests and by any caller that doesn't need it. */
 export class NoopAgentTelemetry implements IAgentTelemetry {
   recordTurn(): void {}
+  recordFeedback(): void {}
+  endSession(): void {}
 }
 
 /** Milliseconds since `start` (from performance.now()), rounded. */

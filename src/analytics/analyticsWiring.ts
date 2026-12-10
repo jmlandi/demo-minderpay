@@ -3,15 +3,17 @@
  *   and AirBridge) and Amplitude agent telemetry.
  * Why it exists: every vendor runs in dry run when its key is empty (the default): the request is built and printed,
  *   nothing is sent. With a key, that vendor gets the events. ANALYTICS_DEBUG=true turns on each SDK's debug logs too.
- *   Only server.ts calls this.
- * Used by: server.ts.
+ *   Chat text is part of agent telemetry only when it is really sent: a dry run prints its events, and chat text
+ *   must never reach the logs.
+ * Used by: server.ts (local mode) and WorkspaceAnalytics.ts (web mode).
  */
 import { AIConfig, AmplitudeAI, ContentMode } from '@amplitude/ai';
 import { createInstance, Types } from '@amplitude/analytics-node';
-import { AmplitudeAgentTelemetry } from './AmplitudeAgentTelemetry.ts';
+import { type AgentEnvironment, AmplitudeAgentTelemetry } from './AmplitudeAgentTelemetry.ts';
 import { AirBridgeTracker } from './AirBridgeTracker.ts';
 import { AmplitudeTracker } from './AmplitudeTracker.ts';
 import type { IAgentTelemetry } from './AgentTelemetry.ts';
+import { BRAZILIAN_PII_PATTERNS } from './brazilianPii.ts';
 import { BrazeTracker } from './BrazeTracker.ts';
 import { ConsoleTracker } from './ConsoleTracker.ts';
 import { GovernedTracker, type AnalyticsObserver } from './GovernedTracker.ts';
@@ -26,10 +28,12 @@ export interface AnalyticsOptions {
   amplitude: {
     /** Product events key (AMPLITUDE_API_KEY). Empty = product events are printed, not sent. */
     apiKey: string;
-    /** Agent telemetry key (AMPLITUDE_AI_API_KEY). A different key from apiKey. Empty = telemetry is printed, not sent. */
+    /** Agent telemetry key (AMPLITUDE_AI_API_KEY). Optional: empty = agent events use apiKey, the same project. */
     aiApiKey?: string;
     serverZone: 'US' | 'EU';
   };
+  /** Where the app runs, shown on agent events. Defaults to "local". */
+  environment?: AgentEnvironment;
   braze: { apiKey: string; endpoint: string };
   airbridge: { apiToken: string; appName: string; packageName: string };
   /** Sends the vendor requests; tests replace it. Defaults to fetch. */
@@ -43,7 +47,7 @@ export interface AnalyticsOptions {
 export interface AnalyticsWiring {
   /** Product events (pix_sent, page_viewed...), checked against the tracking plan and routed to each vendor. */
   tracker: IAnalyticsTracker;
-  /** Agent turns (tool calls, model calls, fallbacks). Amplitude only. */
+  /** Agent turns (tool calls, model calls, fallbacks), votes and session ends. Amplitude only. */
   telemetry: IAgentTelemetry;
   /** Sends what is still queued in every vendor; call it before the process exits. */
   shutdown(): Promise<void>;
@@ -59,6 +63,7 @@ export function createAnalyticsWiring({
   post,
   log,
   observer,
+  environment,
 }: AnalyticsOptions): AnalyticsWiring {
   // Verbose SDK logs only in debug mode; the default stays silent.
   const logLevel = debug ? Types.LogLevel.Verbose : Types.LogLevel.None;
@@ -73,18 +78,20 @@ export function createAnalyticsWiring({
     amplitudeClient.init(amplitude.apiKey, { serverZone: amplitude.serverZone, logLevel });
   }
 
-  // Agent telemetry: a second client with the AI key, so each key is used for its own product.
-  const aiLive = live && (amplitude.aiApiKey ?? '').length > 0;
+  // Agent telemetry: a second client. Its key is the AI key, or the product key when there is none.
+  const aiKey = amplitude.aiApiKey || amplitude.apiKey;
+  const aiLive = live && aiKey.length > 0;
   const aiClient = createInstance();
   if (aiLive) {
-    aiClient.init(amplitude.aiApiKey ?? '', { serverZone: amplitude.serverZone, logLevel });
+    aiClient.init(aiKey, { serverZone: amplitude.serverZone, logLevel });
   }
   const ai = new AmplitudeAI({
     amplitude: aiClient,
-    // metadata_only: message text, tool inputs and outputs never leave the app.
     config: new AIConfig({
-      contentMode: ContentMode.METADATA_ONLY,
+      // full only when really sending. A dry run prints the events, so there the text is left out.
+      contentMode: aiLive ? ContentMode.FULL : ContentMode.METADATA_ONLY,
       redactPii: true,
+      customRedactionPatterns: BRAZILIAN_PII_PATTERNS,
       dryRun: !aiLive,
       debug,
     }),
@@ -104,9 +111,9 @@ export function createAnalyticsWiring({
       log,
       observer,
     ),
-    // Dry run when the AI key is empty: the SDK prints the agent events instead of sending them.
+    // Not live: the SDK prints the agent events instead of sending them.
     // The provider and model of each turn come from the turn itself, so Claude and OpenAI are labelled correctly.
-    telemetry: new AmplitudeAgentTelemetry(ai),
+    telemetry: new AmplitudeAgentTelemetry(ai, environment),
     shutdown: async () => {
       await Promise.all([
         amplitudeClient.flush().promise,

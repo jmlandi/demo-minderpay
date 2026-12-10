@@ -7,6 +7,7 @@
  */
 import type { Context } from 'hono';
 import type { StatementChatAgent } from '../../agents/StatementChatAgent.ts';
+import type { MessageFeedback } from '../../domain/entities/ChatMessage.ts';
 import type { TransactionJson } from '../../domain/entities/Transaction.ts';
 import type { TransactionDirection } from '../../domain/enums.ts';
 import { i18nOf } from '../../middlewares/locale.ts';
@@ -61,6 +62,12 @@ export class StatementWebController {
   async ask(c: Context<WebEnv>, question: string) {
     await this.chat.ask(c.get('session').account.id, question, i18nOf(c).locale);
     return c.redirect('/statement?tab=chat#latest');
+  }
+
+  /** POST /statement/chat/feedback — stores the vote and goes back to the answer that got it. */
+  giveFeedback(c: Context<WebEnv>, messageId: string, value: MessageFeedback) {
+    this.chat.giveFeedback(c.get('session').account.id, messageId, value);
+    return c.redirect(`/statement?tab=chat#feedback-${messageId}`);
   }
 
   /** POST /statement/chat/new */

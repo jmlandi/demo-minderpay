@@ -947,6 +947,19 @@ describe('admin dashboard: the tabs', () => {
     expect(body.indexOf('Save keys')).toBeLessThan(body.indexOf('Delete all keys'));
   });
 
+  it('keys: the AI key field says it can stay empty', async () => {
+    const body = await adminPage('/admin/keys');
+    const field = /<label class="m-admin__field"><span>Amplitude AI: key<\/span>[\s\S]*?<\/label>/.exec(body)?.[0] ?? '';
+    expect(field).toContain('Optional. Leave empty to send agent events to the same project as product events (recommended).');
+    expect(body.split('Leave empty to send agent events').length - 1).toBe(1);
+  });
+
+  it('guide: says when the text of a conversation is sent', async () => {
+    const body = await adminPage('/admin/guide');
+    expect(body).toContain('The text is sent only with &quot;Send for real&quot; on');
+    expect(body).not.toContain('never the text');
+  });
+
   it('database: a status line, then three action cards', async () => {
     const g = gate();
     const empty = await adminPage('/admin/database', g);

@@ -12,6 +12,7 @@ import {
   type AnalyticsWiring,
 } from '../analytics/analyticsWiring.ts';
 import type { AgentTurn, IAgentTelemetry } from '../analytics/AgentTelemetry.ts';
+import type { AgentEnvironment } from '../analytics/AmplitudeAgentTelemetry.ts';
 import type { AnalyticsProperties, IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import type { HttpPost } from '../analytics/httpPost.ts';
 import { LiveFeed, type LiveDestination, type LiveMode } from '../live/LiveFeed.ts';
@@ -19,6 +20,7 @@ import { LiveFeed, type LiveDestination, type LiveMode } from '../live/LiveFeed.
 /** The vendor settings one user has pasted. Secrets stay in memory only. */
 export interface VendorKeys {
   amplitudeApiKey: string;
+  /** Optional: when empty, agent events use amplitudeApiKey. */
   amplitudeAiApiKey: string;
   amplitudeServerZone: 'US' | 'EU';
   brazeApiKey: string;
@@ -84,6 +86,8 @@ function statusOf(hasKey: boolean, sendForReal: boolean): VendorStatus {
 }
 
 export interface WorkspaceAnalyticsOptions {
+  /** Where the app runs, shown on agent events. Defaults to "local". */
+  environment?: AgentEnvironment;
   /** Sends the vendor requests; tests pass a fake. Defaults to fetch. */
   post?: HttpPost;
   /** Where dry-run lines go. Default: nowhere, so workspace events never reach the server console. */
@@ -132,7 +136,11 @@ export class WorkspaceAnalytics {
     this.wiring = this.build(NO_VENDOR_KEYS);
     // The container keeps these two objects; the wiring behind them changes with the keys.
     this.tracker = { track: (event, properties) => this.wiring.tracker.track(event, properties) };
-    this.telemetry = { recordTurn: (turn) => this.recordTurn(turn) };
+    this.telemetry = {
+      recordTurn: (turn) => this.recordTurn(turn),
+      recordFeedback: (feedback) => this.wiring.telemetry.recordFeedback(feedback),
+      endSession: (...session) => this.wiring.telemetry.endSession(...session),
+    };
   }
 
   /** Replaces the wiring with one built from these keys, then flushes the old one (its errors are ignored). */
@@ -183,7 +191,9 @@ export class WorkspaceAnalytics {
   /** Simulation or sent for real, as the admin screen shows it: "sent" only with the key and send-for-real on. */
   private modeOf(destination: LiveDestination): LiveMode {
     if (destination === 'amplitude_ai') {
-      return this.vendorKeys.amplitudeAiApiKey !== '' && this.vendorKeys.sendForReal ? 'sent' : 'dry_run';
+      // Agent events use the AI key, or the product key when there is none (analyticsWiring.ts).
+      const key = this.vendorKeys.amplitudeAiApiKey || this.vendorKeys.amplitudeApiKey;
+      return key !== '' && this.vendorKeys.sendForReal ? 'sent' : 'dry_run';
     }
     if (destination === 'amplitude') {
       // Product events go to the product key only: the AI key alone sends nothing of them.
@@ -230,6 +240,7 @@ export class WorkspaceAnalytics {
         appName: keys.airbridgeAppName,
         packageName: keys.airbridgePackageName,
       },
+      environment: this.options.environment,
       post: this.options.post,
       log: this.options.log ?? (() => undefined),
     });

@@ -153,6 +153,9 @@ export const en: Messages = {
     summary30d: '30-day summary',
     summaryMonth: 'Monthly summary',
     newConversation: 'New conversation',
+    helpful: 'Helpful',
+    notHelpful: 'Not helpful',
+    dataNotice: "This chat is sent to Amplitude Agent Analytics for analysis. Don't type personal data.",
     suggestions: {
       PF: [
         'How much did I spend on transport this month?',

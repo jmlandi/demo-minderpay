@@ -3,7 +3,7 @@
  * Why it exists: the agent saves and reads the conversation without knowing it's SQLite.
  * Used by: StatementChatAgent; implemented by SqliteChatRepository and by the test fake.
  */
-import type { ChatMessage } from '../../domain/entities/ChatMessage.ts';
+import type { ChatMessage, MessageFeedback } from '../../domain/entities/ChatMessage.ts';
 import type { LlmProvider } from '../../domain/llmProvider.ts';
 
 export interface IChatRepository {
@@ -20,4 +20,8 @@ export interface IChatRepository {
   /** Total messages stored in the conversation (not capped), used to number the turns. */
   countMessages(conversationId: string): number;
   addMessage(message: ChatMessage): void;
+  /** A message by id, only if it is in one of this account's conversations; null otherwise. */
+  findAccountMessage(accountId: string, messageId: string): ChatMessage | null;
+  /** Saves the vote on a message, replacing any earlier one. */
+  setFeedback(messageId: string, feedback: MessageFeedback): void;
 }
