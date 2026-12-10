@@ -70,14 +70,14 @@ describe('createAnalyticsWiring: live Amplitude', () => {
     });
 
     wiring.tracker.track('pix_sent', {
-      accountId: 'acct-1',
-      transactionId: 'tx-1',
+      accountId: '11111111-1111-4111-8111-111111111111',
+      transactionId: '22222222-2222-4222-8222-222222222222',
       amountCents: 1500,
       isInternal: false,
     });
 
     expect(productClient?.track).toHaveBeenCalledWith(
-      expect.objectContaining({ event_type: 'pix_sent', user_id: 'acct-1' }),
+      expect.objectContaining({ event_type: 'pix_sent', user_id: '11111111-1111-4111-8111-111111111111' }),
     );
   });
 
@@ -127,8 +127,8 @@ describe('createAnalyticsWiring: live Amplitude', () => {
 
     expect(clients[0]?.init).not.toHaveBeenCalled();
     wiring.tracker.track('pix_sent', {
-      accountId: 'acct-1',
-      transactionId: 'tx-1',
+      accountId: '11111111-1111-4111-8111-111111111111',
+      transactionId: '22222222-2222-4222-8222-222222222222',
       amountCents: 1500,
       isInternal: false,
     });

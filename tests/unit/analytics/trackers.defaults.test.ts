@@ -22,7 +22,7 @@ describe('CompositeTracker: failures that are not Error objects', () => {
     };
     const working: IAnalyticsDestination = { track: (event) => void seen.push(event) };
 
-    new CompositeTracker([broken, working]).track('pix_sent', { accountId: 'acct-1', transactionId: 'tx-1' } as never);
+    new CompositeTracker([broken, working]).track('pix_sent', { accountId: '11111111-1111-4111-8111-111111111111', transactionId: '22222222-2222-4222-8222-222222222222' } as never);
 
     expect(seen).toEqual(['pix_sent']);
     expect(warn).toHaveBeenCalledWith('[analytics] tracker failed: error');
