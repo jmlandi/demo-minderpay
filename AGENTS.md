@@ -35,7 +35,13 @@ Only the repo owner merges into `main`.
 ## Dependencies
 
 - No new dependency without the repo owner's approval in chat. Say so in the PR.
+- `npm audit` shows no high or critical issues before merge.
 - LangChain is not used.
+
+## Network
+
+- `HOST` stays `127.0.0.1` by default (decision 132).
+- A new endpoint that returns personal data or spends an API key needs a Security notes entry in its PR.
 
 ## Design system
 
@@ -63,6 +69,7 @@ Only the repo owner merges into `main`.
 ## Personal data and analytics
 
 - Product events carry ids and amounts only. Never send names, CPF, email or phone.
+- Personal data (CPF, email, name, phone) never goes into logs, analytics events, agent telemetry, LLM prompts or tool results, error messages, issues or PRs. No exception.
 - Vendors stay in dry run while their key is empty. Never send data to a live service without the repo owner's approval.
 
 ## Secrets
@@ -71,6 +78,8 @@ Only the repo owner merges into `main`.
 - Never write a key into a file, commit, PR, issue, log or chat message.
 - `.env` is never committed. Only `.env.example` (placeholders only) is.
 - Ask before writing any value into `.env`.
+- Never print or quote `.env` values, even in debug logs.
+- If a key is exposed, rotate it at once and tell the repo owner. Removing it from git history is not enough: the repo is public.
 
 ## Git
 

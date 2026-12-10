@@ -5,6 +5,8 @@ title: ""
 labels: enhancement
 ---
 
+> **Never paste API keys, tokens, `.env` contents or personal data (CPF, email, name, phone), including in screenshots or logs.**
+
 ## Problem
 <!-- What is hard or missing today? -->
 

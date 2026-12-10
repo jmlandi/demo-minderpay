@@ -5,6 +5,8 @@ title: ""
 labels: bug
 ---
 
+> **Never paste API keys, tokens, `.env` contents or personal data (CPF, email, name, phone), including in screenshots or logs.**
+
 ## What happened
 <!-- What you saw. -->
 
@@ -17,4 +19,4 @@ labels: bug
 <!-- What should have happened. -->
 
 ## Environment
-<!-- Node version, AGENT_MODE, DRY_RUN. Never paste API keys or personal data. -->
+<!-- Node version, AGENT_MODE, DRY_RUN. -->
