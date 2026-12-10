@@ -6,7 +6,7 @@
  */
 
 export type LiveDestination = 'amplitude' | 'braze' | 'airbridge' | 'amplitude_ai';
-export type LiveMode = 'simulacao' | 'enviado';
+export type LiveMode = 'dry_run' | 'sent';
 
 /** One line of the live screen. `properties` never carry free text: only ids, amounts, closed lists or field names. */
 export interface LiveEntry {

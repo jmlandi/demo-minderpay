@@ -10,7 +10,7 @@
 
   var MAX_ROWS = 200;
   var KIND_LABEL = { event: 'Event', ai_turn: 'AI reply', rejected: 'Rejected' };
-  var MODE_LABEL = { simulacao: 'Dry run', enviado: 'Sent' };
+  var MODE_LABEL = { dry_run: 'Dry run', sent: 'Sent' };
   var TIME_FORMAT = new Intl.DateTimeFormat('en-US', { timeStyle: 'medium', timeZone: 'America/Sao_Paulo' });
   var DEST_LABEL = { amplitude: 'Amplitude', braze: 'Braze', airbridge: 'AirBridge', amplitude_ai: 'Amplitude AI' };
 
@@ -21,8 +21,15 @@
   var pauseButton = document.getElementById('live-pause');
   if (!list || !statusLine || !nameFilter || !kindFilter || !pauseButton) return;
   if (!window.EventSource) {
+    statusLine.dataset.state = 'closed';
     statusLine.textContent = 'This browser cannot show live events.';
     return;
+  }
+
+  /** Writes the connection chip: the state picks the dot colour, the text says it in words. */
+  function connection(state, text) {
+    statusLine.dataset.state = state;
+    statusLine.textContent = text;
   }
 
   var paused = false;
@@ -43,7 +50,11 @@
   }
 
   function buildRow(entry) {
-    var row = element('li', 'm-admin__live-row');
+    var row = element('li', 'm-admin__live-row m-admin__live-row--new');
+    // The highlight plays once: without this it would play again each time a filter shows the row.
+    row.addEventListener('animationend', function () {
+      row.classList.remove('m-admin__live-row--new');
+    });
     row.dataset.kind = entry.kind;
     row.dataset.search = String(entry.name).toLowerCase();
 
@@ -55,16 +66,18 @@
 
     var destinations = element('ul', 'm-admin__live-dests');
     entry.destinations.forEach(function (destination) {
-      var sent = destination.mode === 'enviado';
+      var sent = destination.mode === 'sent';
       var label = (DEST_LABEL[destination.name] || destination.name) + ': ' + (MODE_LABEL[destination.mode] || destination.mode);
-      destinations.appendChild(element('li', 'm-admin__live-mode m-admin__live-mode--' + (sent ? 'enviado' : 'simulacao'), label));
+      destinations.appendChild(element('li', 'm-admin__live-mode m-admin__live-mode--' + (sent ? 'sent' : 'dry_run'), label));
     });
     row.appendChild(destinations);
 
     var props = element('dl', 'm-admin__live-props');
     Object.keys(entry.properties).forEach(function (key) {
-      props.appendChild(element('dt', '', key));
-      props.appendChild(element('dd', '', String(entry.properties[key])));
+      var pair = element('div', 'm-admin__live-prop');
+      pair.appendChild(element('dt', '', key));
+      pair.appendChild(element('dd', '', String(entry.properties[key])));
+      props.appendChild(pair);
     });
     row.appendChild(props);
     return row;
@@ -73,7 +86,7 @@
   function visible(row) {
     var name = nameFilter.value.trim().toLowerCase();
     var kind = kindFilter.value;
-    var kindOk = kind === 'todos' || row.dataset.kind === kind;
+    var kindOk = kind === 'all' || row.dataset.kind === kind;
     var nameOk = name === '' || row.dataset.search.indexOf(name) !== -1;
     return kindOk && nameOk;
   }
@@ -126,12 +139,13 @@
     receive(entry);
   });
   source.onopen = function () {
-    statusLine.textContent = 'Connected. Events show up here.';
+    connection('connected', 'Connected');
   };
   source.onerror = function () {
-    statusLine.textContent =
-      source.readyState === EventSource.CLOSED
-        ? 'The connection was refused or ended. Close other admin tabs and reload the page.'
-        : 'Reconnecting…';
+    if (source.readyState === EventSource.CLOSED) {
+      connection('closed', 'Closed. Close other admin tabs and reload the page.');
+      return;
+    }
+    connection('reconnecting', 'Reconnecting…');
   };
 })();

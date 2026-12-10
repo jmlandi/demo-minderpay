@@ -1,38 +1,187 @@
 /*
- * What it is: the look of the admin panel (/admin): dark, one sidebar on wide screens, top tabs on phones.
- * Why it exists: the analyst's screens. No inline styles and no scripts, so the page works under the strict CSP.
- * Used by: admin/AdminPages.tsx (linked after the shared stylesheets).
+ * What it is: the look of the admin panel (/admin): a dashboard with a dark sidebar (a top bar on phones), a light
+ *   canvas and white cards, following the demo's look.
+ * Why it exists: the analyst's screens. No inline styles, so the page works under the strict CSP.
+ * Colour rule: only tokens.css variables. Pastels sit on dark surfaces (sidebar, hero card, connection chip); on
+ *   light surfaces the -dark variants are used. docs/DESIGN_REVIEW.md is the checklist for changes here.
+ * Used by: admin/AdminLayout.tsx (linked after the shared stylesheets).
  */
 
 .m-admin {
-  /* Dark surfaces for this page only: the shared light-theme tokens would make cards and the sidebar unreadable. */
-  --m-admin-surface: color-mix(in srgb, var(--m-white) 6%, var(--m-black));
-  --m-admin-sidebar: color-mix(in srgb, var(--m-white) 3%, var(--m-black));
-  --m-admin-line: color-mix(in srgb, var(--m-white) 16%, var(--m-black));
-  background: var(--m-black);
-  color: var(--m-white);
+  --m-admin-edge: var(--m-space-4);
+  /* Lines and secondary text on the dark surfaces. */
+  --m-admin-line-dark: color-mix(in srgb, var(--m-white) 16%, var(--m-black));
+  --m-admin-text-dark-soft: color-mix(in srgb, var(--m-white) 75%, var(--m-black));
+  /* The border of inputs: darker than --m-line, so a field is easy to see on a white card. */
+  --m-admin-field-line: color-mix(in srgb, var(--m-black) 55%, var(--m-white));
+  --m-admin-zebra: color-mix(in srgb, var(--m-black) 3%, var(--m-white));
+  background: var(--m-surface);
+  color: var(--m-black);
   font-family: var(--m-font-text);
+  line-height: 1.5;
   min-height: 100vh;
   margin: 0;
 }
 
+.m-admin [hidden] {
+  display: none;
+}
+
+.m-admin :focus-visible {
+  outline: 2px solid var(--m-lavender-dark);
+  outline-offset: 2px;
+}
+
+.m-admin .m-admin__sidebar :focus-visible,
+.m-admin .m-admin__hero :focus-visible {
+  outline-color: var(--m-lavender);
+}
+
+/* Overrides the shared code style, so event names are always dark text on a light pill. */
+.m-admin code {
+  color: var(--m-black);
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-family: var(--m-font-mono);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* ===================== Buttons ===================== */
+.m-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-2);
+  min-height: 44px;
+  padding: var(--m-admin-btn-padding);
+  border: 1px solid transparent;
+  border-radius: var(--m-radius-pill);
+  background: transparent;
+  color: var(--m-black);
+  font-family: var(--m-font-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.m-admin-btn:active {
+  transform: translateY(1px);
+}
+
+.m-admin-btn--primary {
+  background: var(--m-black);
+  border-color: var(--m-black);
+  color: var(--m-white);
+}
+
+.m-admin-btn--primary:hover {
+  background: color-mix(in srgb, var(--m-black) 82%, var(--m-white));
+}
+
+.m-admin-btn--secondary {
+  border-color: var(--m-black);
+}
+
+.m-admin-btn--secondary:hover {
+  background: var(--m-surface);
+}
+
+.m-admin-btn--secondary[aria-pressed='true'] {
+  background: var(--m-black);
+  color: var(--m-white);
+}
+
+/* The text is a darker coral than the border, to reach 4.5:1 on white. */
+.m-admin-btn--danger {
+  border-color: var(--m-coral-dark);
+  color: color-mix(in srgb, var(--m-coral-dark) 80%, var(--m-black));
+}
+
+.m-admin-btn--danger:hover {
+  background: color-mix(in srgb, var(--m-coral-dark) 10%, var(--m-white));
+}
+
+/* The final, confirmed delete: filled only once the confirmation box is checked. */
+.m-admin__action-form:has(input[name='confirm']:checked) .m-admin-btn--danger {
+  background: var(--m-coral);
+  border-color: var(--m-coral);
+  color: var(--m-black);
+}
+
+.m-admin__action-form:has(input[name='confirm']:checked) .m-admin-btn--danger:hover {
+  background: color-mix(in srgb, var(--m-coral) 85%, var(--m-black));
+}
+
+.m-admin-btn--demo {
+  background: var(--m-cyan);
+}
+
+.m-admin-btn--demo:hover {
+  background: color-mix(in srgb, var(--m-cyan) 85%, var(--m-black));
+}
+
+.m-admin-btn--signout {
+  background: var(--m-coral);
+}
+
+.m-admin-btn--signout:hover {
+  background: color-mix(in srgb, var(--m-coral) 85%, var(--m-black));
+}
+
+.m-admin-btn:disabled,
+.m-admin-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.m-admin-btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* A small spinner before the busy text. */
+.m-admin-btn[aria-busy='true']::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: m-admin-spin 800ms linear infinite;
+}
+
+@keyframes m-admin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================== Shell and sidebar (a top bar on phones) ===================== */
 .m-admin__shell {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   min-height: 100vh;
 }
 
 .m-admin__sidebar {
-  background: var(--m-admin-sidebar);
-  border-bottom: 1px solid var(--m-admin-line);
-  padding: 12px 16px;
+  background: var(--m-black);
+  color: var(--m-white);
+  padding: var(--m-space-3) var(--m-space-4);
+  min-width: 0;
 }
 
 .m-admin__brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 var(--m-space-3);
 }
 
 .m-admin__brand .m-logo {
@@ -51,261 +200,526 @@
   font-family: var(--m-font-mono);
   font-size: 0.75rem;
   padding: 2px 8px;
-  border: 1px solid var(--m-admin-line);
+  border: 1px solid var(--m-admin-line-dark);
   border-radius: var(--m-radius-pill);
 }
 
+/* Phones: the tabs are one row of pills that scrolls sideways. The padding leaves room for the focus ring. */
 .m-admin__nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--m-space-2);
+  overflow-x: auto;
+  padding: var(--m-space-1);
 }
 
 .m-admin__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--m-space-2) var(--m-space-4);
+  border: 1px solid var(--m-admin-line-dark);
+  border-radius: var(--m-radius-pill);
   color: var(--m-white);
   text-decoration: none;
-  padding: 8px 14px;
-  border-radius: var(--m-radius-pill);
-  border: 1px solid var(--m-admin-line);
-  font-family: var(--m-font-text);
 }
 
-.m-admin__tab--active {
+.m-admin__tab:hover {
+  background: var(--m-admin-line-dark);
+}
+
+.m-admin__tab--active,
+.m-admin__tab--active:hover {
   background: var(--m-lavender);
-  color: var(--m-black);
   border-color: var(--m-lavender);
+  color: var(--m-black);
+  font-weight: 600;
 }
 
-.m-admin__main {
-  padding: 20px 16px 40px;
-  max-width: 1040px;
-  width: 100%;
-  /* Lets a wide table scroll inside its box instead of stretching the whole page on phones. */
-  min-width: 0;
-}
-
-/* Actions, set apart from the tabs: a row under them on phones, the bottom of the sidebar on wide screens. */
+/* Actions, set apart from the tabs: a row under them on phones, the bottom of the sidebar on wider screens. */
 .m-admin__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--m-admin-line);
+  gap: var(--m-space-2);
+  margin-top: var(--m-space-3);
+  padding-top: var(--m-space-3);
+  border-top: 1px solid var(--m-admin-line-dark);
 }
 
+.m-admin__actions > .m-admin-btn,
 .m-admin__actions form {
   display: flex;
   flex: 1;
 }
 
+.m-admin__actions form .m-admin-btn {
+  width: 100%;
+}
+
 .m-admin__who {
   order: -1;
   flex-basis: 100%;
+  margin: 0;
   font-family: var(--m-font-mono);
   font-size: 0.8rem;
-  color: var(--m-white);
-  opacity: 0.75;
-  margin: 0;
+  color: var(--m-admin-text-dark-soft);
   overflow-wrap: anywhere;
 }
 
-.m-admin__action {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--m-radius-pill);
-  font-family: var(--m-font-text);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--m-black);
-  text-decoration: none;
-  cursor: pointer;
+/* ===================== Main area, page header and grid ===================== */
+.m-admin__main {
+  padding: var(--m-admin-edge);
+  /* Lets a wide table scroll inside its card instead of stretching the whole page. */
+  min-width: 0;
 }
 
-.m-admin__action--demo {
-  background: var(--m-cyan);
+.m-admin__page-head {
+  margin-bottom: var(--m-space-5);
 }
 
-.m-admin__action--demo:hover {
-  background: color-mix(in srgb, var(--m-cyan) 85%, var(--m-black));
+.m-admin__eyebrow {
+  margin: 0 0 var(--m-space-1);
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-black-soft);
 }
 
-.m-admin__action--signout {
-  background: var(--m-coral);
+.m-admin__title {
+  font-family: var(--m-font-display);
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
-.m-admin__action--signout:hover {
-  background: color-mix(in srgb, var(--m-coral) 85%, var(--m-black));
-}
-
-.m-admin__notice {
-  border-radius: var(--m-radius-card);
-  padding: 10px 14px;
-  margin: 0 0 16px;
-}
-
-.m-admin__notice--ok {
-  background: var(--m-mint);
-  color: var(--m-black);
-}
-
-.m-admin__notice--error {
-  background: var(--m-coral);
-  color: var(--m-black);
+.m-admin__lead {
+  margin: var(--m-space-2) 0 0;
+  color: var(--m-black-soft);
 }
 
 .m-admin__grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-5);
 }
 
+/* Each block takes the full row unless a --third, --quarter, --wide, --side or --action modifier says otherwise. */
+.m-admin__grid > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* ===================== Cards and text ===================== */
 .m-admin__card,
-.m-admin__panel {
-  background: var(--m-admin-surface);
-  border: 1px solid var(--m-admin-line);
-  border-radius: var(--m-radius-card);
-  padding: 18px;
-  margin-bottom: 16px;
-}
-
-.m-admin__card-title,
-.m-admin__panel-title {
-  font-family: var(--m-font-display);
-  font-size: 1rem;
-  margin: 0 0 10px;
-}
-
-.m-admin__value {
-  font-family: var(--m-font-text);
-  font-size: 1.1rem;
+.m-admin__kpi {
   margin: 0;
+  padding: var(--m-space-5);
+  background: var(--m-white);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius-card);
+}
+
+.m-admin__card-title {
+  margin: 0 0 var(--m-space-3);
+  font-family: var(--m-font-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
 }
 
 .m-admin__text {
-  font-family: var(--m-font-text);
-  opacity: 0.85;
-  line-height: 1.5;
+  margin: 0 0 var(--m-space-3);
+  color: var(--m-black-soft);
+}
+
+.m-admin__text:last-child {
+  margin-bottom: 0;
 }
 
 .m-admin__text a {
-  color: var(--m-cyan);
+  color: var(--m-lavender-dark);
 }
 
+.m-admin__stack {
+  display: grid;
+  gap: var(--m-space-4);
+  align-content: start;
+}
+
+.m-admin__stack .m-admin__card-title {
+  margin: 0;
+}
+
+.m-admin__tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius-pill);
+  background: var(--m-white);
+  color: var(--m-black);
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Status chips on light cards. The hero card below swaps them for the pastels. */
 .m-admin__pill {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 2px 10px;
+  border: 1px solid var(--m-black-soft);
   border-radius: var(--m-radius-pill);
+  color: var(--m-black-soft);
   font-family: var(--m-font-mono);
-  font-size: 0.85rem;
-  border: 1px solid var(--m-admin-line);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
-.m-admin__pill--ativo {
-  background: var(--m-mint);
-  color: var(--m-black);
-  border-color: var(--m-mint);
-}
-
-.m-admin__pill--simulacao {
-  background: var(--m-lavender);
-  color: var(--m-black);
-  border-color: var(--m-lavender);
-}
-
-.m-admin__pill--sem_chave {
+.m-admin__pill--active {
+  background: var(--m-mint-dark);
+  border-color: var(--m-mint-dark);
   color: var(--m-white);
-  opacity: 0.7;
 }
 
-.m-admin__form {
+.m-admin__pill--dry_run {
+  background: var(--m-lavender-dark);
+  border-color: var(--m-lavender-dark);
+  color: var(--m-white);
+}
+
+/* ===================== Messages ===================== */
+.m-admin__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-3);
+  margin-bottom: var(--m-space-5);
+  padding: var(--m-space-3) var(--m-space-4);
+  background: var(--m-white);
+  border: 1px solid;
+  border-left-width: 6px;
+  border-radius: var(--m-radius-card);
+}
+
+.m-admin__banner--ok {
+  border-color: var(--m-mint-dark);
+}
+
+.m-admin__banner--error {
+  border-color: var(--m-coral-dark);
+}
+
+.m-admin__banner-icon {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--m-white);
+  font-weight: 700;
 }
 
+.m-admin__banner--ok .m-admin__banner-icon {
+  background: var(--m-mint-dark);
+}
+
+.m-admin__banner--error .m-admin__banner-icon {
+  background: var(--m-coral-dark);
+}
+
+.m-admin__banner-text {
+  flex: 1;
+  margin: 0;
+}
+
+/* ===================== Overview ===================== */
+.m-admin__hero {
+  display: grid;
+  gap: var(--m-space-3);
+  padding: var(--m-space-6) var(--m-space-5);
+  background: var(--m-black);
+  color: var(--m-white);
+  border-radius: var(--m-radius-card);
+}
+
+.m-admin__hero-label {
+  font-family: var(--m-font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-admin-text-dark-soft);
+}
+
+.m-admin__hero-value {
+  margin: 0;
+  font-family: var(--m-font-display);
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.m-admin__hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-admin__hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-space-2);
+  padding: var(--m-space-2) var(--m-space-2) var(--m-space-2) var(--m-space-3);
+  border: 1px solid var(--m-admin-line-dark);
+  border-radius: var(--m-radius-pill);
+}
+
+.m-admin__hero .m-admin__pill {
+  border-color: var(--m-admin-text-dark-soft);
+  color: var(--m-white);
+}
+
+.m-admin__hero .m-admin__pill--active {
+  background: var(--m-mint);
+  border-color: var(--m-mint);
+  color: var(--m-black);
+}
+
+.m-admin__hero .m-admin__pill--dry_run {
+  background: var(--m-lavender);
+  border-color: var(--m-lavender);
+  color: var(--m-black);
+}
+
+/* Number tiles, with the same coloured top border as the demo's shortcuts. */
+.m-admin__kpi {
+  border-top: 3px solid var(--m-cyan-dark);
+}
+
+.m-admin__kpi + .m-admin__kpi {
+  border-top-color: var(--m-lavender-dark);
+}
+
+.m-admin__kpi + .m-admin__kpi + .m-admin__kpi {
+  border-top-color: var(--m-mint-dark);
+}
+
+.m-admin__kpi-label {
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-black-soft);
+}
+
+.m-admin__kpi-value {
+  margin: var(--m-space-2) 0 0;
+  font-family: var(--m-font-display);
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* ===================== Forms ===================== */
 .m-admin__field {
   display: grid;
-  gap: 4px;
-  font-family: var(--m-font-text);
+  gap: var(--m-space-1);
+  align-content: start;
+  min-width: 0;
 }
 
 .m-admin__field input,
 .m-admin__field select {
-  background: var(--m-black);
-  color: var(--m-white);
-  border: 1px solid var(--m-admin-line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font: inherit;
+  width: 100%;
   min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--m-white);
+  color: var(--m-black);
+  border: 1px solid var(--m-admin-field-line);
+  border-radius: 10px;
+  font: inherit;
 }
 
 .m-admin__hint {
-  opacity: 0.65;
+  margin: 0;
+  color: var(--m-black-soft);
   font-family: var(--m-font-mono);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .m-admin__check {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--m-font-text);
+  min-height: 44px;
+  cursor: pointer;
 }
 
-.m-admin .m-button {
-  justify-self: start;
+.m-admin__check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--m-black);
 }
 
-.m-admin .m-button--ghost {
-  background: transparent;
-  color: var(--m-white);
-  border: 1px solid var(--m-admin-line);
+/* ===================== Keys ===================== */
+/* The legend is the card's header: floating it puts it inside the border, like any other title. */
+.m-admin__vendor {
+  min-width: 0;
 }
 
-.m-admin .m-button--danger {
-  background: var(--m-coral);
-  color: var(--m-black);
-  border: 1px solid var(--m-coral);
+.m-admin__vendor-head {
+  display: flex;
+  float: left;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-3);
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--m-space-4);
 }
 
-/* "Live": the toolbar, then one row per event, newest first. */
+.m-admin__vendor-head .m-admin__card-title {
+  margin: 0;
+}
+
+.m-admin__fields {
+  display: grid;
+  clear: both;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--m-space-4);
+}
+
+.m-admin__divided {
+  display: grid;
+  padding-top: var(--m-space-4);
+  border-top: 1px solid var(--m-line);
+}
+
+/* ===================== Database ===================== */
+.m-admin__status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-space-3);
+}
+
+.m-admin__action-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-admin__action-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--m-space-3);
+  margin-top: auto;
+}
+
+/* ===================== Live ===================== */
+.m-admin__live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-3);
+}
+
 .m-admin__live-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
   align-items: end;
-  margin: 12px 0;
+  gap: var(--m-space-3);
 }
 
-/* Pause button: a pill that lines up with the filter controls on the same row. */
-.m-admin__live-pause {
-  align-self: end;
+.m-admin__live-toolbar .m-admin__field {
+  flex: 1 1 200px;
+  max-width: 360px;
+}
+
+/* The connection state: a dark chip, so the pastel dot is easy to see. */
+.m-admin__conn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-space-2);
   min-height: 44px;
-  padding: 0 20px;
-  border-radius: 999px;
+  margin: 0 0 0 auto;
+  padding: var(--m-space-2) var(--m-space-4);
+  background: var(--m-black);
+  color: var(--m-white);
+  border-radius: var(--m-radius-pill);
+  font-size: 0.85rem;
+}
+
+.m-admin__conn::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--m-lavender);
+}
+
+.m-admin__conn[data-state='connected']::before {
+  background: var(--m-mint);
+}
+
+.m-admin__conn[data-state='closed']::before {
+  background: var(--m-coral);
 }
 
 .m-admin__live-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-admin__live-list:empty {
+  display: none;
+}
+
+.m-admin__live-list:not(:empty) + .m-admin__empty {
+  display: none;
+}
+
+.m-admin__empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--m-space-3);
+  padding: var(--m-space-7) var(--m-space-4);
+  background: var(--m-white);
+  border: 1px dashed var(--m-admin-field-line);
+  border-radius: var(--m-radius-card);
+  text-align: center;
+}
+
+.m-admin__empty .m-admin__text {
+  margin: 0;
 }
 
 .m-admin__live-row {
-  border: 1px solid var(--m-admin-line);
-  border-radius: var(--m-radius-card);
-  padding: 12px 14px;
   display: grid;
-  gap: 8px;
+  gap: var(--m-space-3);
+  padding: var(--m-space-4);
+  background: var(--m-white);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-radius-card);
+}
+
+.m-admin__live-row--new {
+  animation: m-admin-new-row 1s ease-out;
+}
+
+@keyframes m-admin-new-row {
+  from {
+    background: color-mix(in srgb, var(--m-lavender) 35%, var(--m-white));
+  }
+  to {
+    background: var(--m-white);
+  }
 }
 
 .m-admin__live-row--hidden {
@@ -315,127 +729,165 @@
 .m-admin__live-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
   align-items: baseline;
+  gap: var(--m-space-1) var(--m-space-3);
 }
 
 .m-admin__live-time,
 .m-admin__live-kind {
+  color: var(--m-black-soft);
   font-family: var(--m-font-mono);
-  font-size: 0.8rem;
-  opacity: 0.7;
+  font-size: 0.75rem;
 }
 
 .m-admin__live-name {
-  font-family: var(--m-font-mono);
+  font-family: var(--m-font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
 .m-admin__live-dests {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--m-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .m-admin__live-mode {
   padding: 2px 10px;
+  border: 1px solid var(--m-lavender-dark);
   border-radius: var(--m-radius-pill);
+  color: var(--m-lavender-dark);
   font-family: var(--m-font-mono);
-  font-size: 0.8rem;
-  border: 1px solid var(--m-admin-line);
+  font-size: 0.75rem;
 }
 
-.m-admin__live-mode--enviado {
-  background: var(--m-mint);
-  color: var(--m-black);
-  border-color: var(--m-mint);
-}
-
-.m-admin__live-mode--simulacao {
-  background: var(--m-lavender);
-  color: var(--m-black);
-  border-color: var(--m-lavender);
+.m-admin__live-mode--sent {
+  background: var(--m-mint-dark);
+  border-color: var(--m-mint-dark);
+  color: var(--m-white);
 }
 
 .m-admin__live-props {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--m-space-2) var(--m-space-4);
   margin: 0;
   font-family: var(--m-font-mono);
   font-size: 0.8rem;
 }
 
-.m-admin__live-props dt {
-  opacity: 0.65;
+.m-admin__live-prop {
+  min-width: 0;
 }
 
-.m-admin__live-props dd {
+.m-admin__live-prop dt {
+  color: var(--m-black-soft);
+  font-size: 0.7rem;
+}
+
+.m-admin__live-prop dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-/* "Guide": numbered steps, the destination definitions, and the tracked-events table. */
+/* ===================== Guide ===================== */
 .m-admin__steps {
-  font-family: var(--m-font-text);
-  line-height: 1.6;
+  margin: 0;
   padding-left: 20px;
-  margin: 0;
 }
 
-.m-admin__defs {
-  font-family: var(--m-font-text);
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 16px;
-  margin: 0;
-}
-
-.m-admin__defs dt {
-  font-family: var(--m-font-display);
-}
-
-.m-admin__defs dd {
-  margin: 0;
-  opacity: 0.85;
-}
-
+/* The box scrolls in both directions, so the header row and the event column can stay in view. */
 .m-admin__table-wrap {
-  overflow-x: auto;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
 }
 
 .m-admin__table {
-  border-collapse: collapse;
   width: 100%;
-  font-family: var(--m-font-text);
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.9rem;
 }
 
 .m-admin__table th,
 .m-admin__table td {
-  border-bottom: 1px solid var(--m-admin-line);
-  padding: 8px 10px;
+  padding: 10px 12px;
+  background: var(--m-white);
+  border-bottom: 1px solid var(--m-line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+.m-admin__table tbody tr:nth-child(even) > * {
+  background: var(--m-admin-zebra);
 }
 
 .m-admin__table thead th {
-  font-family: var(--m-font-display);
-  font-weight: normal;
-}
-
-.m-admin__table tbody th code {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   font-family: var(--m-font-mono);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-/* Wide screens: sidebar on the left, three KPI cards per row. */
-@media (min-width: 900px) {
+.m-admin__table tr > :first-child {
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--m-line);
+}
+
+.m-admin__table thead th:first-child {
+  z-index: 2;
+}
+
+.m-admin__yes {
+  color: var(--m-mint-dark);
+  font-weight: 700;
+}
+
+.m-admin__no {
+  color: var(--m-black-soft);
+}
+
+/* Phones: the event column stays in view, so it must be narrow enough to leave room for the other columns. */
+@media (max-width: 767px) {
+  .m-admin__table tr > :first-child {
+    width: 164px;
+    min-width: 164px;
+    max-width: 164px;
+    padding: 10px 8px;
+  }
+
+  .m-admin__table code {
+    padding: 2px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.7rem;
+  }
+
+  .m-admin__table tr > :nth-child(3) {
+    min-width: 200px;
+  }
+}
+
+/* ===================== Tablet: 768px and up ===================== */
+@media (min-width: 768px) {
+  .m-admin {
+    --m-admin-edge: var(--m-space-5);
+  }
+
   .m-admin__shell {
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 248px minmax(0, 1fr);
+    align-content: stretch;
   }
 
   /* The sidebar stays on screen while the page scrolls, so the actions are always at the bottom of the window. */
@@ -446,17 +898,14 @@
     top: 0;
     height: 100vh;
     overflow-y: auto;
-    border-bottom: none;
-    border-right: 1px solid var(--m-admin-line);
-    padding: 24px 16px;
+    padding: var(--m-space-5) var(--m-space-4);
   }
 
   /* The sidebar is too narrow for one line: the logo sits beside the name, with the tag under it. */
   .m-admin__brand {
     display: grid;
     grid-template-columns: auto 1fr;
-    column-gap: 10px;
-    row-gap: 4px;
+    gap: var(--m-space-1) 10px;
   }
 
   .m-admin__brand .m-logo {
@@ -469,13 +918,20 @@
 
   .m-admin__nav {
     flex-direction: column;
+    overflow-x: visible;
+    margin-top: var(--m-space-3);
   }
 
   .m-admin__actions {
     flex-direction: column;
     flex-wrap: nowrap;
     margin-top: auto;
-    padding-top: 16px;
+    padding-top: var(--m-space-4);
+  }
+
+  .m-admin__actions > .m-admin-btn,
+  .m-admin__actions form {
+    flex: none;
   }
 
   .m-admin__who {
@@ -483,12 +939,73 @@
     flex-basis: auto;
   }
 
-  .m-admin__action {
-    flex: none;
-    width: 100%;
+  .m-admin__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .m-admin__cell--third {
+    grid-column: span 2;
+  }
+
+  .m-admin__cell--quarter {
+    grid-column: span 3;
+  }
+
+  .m-admin__live-props {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ===================== 1024px and up: keys in two columns, database actions side by side ===================== */
+@media (min-width: 1024px) {
+  .m-admin__cell--wide {
+    grid-column: span 4;
+  }
+
+  .m-admin__cell--side,
+  .m-admin__cell--action {
+    grid-column: span 2;
+  }
+
+  .m-admin__sticky {
+    position: sticky;
+    top: var(--m-space-5);
+    align-self: start;
+  }
+}
+
+/* ===================== Desktop: 1280px and up, twelve columns ===================== */
+@media (min-width: 1280px) {
+  .m-admin {
+    --m-admin-edge: var(--m-space-6);
   }
 
   .m-admin__grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .m-admin__cell--third,
+  .m-admin__cell--side,
+  .m-admin__cell--action {
+    grid-column: span 4;
+  }
+
+  .m-admin__cell--quarter {
+    grid-column: span 3;
+  }
+
+  .m-admin__cell--wide {
+    grid-column: span 8;
+  }
+
+  .m-admin__live-props {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-admin__live-row--new,
+  .m-admin-btn[aria-busy='true']::before {
+    animation: none;
   }
 }

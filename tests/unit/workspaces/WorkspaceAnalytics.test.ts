@@ -44,13 +44,13 @@ describe('WorkspaceAnalytics', () => {
 
   it('reports each vendor as without key, simulation, or active', () => {
     const analytics = new WorkspaceAnalytics();
-    expect(analytics.status()).toEqual({ amplitude: 'sem_chave', braze: 'sem_chave', airbridge: 'sem_chave' });
+    expect(analytics.status()).toEqual({ amplitude: 'no_key', braze: 'no_key', airbridge: 'no_key' });
 
     analytics.configure({ ...LIVE_KEYS, sendForReal: false });
-    expect(analytics.status()).toEqual({ amplitude: 'simulacao', braze: 'simulacao', airbridge: 'simulacao' });
+    expect(analytics.status()).toEqual({ amplitude: 'dry_run', braze: 'dry_run', airbridge: 'dry_run' });
 
     analytics.configure(LIVE_KEYS);
-    expect(analytics.status()).toEqual({ amplitude: 'ativo', braze: 'ativo', airbridge: 'ativo' });
+    expect(analytics.status()).toEqual({ amplitude: 'active', braze: 'active', airbridge: 'active' });
   });
 
   it('shows only the masked secrets', () => {
@@ -66,7 +66,7 @@ describe('WorkspaceAnalytics', () => {
     const analytics = new WorkspaceAnalytics();
     analytics.configure(LIVE_KEYS);
     analytics.clear();
-    expect(analytics.status()).toEqual({ amplitude: 'sem_chave', braze: 'sem_chave', airbridge: 'sem_chave' });
+    expect(analytics.status()).toEqual({ amplitude: 'no_key', braze: 'no_key', airbridge: 'no_key' });
     expect(analytics.keys().sendForReal).toBe(false);
   });
 

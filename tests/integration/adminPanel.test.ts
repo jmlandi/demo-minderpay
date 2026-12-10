@@ -216,7 +216,7 @@ describe('admin panel: access', () => {
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
     expect(body).toMatch(/<form[^>]*method="post"[^>]*action="\/auth\/logout"[^>]*>/);
-    expect(body).toMatch(/<button type="submit" class="m-admin__action m-admin__action--signout">\s*Sign out\s*<\/button>/);
+    expect(body).toMatch(/<button type="submit" class="m-admin-btn m-admin-btn--signout"[^>]*>\s*Sign out\s*<\/button>/);
   });
 
   it('a POST without the page origin is refused (CSRF)', async () => {
@@ -242,7 +242,7 @@ describe('admin panel: keys', () => {
 
     const overview = await html(await g.get('/admin', { cookie }));
     expect(overview).not.toContain(BRAZE_KEY);
-    expect(overview).toContain('Send for real');
+    expect(overview).toContain('Sending for real');
   });
 
   it('keys saved after a clear reach a workspace that was already open, with no reset in between', async () => {
@@ -402,7 +402,7 @@ describe('admin panel: ao vivo and guia', () => {
     const body = await html(await g.get('/admin/live', { cookie }));
     expect(body).toContain('aria-current="page">Live</a>');
     expect(body).toMatch(/<script src="\/static\/js\/live\.js"[^>]*defer/);
-    expect(body).toContain('class="m-button m-button--ghost m-admin__live-pause"');
+    expect(body).toContain('class="m-admin-btn m-admin-btn--secondary" id="live-pause"');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(body).not.toContain(' style="');
     expect(body.split(EMAIL).length - 1).toBe(1);
@@ -422,7 +422,7 @@ describe('admin panel: ao vivo and guia', () => {
     const cookie = await signIn(g);
     g.hub.for(g.registry.keyFor(EMAIL)).tracker.track('pix_sent', PIX_TRANSFER);
     const body = await html(await g.get('/admin', { cookie }));
-    expect(body).toMatch(/Recent events<\/h2>\s*<p class="m-admin__value">1<\/p>/);
+    expect(body).toMatch(/Recent events<\/h2>\s*<p class="m-admin__kpi-value">1<\/p>/);
   });
 
   it('a tracked event reaches the stream with its id, name, and the mode of each destination, and no email', async () => {
@@ -445,9 +445,9 @@ describe('admin panel: ao vivo and guia', () => {
       kind: 'event',
       name: 'pix_sent',
       destinations: [
-        { name: 'amplitude', mode: 'simulacao' },
-        { name: 'braze', mode: 'simulacao' },
-        { name: 'airbridge', mode: 'simulacao' },
+        { name: 'amplitude', mode: 'dry_run' },
+        { name: 'braze', mode: 'dry_run' },
+        { name: 'airbridge', mode: 'dry_run' },
       ],
     });
     expect(text).not.toContain(EMAIL);
@@ -551,7 +551,7 @@ describe('admin panel: ao vivo and guia', () => {
     expect(body).toContain('aria-current="page">Guide</a>');
     for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
     expect(body).toContain(`<td>${TRACKING_PLAN.pix_sent.description}</td>`);
-    expect(body).toContain('<td>Transfer</td>');
+    expect(body).toContain('<td><span class="m-admin__tag">Transfer</span></td>');
     for (const label of ['Amplitude', 'Braze', 'AirBridge', 'Amplitude AI']) expect(body).toContain(label);
     expect(body).not.toContain(' style="');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
@@ -702,29 +702,36 @@ describe('admin panel: English only, sidebar actions and intro', () => {
   it('the live script shows English labels', async () => {
     const g = gate();
     const script = await html(await g.get('/static/js/live.js'));
-    for (const label of ["simulacao: 'Dry run'", "enviado: 'Sent'", "'Pause'", "'Resume'", "'en-US'"]) {
+    for (const label of ["dry_run: 'Dry run'", "sent: 'Sent'", "'Pause'", "'Resume'", "'en-US'"]) {
       expect(script, label).toContain(label);
     }
     expect(script).not.toMatch(PORTUGUESE_LETTERS);
+  });
+
+  it('the live filter value for everything is "all", in the page and in the script', async () => {
+    const g = gate();
+    const page = await html(await g.get('/admin/live', { cookie: await signIn(g) }));
+    expect(page).toContain('<option value="all">Everything</option>');
+    expect(await html(await g.get('/static/js/live.js'))).toContain("kind === 'all'");
   });
 
   it('shows the three key statuses in English', async () => {
     const g = gate();
     const cookie = await signIn(g);
     const empty = await html(await g.get('/admin', { cookie }));
-    expect(empty).toMatch(/m-admin__pill--sem_chave">No key</);
+    expect(empty).toMatch(/m-admin__pill--no_key">No key</);
     await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
-    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--simulacao">Dry run</);
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--dry_run">Dry run</);
     await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
-    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--ativo">Active</);
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--active">Active</);
   });
 
   it('"Open demo" is a link to the demo that opens in a new tab', async () => {
     const g = gate();
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
-    const link = /<a [^>]*m-admin__action--demo[^>]*>/.exec(body)?.[0] ?? '';
-    expect(link).toContain('class="m-admin__action m-admin__action--demo"');
+    const link = /<a [^>]*m-admin-btn--demo[^>]*>/.exec(body)?.[0] ?? '';
+    expect(link).toContain('class="m-admin-btn m-admin-btn--demo"');
     expect(link).toContain('href="/"');
     expect(link).toContain('target="_blank"');
     expect(link).toContain('rel="noopener noreferrer"');
@@ -737,9 +744,9 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
     const block = /<div class="m-admin__actions">[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
-    expect(block).toContain('m-admin__action--demo');
+    expect(block).toContain('m-admin-btn--demo');
     expect(block).toContain(EMAIL);
-    expect(block).toMatch(/<form method="post" action="\/auth\/logout">\s*<button type="submit" class="m-admin__action m-admin__action--signout">/);
+    expect(block).toMatch(/<form method="post" action="\/auth\/logout">\s*<button type="submit" class="m-admin-btn m-admin-btn--signout"/);
     expect(body.indexOf('</nav>')).toBeLessThan(body.indexOf('m-admin__actions'));
     expect(body).toContain('<svg class="m-logo"');
     expect(body).toContain('<span class="m-admin__brand-tag">Admin</span>');
@@ -747,11 +754,11 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     expect(body).not.toContain(' style="');
   });
 
-  it('the overview starts with the "Your demo" panel, linking to Keys and Live', async () => {
+  it('the overview has the "Your demo" card under the numbers, linking to Keys and Live', async () => {
     const g = gate();
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
-    const intro = /<section class="m-admin__panel">[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
+    const intro = /<section class="m-admin__card m-admin__intro">[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
     expect(intro).toContain('Your demo');
     const text = intro.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
     expect(text).toContain(
@@ -759,7 +766,7 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     );
     expect(intro).toContain('<a href="/admin/keys">Keys</a>');
     expect(intro).toContain('<a href="/admin/live">Live</a>');
-    expect(body.indexOf('Your demo')).toBeLessThan(body.indexOf('m-admin__grid'));
+    expect(body.indexOf('Recent events')).toBeLessThan(body.indexOf('m-admin__intro'));
   });
 });
 
@@ -809,6 +816,169 @@ describe('sign-in screen', () => {
     expect(refused).toMatch(/<p class="m-auth__notice" role="alert">Use your @example\.org account\.<\/p>/);
     expect(refused.indexOf('m-auth__notice')).toBeLessThan(refused.indexOf('m-auth__button'));
     expect(await html(await g.get('/auth/login'))).not.toContain('m-auth__notice');
+  });
+});
+
+const TAB_PATHS = ['/admin', '/admin/live', '/admin/keys', '/admin/database', '/admin/guide'];
+const MESSAGE_PATHS = ['/admin/keys?ok=keys-saved', '/admin/database?error=confirm'];
+
+/** The signed-in HTML of one admin page. */
+async function adminPage(path: string, g: Gate = gate()): Promise<string> {
+  return html(await g.get(path, { cookie: await signIn(g) }));
+}
+
+/** Each form of a page with the submit buttons that belong to it: inside it, or pointing at it with form="id". */
+function formsWithButtons(body: string): Array<{ open: string; buttons: string[] }> {
+  const submits = body.match(/<button[^>]*type="submit"[^>]*>/g) ?? [];
+  return [...body.matchAll(/(<form[^>]*>)([\s\S]*?)<\/form>/g)].map((match) => {
+    const open = match[1] ?? '';
+    const id = / id="([^"]+)"/.exec(open)?.[1];
+    const inside = (match[2] ?? '').match(/<button[^>]*type="submit"[^>]*>/g) ?? [];
+    const outside = id ? submits.filter((button) => button.includes(`form="${id}"`)) : [];
+    return { open, buttons: [...inside.filter((button) => !/ form="/.test(button)), ...outside] };
+  });
+}
+
+describe('admin dashboard: one button system', () => {
+  it.each([...TAB_PATHS, ...MESSAGE_PATHS])('every button and button-like link on %s has m-admin-btn', async (path) => {
+    const body = await adminPage(path);
+    const buttons = body.match(/<button[^>]*>/g) ?? [];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) expect(button).toMatch(/class="m-admin-btn[ "]/);
+    const demoLinks = body.match(/<a [^>]*href="\/"[^>]*>/g) ?? [];
+    expect(demoLinks.length).toBeGreaterThan(0);
+    for (const link of demoLinks) expect(link).toMatch(/class="m-admin-btn[ "]/);
+    expect(body).not.toMatch(/class="m-button[ "]/);
+  });
+
+  it.each(TAB_PATHS)('every form on %s has a submit button with a busy text', async (path) => {
+    const forms = formsWithButtons(await adminPage(path));
+    expect(forms.length).toBeGreaterThan(0);
+    for (const form of forms) {
+      expect(form.buttons.length, form.open).toBeGreaterThan(0);
+      for (const button of form.buttons) expect(button, form.open).toMatch(/data-busy-label="[^"]+…"/);
+    }
+  });
+});
+
+describe('admin dashboard: page header and feedback', () => {
+  it.each([
+    ['/admin', 'Overview', 'Overview'],
+    ['/admin/live', 'Live', 'Live events'],
+    ['/admin/keys', 'Keys', 'Your keys'],
+    ['/admin/database', 'Database', 'Your demo database'],
+    ['/admin/guide', 'Guide', 'Guide'],
+  ])('%s starts with the eyebrow, the title and one sentence', async (path, tab, title) => {
+    const body = await adminPage(path);
+    expect(body).toContain(`<p class="m-admin__eyebrow">Admin · ${tab}</p>`);
+    expect(body).toContain(`<h1 class="m-admin__title">${title}</h1>`);
+    expect(body).toMatch(/<p class="m-admin__lead">[^<]+<\/p>/);
+    expect(body.split('<h1').length - 1).toBe(1);
+  });
+
+  it('an ok message is a status banner with a check mark and a close button, right under the header', async () => {
+    const body = await adminPage('/admin/keys?ok=keys-saved');
+    expect(body).toContain('<div class="m-admin__banner m-admin__banner--ok" role="status" data-banner="ok">');
+    expect(body).toMatch(/aria-hidden="true">✓<\/span>\s*<p class="m-admin__banner-text">Keys saved\.<\/p>/);
+    expect(body).toMatch(/<button[^>]*data-banner-close="true"[^>]*hidden=""[^>]*>\s*Close\s*<\/button>/);
+    expect(body.indexOf('m-admin__lead')).toBeLessThan(body.indexOf('m-admin__banner'));
+    expect(body.indexOf('m-admin__banner')).toBeLessThan(body.indexOf('m-admin__grid'));
+  });
+
+  it('an error message is an alert banner with an exclamation mark', async () => {
+    const body = await adminPage('/admin/database?error=confirm');
+    expect(body).toContain('<div class="m-admin__banner m-admin__banner--error" role="alert" data-banner="error">');
+    expect(body).toMatch(/aria-hidden="true">!<\/span>/);
+  });
+
+  it('every admin page loads admin.js with defer, and has no inline script or style', async () => {
+    for (const path of TAB_PATHS) {
+      const body = await adminPage(path);
+      expect(body, path).toMatch(/<script src="\/static\/js\/admin\.js" defer=""><\/script>/);
+      expect(body, path).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+      expect(body, path).not.toContain(' style="');
+    }
+    expect((await gate().get('/static/js/admin.js')).status).toBe(200);
+  });
+
+  it('"Delete all keys" and "Clean up idle databases" ask first; "Delete my database" keeps its checkbox', async () => {
+    const keys = formsWithButtons(await adminPage('/admin/keys'));
+    expect(keys.find((form) => form.open.includes('/admin/keys/delete'))?.open).toMatch(/data-confirm="[^"]+\?[^"]*"/);
+    const body = await adminPage('/admin/database');
+    const database = formsWithButtons(body);
+    expect(database.find((form) => form.open.includes('/cleanup'))?.open).toMatch(/data-confirm="[^"]+\?[^"]*"/);
+    expect(database.find((form) => form.open.includes('/database/delete'))?.open).not.toContain('data-confirm');
+    expect(body).toContain('<input type="checkbox" name="confirm" value="yes"/>');
+  });
+});
+
+describe('admin dashboard: the tabs', () => {
+  it('overview: a hero card with the send mode and the three vendors, then three number tiles', async () => {
+    const body = await adminPage('/admin');
+    const hero = /<section class="m-admin__hero"[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
+    expect(hero).toContain('Sending');
+    expect(hero).toContain('Dry run only');
+    for (const vendor of ['Amplitude', 'Braze', 'AirBridge']) expect(hero).toContain(vendor);
+    expect(hero.match(/m-admin__pill--no_key/g)).toHaveLength(3);
+    const labels = [...body.matchAll(/<h2 class="m-admin__kpi-label">([^<]+)<\/h2>/g)].map((match) => match[1]);
+    expect(labels).toEqual(['Daily AI limit', 'Recent events', 'Last used']);
+  });
+
+  it('keys: one fieldset per vendor with its status, and one save form with the same fields as before', async () => {
+    const body = await adminPage('/admin/keys');
+    const legends = [...body.matchAll(/<fieldset[^>]*>\s*<legend[^>]*>\s*<span[^>]*>([^<]+)<\/span>\s*<span class="m-admin__pill/g)];
+    expect(legends.map((match) => match[1])).toEqual(['Amplitude', 'Braze', 'AirBridge']);
+
+    const form = /<form id="keys-form" method="post" action="\/admin\/keys"[^>]*>[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+    const linked = body.match(/<input[^>]*form="keys-form"[^>]*>/g) ?? [];
+    const names = [form, ...linked].join('').match(/name="[^"]+"/g)?.map((name) => name.slice(6, -1));
+    expect(names).toEqual([
+      'amplitudeApiKey',
+      'amplitudeAiApiKey',
+      'amplitudeServerZone',
+      'brazeApiKey',
+      'brazeEndpoint',
+      'airbridgeApiToken',
+      'airbridgeAppName',
+      'airbridgePackageName',
+      'sendForReal',
+    ]);
+    expect(body.indexOf('airbridgePackageName')).toBeLessThan(body.indexOf('Save keys'));
+    expect(body.indexOf('Save keys')).toBeLessThan(body.indexOf('Delete all keys'));
+  });
+
+  it('database: a status line, then three action cards', async () => {
+    const g = gate();
+    const empty = await adminPage('/admin/database', g);
+    expect(empty).toContain('Not created yet');
+    expect(empty.match(/<section class="m-admin__card m-admin__action-card/g)).toHaveLength(3);
+    g.registry.open(EMAIL);
+    expect(await adminPage('/admin/database', g)).toContain('Last used:');
+  });
+
+  it('live: a connection chip, and an empty state with a button to the demo', async () => {
+    const body = await adminPage('/admin/live');
+    expect(body).toMatch(/<p class="m-admin__conn" id="live-status" role="status" aria-live="polite" data-state="connecting">/);
+    expect(body).toMatch(/<ol class="m-admin__live-list" id="live-list" aria-label="Events"><\/ol><div class="m-admin__empty">/);
+    const empty = /<div class="m-admin__empty">[\s\S]*?<\/div>/.exec(body)?.[0] ?? '';
+    expect(empty).toMatch(/<a class="m-admin-btn m-admin-btn--primary" href="\/" target="_blank"/);
+    expect(empty).toContain('Open demo ↗');
+  });
+
+  it('the live script colours the connection chip and highlights a new row', async () => {
+    const script = await html(await gate().get('/static/js/live.js'));
+    for (const text of ["'connected'", "'reconnecting'", "'closed'", 'm-admin__live-row--new', 'm-admin__live-prop']) {
+      expect(script, text).toContain(text);
+    }
+  });
+
+  it('guide: four destination cards, and a table that scrolls inside its card', async () => {
+    const body = await adminPage('/admin/guide');
+    const cards = [...body.matchAll(/<article class="m-admin__card m-admin__destination[^"]*">\s*<h2[^>]*>([^<]+)<\/h2>/g)];
+    expect(cards.map((match) => match[1])).toEqual(['Amplitude', 'Braze', 'AirBridge', 'Amplitude AI']);
+    expect(body).toContain('<div class="m-admin__table-wrap" role="region" aria-label="Tracked events table" tabindex="0">');
+    expect(body).toContain('<td class="m-admin__yes">✓</td>');
+    expect(body).toContain('<td class="m-admin__no">—</td>');
   });
 });
 

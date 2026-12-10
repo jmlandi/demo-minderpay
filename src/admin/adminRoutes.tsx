@@ -11,7 +11,8 @@ import type { Child } from 'hono/jsx';
 import { streamSSE } from 'hono/streaming';
 import { keysFormSchema } from './keySchemas.ts';
 import { AdminService } from './AdminService.ts';
-import { AdminLayout, DatabasePage, GuidePage, KeysPage, LivePage, OverviewPage, type AdminTab } from './AdminPages.tsx';
+import { AdminLayout, type AdminTab } from './AdminLayout.tsx';
+import { DatabasePage, GuidePage, KeysPage, LivePage, OverviewPage } from './AdminPages.tsx';
 import { StreamLimiter } from '../live/StreamLimiter.ts';
 
 /** Comment line sent on an idle stream: keeps proxies from closing it, and checks the sign-in again. */

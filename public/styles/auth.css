@@ -83,6 +83,7 @@
 }
 
 .m-auth__button {
+  padding: var(--m-admin-btn-padding);
   background: var(--m-white);
   color: var(--m-black);
   border-color: var(--m-white);

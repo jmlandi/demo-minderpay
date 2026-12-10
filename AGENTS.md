@@ -112,5 +112,6 @@ Only the repo owner merges into `main`.
 - [ ] A line in `docs/DECISIONS.md` when behaviour changes.
 - [ ] `docs/ARCHITECTURE.md` is updated when the structure changes.
 - [ ] Every new file has the header comment.
+- [ ] A PR that changes a screen passes docs/DESIGN_REVIEW.md, with the filled checklist and screenshots in the PR body.
 - [ ] Security Guard and Manager have reviewed the PR. Reviews are PR comments: every agent PR is opened with the owner's GitHub account, so GitHub approvals are not possible.
 - [ ] The repo owner merges it.
