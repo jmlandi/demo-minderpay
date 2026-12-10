@@ -14,7 +14,7 @@ import { AgentSummaryPage } from '../../views/pages/AgentSummaryPage.tsx';
 export class AgentWebController {
   constructor(private readonly agent: BalanceSummaryAgent) {}
 
-  /** GET /resumo?periodo=7d|30d|month&pergunta= */
+  /** GET /summary?period=7d|30d|month&question= */
   async show(c: Context<WebEnv>, period: SummaryPeriod, question?: string) {
     const { locale, t } = i18nOf(c);
     const result = await this.agent.summarize({ accountId: c.get('session').account.id, period, question, locale });

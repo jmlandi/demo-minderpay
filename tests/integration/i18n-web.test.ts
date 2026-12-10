@@ -41,8 +41,8 @@ function setup() {
 
 /** Signs in as Marina and switches to English. */
 async function signedInEnglish(world: ReturnType<typeof setup>) {
-  await world.browser.post('/entrar', { customerId: world.person.id });
-  const switched = await world.browser.post('/idioma', { idioma: 'en', voltar: '/' });
+  await world.browser.post('/sign-in', { customerId: world.person.id });
+  const switched = await world.browser.post('/language', { locale: 'en', back: '/' });
   expect(switched).toMatchObject({ status: 302, location: '/' });
 }
 
@@ -55,16 +55,16 @@ function hiddenValue(html: string, name: string): string {
 describe('language switch', () => {
   it('the header has PT | EN (also on the sign-in screen) and goes back to the same screen', async () => {
     const world = setup();
-    const login = await world.browser.get('/entrar');
+    const login = await world.browser.get('/sign-in');
     expect(login.html).toContain('<html lang="pt-BR">');
-    expect(login.html).toContain('action="/idioma"');
-    expect(login.html).toContain('name="voltar" value="/entrar"');
+    expect(login.html).toContain('action="/language"');
+    expect(login.html).toContain('name="back" value="/sign-in"');
 
-    const switched = await world.browser.post('/idioma', { idioma: 'en', voltar: '/entrar' });
-    expect(switched).toMatchObject({ status: 302, location: '/entrar' });
+    const switched = await world.browser.post('/language', { locale: 'en', back: '/sign-in' });
+    expect(switched).toMatchObject({ status: 302, location: '/sign-in' });
     expect(world.browser.cookies.get('mp_locale')).toBe('en');
 
-    const english = await world.browser.get('/entrar');
+    const english = await world.browser.get('/sign-in');
     expect(english.html).toContain('<html lang="en">');
     expect(english.html).toContain('Sign in as…');
     expect(english.html).toContain('aria-pressed="true"');
@@ -72,15 +72,15 @@ describe('language switch', () => {
 
   it("doesn't redirect outside the app and rejects an unknown language", async () => {
     const world = setup();
-    expect((await world.browser.post('/idioma', { idioma: 'en', voltar: '//evil.example' })).location).toBe('/');
-    expect((await world.browser.post('/idioma', { idioma: 'en', voltar: 'https://evil.example' })).location).toBe('/');
-    expect((await world.browser.post('/idioma', { idioma: 'fr' })).status).toBe(400);
+    expect((await world.browser.post('/language', { locale: 'en', back: '//evil.example' })).location).toBe('/');
+    expect((await world.browser.post('/language', { locale: 'en', back: 'https://evil.example' })).location).toBe('/');
+    expect((await world.browser.post('/language', { locale: 'fr' })).status).toBe(400);
   });
 
   it('cookie with an invalid value falls back to Portuguese', async () => {
     const world = setup();
     world.browser.cookies.set('mp_locale', 'xx');
-    expect((await world.browser.get('/entrar')).html).toContain('Entrar como…');
+    expect((await world.browser.get('/sign-in')).html).toContain('Entrar como…');
   });
 });
 
@@ -97,7 +97,7 @@ describe('screens in English', () => {
     expect(home.html).toContain('>Statement<');
     expect(home.html).toContain('Sign out');
 
-    const statement = await world.browser.get('/extrato');
+    const statement = await world.browser.get('/statement');
     expect(statement.html).toContain('Money in');
     expect(statement.html).toContain('>Deposit<'); // title = translated kind (no payer name)
     expect(statement.html).toContain('>Income · ');
@@ -108,34 +108,34 @@ describe('screens in English', () => {
     const world = setup();
     await signedInEnglish(world);
     const key = encodeURIComponent(VALID_CNPJ);
-    expect((await world.browser.get(`/pix/valor?chave=${key}`)).html).toContain('How much?');
+    expect((await world.browser.get(`/pix/amount?key=${key}`)).html).toContain('How much?');
 
-    const wrongFormat = await world.browser.get(`/pix/confirmar?chave=${key}&valor=12,50`);
+    const wrongFormat = await world.browser.get(`/pix/confirm?key=${key}&amount=12,50`);
     expect(wrongFormat.status).toBe(400);
     expect(wrongFormat.html).toContain('Invalid amount. Use the format 1,234.56.');
 
-    const confirm = await world.browser.get(`/pix/confirmar?chave=${key}&valor=12.50`);
+    const confirm = await world.browser.get(`/pix/confirm?key=${key}&amount=12.50`);
     expect(confirm.html).toContain('R$12.50');
-    expect(hiddenValue(confirm.html, 'centavos')).toBe('1250');
+    expect(hiddenValue(confirm.html, 'cents')).toBe('1250');
 
     const sent = await world.browser.post('/pix', {
-      chave: VALID_CNPJ,
-      centavos: '1250',
+      key: VALID_CNPJ,
+      cents: '1250',
       idempotencyKey: hiddenValue(confirm.html, 'idempotencyKey'),
     });
     expect(sent.status).toBe(422);
     expect(sent.html).toContain('Insufficient balance for this operation.');
-    expect(sent.html).toContain('valor=12.50'); // "Change amount" goes back with the amount in the language's format
+    expect(sent.html).toContain('amount=12.50'); // "Change amount" goes back with the amount in the language's format
   });
 
   it('Pix keys: notices and domain errors in English', async () => {
     const world = setup();
     await signedInEnglish(world);
-    const duplicate = await world.browser.post('/pix/chaves', { email: 'marina@example.com' });
+    const duplicate = await world.browser.post('/pix/keys', { email: 'marina@example.com' });
     expect(duplicate.status).toBe(409);
     expect(duplicate.html).toContain('This Pix key is already registered.');
 
-    const created = await world.browser.post('/pix/chaves', { email: 'marina.new@example.com' });
+    const created = await world.browser.post('/pix/keys', { email: 'marina.new@example.com' });
     expect((await world.browser.get(created.location ?? '')).html).toContain('Key added. You can now receive Pix with it.');
   });
 
@@ -143,7 +143,7 @@ describe('screens in English', () => {
     const world = setup();
     await signedInEnglish(world);
     const missingId = '00000000-0000-4000-8000-000000000000';
-    const notFound = await world.browser.get(`/pix/comprovante/${missingId}`);
+    const notFound = await world.browser.get(`/pix/receipt/${missingId}`);
     expect(notFound.status).toBe(404);
     expect(notFound.html).toContain('Something went wrong');
     expect(notFound.html).toContain("We couldn&#39;t find what you were looking for.");
@@ -156,14 +156,14 @@ describe('screens in English', () => {
     await world.request('POST', `/api/accounts/${world.personAccount.id}/deposits`, { amountCents: 50_000 }, 'i18n-dep-2');
     await signedInEnglish(world);
 
-    const chat = await world.browser.get('/extrato?aba=conversar');
+    const chat = await world.browser.get('/statement?tab=chat');
     expect(chat.html).toContain('How much did I spend on transport this month?');
-    await world.browser.post('/extrato/conversa', { pergunta: "What's my balance?" });
-    const answered = await world.browser.get('/extrato?aba=conversar');
+    await world.browser.post('/statement/chat', { question: "What's my balance?" });
+    const answered = await world.browser.get('/statement?tab=chat');
     expect(answered.html).toContain('Your balance is now R$500.00.');
     expect(answered.html).toContain('Agent · demo mode');
 
-    const summary = await world.browser.get('/resumo?periodo=7d');
+    const summary = await world.browser.get('/summary?period=7d');
     expect(summary.html).toContain('Your summary');
     expect(summary.html).toContain('In the last 7 days, R$500.00 came in');
   });
@@ -185,14 +185,14 @@ describe('income and expense kinds in the statement', () => {
       'kind-web-pix',
     );
 
-    await world.browser.post('/entrar', { customerId: merchantId });
-    await world.browser.post('/idioma', { idioma: 'en', voltar: '/' });
-    const merchantStatement = (await world.browser.get('/extrato')).html;
+    await world.browser.post('/sign-in', { customerId: merchantId });
+    await world.browser.post('/language', { locale: 'en', back: '/' });
+    const merchantStatement = (await world.browser.get('/statement')).html;
     expect(merchantStatement).toContain('Sale: Mesa');
     expect(merchantStatement).toContain('Sale fee: Mesa');
 
-    await world.browser.post('/entrar', { customerId: world.person.id });
-    const personStatement = (await world.browser.get('/extrato')).html;
+    await world.browser.post('/sign-in', { customerId: world.person.id });
+    const personStatement = (await world.browser.get('/statement')).html;
     expect(personStatement).toContain('Pix sent: Presente');
     expect(personStatement).not.toContain('Destinatário');
   });

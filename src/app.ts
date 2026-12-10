@@ -27,7 +27,7 @@ export interface AppOptions {
   allowedHosts?: readonly string[];
   /** true = our cookies carry the Secure attribute (the https web deployment). Default false (local mode). */
   secureCookies?: boolean;
-  /** true = web mode (sign-in with Google or the local test sign-in): /entrar shows the panel link and sign-out. */
+  /** true = web mode (sign-in with Google or the local test sign-in): /sign-in shows the panel link and sign-out. */
   webMode?: boolean;
 }
 
@@ -63,7 +63,7 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   app.use(
     '*',
     jsxRenderer(({ children, title, nav, signedIn, immersive, refreshTo }, c) => {
-      const screen = renderedScreen(c.req.method, c.req.path, c.req.query('aba'));
+      const screen = renderedScreen(c.req.method, c.req.path, c.req.query('tab'));
       return AppLayout({ title, nav, signedIn, immersive, refreshTo, screen, children });
     }),
   );

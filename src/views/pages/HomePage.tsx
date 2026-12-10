@@ -24,8 +24,8 @@ export interface HomePageProps {
 /** Shortcuts: address + text key in the dictionary. */
 const SHORTCUTS = [
   { href: '/pix', key: 'pix', track: 'shortcut_pix' },
-  { href: '/cobrar', key: 'charges', track: 'shortcut_charges' },
-  { href: '/cartoes', key: 'cards', track: 'shortcut_cards' },
+  { href: '/charges', key: 'charges', track: 'shortcut_charges' },
+  { href: '/cards', key: 'cards', track: 'shortcut_cards' },
 ] as const;
 
 /** Home screen content. */
@@ -77,7 +77,7 @@ export function HomePage(props: HomePageProps) {
             ))}
           </ul>
         )}
-        <Button href="/extrato" variant="ghost" track="home_full_statement">
+        <Button href="/statement" variant="ghost" track="home_full_statement">
           {t.home.fullStatement}
         </Button>
       </Card>
@@ -86,7 +86,7 @@ export function HomePage(props: HomePageProps) {
       <Card variant="narrative" eyebrow={t.home.agentEyebrow}>
         <p class="m-agent-teaser__title">{t.home.agentTitle}</p>
         <p class="m-agent-teaser__text">{t.home.agentText}</p>
-        <Button href="/extrato?aba=conversar" variant="primary" track="home_agent_cta">
+        <Button href="/statement?tab=chat" variant="primary" track="home_agent_cta">
           {t.home.agentCta}
         </Button>
       </Card>

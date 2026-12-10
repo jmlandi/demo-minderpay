@@ -159,7 +159,7 @@ mp_locale cookie ──▶ localeMiddleware ──▶ c.get('i18n') = { locale, 
 
 - Dictionaries in `src/i18n/messages/`: Portuguese defines the `Messages` type; English must have the same
   keys (`typecheck` flags a missing translation).
-- PT | EN button in the header → `POST /idioma` stores the cookie and goes back to the same screen.
+- PT | EN button in the header → `POST /language` stores the cookie and goes back to the same screen.
 - Errors: the screens translate by the error `code` (`src/i18n/errors.ts`); the API stays in Portuguese.
 - Money and dates: `createFormatter(locale)` in `views/format.ts` ("R$ 1.234,56" / "R$1,234.56").
 
@@ -170,6 +170,26 @@ mp_locale cookie ──▶ localeMiddleware ──▶ c.get('i18n') = { locale, 
 - Demo sign-in by cookie (`middlewares/session.ts`); the screens only access the session's account.
 - Page transitions with View Transitions in CSS (`public/styles/transitions.css`), turned off with
   `prefers-reduced-motion`.
+
+### Routes
+
+All URLs, form field names and query values are in English; only the screen text is PT | EN. Paths that are not listed
+here answer 404.
+
+| Screen | Routes |
+|---|---|
+| Sign in, sign out, language | `GET`/`POST /sign-in` · `POST /sign-out` · `POST /language` (`locale`, `back`) |
+| Welcome, home | `GET /welcome` · `GET /` |
+| Statement | `GET /statement?direction=all\|CREDIT\|DEBIT&page=N` · `GET /statement?tab=chat` · `POST /statement/chat` (`question`) · `POST /statement/chat/new` |
+| Summary | `GET /summary?period=7d\|30d\|month&question=` |
+| Pix | `GET /pix` · `GET /pix/amount?key=` · `GET /pix/confirm?key=&amount=&description=` · `POST /pix` (`key`, `cents`, `description`, `idempotencyKey`) · `GET /pix/receipt/:id` |
+| Pix keys | `GET`/`POST /pix/keys` · `POST /pix/keys/:id/replace` · `POST /pix/keys/:id/delete` |
+| Charges | `GET /charges?amount=&method=&installments=&description=` · `POST /charges` · `POST /charges/:id/pay` · `/cancel` · `/refund` |
+| Cards | `GET`/`POST /cards` · `POST /cards/:id/block` · `POST /cards/:id/unblock` |
+| Click tracking | `POST /events/click` |
+| Admin (web mode) | `GET /admin` · `GET /admin/live` · `GET /admin/live/stream` · `GET`/`POST /admin/keys` · `POST /admin/keys/delete` · `GET /admin/database` · `POST /admin/database/reset` · `/delete` · `/cleanup` · `GET /admin/guide` |
+
+The JSON API (`/api/*`), sign-in with Google (`/auth/*`), `/healthz` and `/static/*` are separate and did not change.
 
 ## Analytics
 
@@ -231,11 +251,11 @@ With `GOOGLE_CLIENT_ID` set, `server.ts` builds `gatedApp.ts` instead of the mai
 
 ## Admin panel (`src/admin`, web mode)
 
-`/admin` is the page a signed-in analyst lands on. `adminRoutes.tsx` checks the session (no session: 302 to `/auth/login`), then renders four tabs with `AdminPages.tsx`: overview, keys (`/admin/chaves`), database (`/admin/banco`) and a link to the demo. `AdminService.ts` does the work for the panel's actions (save keys, clear keys, reset, delete, sweep) on top of the registry and the analytics hub. `keySchemas.ts` validates the keys form: the Braze endpoint must match `https://rest.<zone>.braze.(com|eu)`, the AirBridge app name and package use fixed patterns, and an empty field keeps the current value. Secret fields are password inputs rendered empty; the page shows only a mask. The keys live in `AnalyticsHub` (one `WorkspaceAnalytics` per workspace), never on disk. `onSignOut` drops them, and `WorkspaceRegistry`'s `onDelete` hook drops them on delete. Reset keeps them. The daily AI cap is `DailyQuota` (`src/agents/DailyQuota.ts`), wrapped around the agent clients by `QuotaLlmClient.ts`; it counts only with `AGENT_MODE=llm`. `admin.css` is the dark theme: a sidebar from 900 px, top tabs below it.
+`/admin` is the page a signed-in analyst lands on. `adminRoutes.tsx` checks the session (no session: 302 to `/auth/login`), then renders four tabs with `AdminPages.tsx`: overview, keys (`/admin/keys`), database (`/admin/database`) and a link to the demo. `AdminService.ts` does the work for the panel's actions (save keys, clear keys, reset, delete, sweep) on top of the registry and the analytics hub. `keySchemas.ts` validates the keys form: the Braze endpoint must match `https://rest.<zone>.braze.(com|eu)`, the AirBridge app name and package use fixed patterns, and an empty field keeps the current value. Secret fields are password inputs rendered empty; the page shows only a mask. The keys live in `AnalyticsHub` (one `WorkspaceAnalytics` per workspace), never on disk. `onSignOut` drops them, and `WorkspaceRegistry`'s `onDelete` hook drops them on delete. Reset keeps them. The daily AI cap is `DailyQuota` (`src/agents/DailyQuota.ts`), wrapped around the agent clients by `QuotaLlmClient.ts`; it counts only with `AGENT_MODE=llm`. `admin.css` is the dark theme: a sidebar from 900 px, top tabs below it.
 
 Local test sign-in: `POST /auth/dev` (in `authRoutes.tsx`) creates a session for `DEV_LOGIN_EMAIL`. It answers 404 unless the address is loopback and Google is off.
 
-Live feed (`src/live`): `LiveFeed.ts` keeps the last 200 events of each workspace in memory (ids only go up; emptied with the keys). `WorkspaceAnalytics` owns the feed and records each accepted or rejected event (through the `observer` hook of `GovernedTracker`) and each agent turn. `adminRoutes.tsx` serves `/admin/ao-vivo/stream` as server-sent events, limited by `StreamLimiter.ts` (3 per user, 50 in total), with a 25-second heartbeat that re-checks the sign-in and a 30-minute maximum. `public/js/live.js` renders the rows with textContent only. `/admin/guia` is generated from `TRACKING_PLAN` and `DESTINATION_ROUTES`.
+Live feed (`src/live`): `LiveFeed.ts` keeps the last 200 events of each workspace in memory (ids only go up; emptied with the keys). `WorkspaceAnalytics` owns the feed and records each accepted or rejected event (through the `observer` hook of `GovernedTracker`) and each agent turn. `adminRoutes.tsx` serves `/admin/live/stream` as server-sent events, limited by `StreamLimiter.ts` (3 per user, 50 in total), with a 25-second heartbeat that re-checks the sign-in and a 30-minute maximum. `public/js/live.js` renders the rows with textContent only. `/admin/guide` is generated from `TRACKING_PLAN` and `DESTINATION_ROUTES`.
 
 ## Prepared for product phase 2 (not implemented)
 

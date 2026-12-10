@@ -52,7 +52,7 @@ export function requireSession(customers: CustomerService, accounts: AccountServ
     const session = readSession(c, customers, accounts);
     if (!session) {
       endSession(c);
-      return c.redirect('/entrar');
+      return c.redirect('/sign-in');
     }
     c.set('session', session);
     await next();

@@ -103,7 +103,7 @@ function executeToolCalls(
       return { type: 'tool_result', tool_use_id: call.id, content };
     } catch (error) {
       recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: false });
-      const message = error instanceof Error ? error.message : 'erro desconhecido';
+      const message = error instanceof Error ? error.message : 'unknown error';
       return { type: 'tool_result', tool_use_id: call.id, content: message, is_error: true };
     }
   });

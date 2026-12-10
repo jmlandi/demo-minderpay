@@ -8,22 +8,22 @@ import type { Screen } from './trackingPlan.ts';
 
 const SCREEN_BY_PATH: Record<string, Screen> = {
   '/': 'home',
-  '/entrar': 'sign_in',
-  '/boas-vindas': 'welcome',
-  '/extrato': 'statement',
-  '/resumo': 'summary',
+  '/sign-in': 'sign_in',
+  '/welcome': 'welcome',
+  '/statement': 'statement',
+  '/summary': 'summary',
   '/pix': 'pix_key',
-  '/pix/valor': 'pix_amount',
-  '/pix/confirmar': 'pix_confirm',
-  '/pix/chaves': 'pix_keys',
-  '/cobrar': 'charges',
-  '/cartoes': 'cards',
+  '/pix/amount': 'pix_amount',
+  '/pix/confirm': 'pix_confirm',
+  '/pix/keys': 'pix_keys',
+  '/charges': 'charges',
+  '/cards': 'cards',
 };
-const RECEIPT_PATH = /^\/pix\/comprovante\/[^/]+$/;
+const RECEIPT_PATH = /^\/pix\/receipt\/[^/]+$/;
 
-/** Screen shown by a GET of this path, or null when the path is not a screen. `tab` is the `aba` query value. */
+/** Screen shown by a GET of this path and its `tab` query value, or null when the path is not a screen. */
 export function screenFor(path: string, tab?: string): Screen | null {
-  if (path === '/extrato' && tab === 'conversar') return 'statement_chat';
+  if (path === '/statement' && tab === 'chat') return 'statement_chat';
   if (RECEIPT_PATH.test(path)) return 'pix_receipt';
   return Object.hasOwn(SCREEN_BY_PATH, path) ? (SCREEN_BY_PATH[path] ?? null) : null;
 }
@@ -31,6 +31,6 @@ export function screenFor(path: string, tab?: string): Screen | null {
 /** Screen being rendered, including forms that come back with an error after a POST. */
 export function renderedScreen(method: string, path: string, tab?: string): Screen {
   if (method === 'POST' && path === '/pix') return 'pix_confirm';
-  if (method === 'POST' && path.startsWith('/pix/chaves')) return 'pix_keys';
+  if (method === 'POST' && path.startsWith('/pix/keys')) return 'pix_keys';
   return screenFor(path, tab) ?? 'error';
 }

@@ -91,8 +91,8 @@ describe('error translation', () => {
 
 describe('going back after switching the language', () => {
   it('accepts internal paths only', () => {
-    expect(safeReturnPath('/extrato?aba=conversar')).toBe('/extrato?aba=conversar');
-    for (const unsafe of [undefined, '', 'https://evil.example', '//evil.example', '/\\evil.example', 'extrato']) {
+    expect(safeReturnPath('/statement?tab=chat')).toBe('/statement?tab=chat');
+    for (const unsafe of [undefined, '', 'https://evil.example', '//evil.example', '/\\evil.example', 'statement']) {
       expect(safeReturnPath(unsafe)).toBe('/');
     }
   });

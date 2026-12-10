@@ -145,7 +145,7 @@ export const ptBR = {
     tabList: 'Lista',
     tabChat: 'Conversar com o agente',
     filterAria: 'Filtrar transações',
-    filters: { todas: 'Todas', entradas: 'Entradas', saidas: 'Saídas' },
+    filters: { all: 'Todas', CREDIT: 'Entradas', DEBIT: 'Saídas' },
     emptyTitle: 'Nenhuma transação',
     emptyDescription: 'Não há movimentações para este filtro.',
     loadMore: 'Carregar mais',
@@ -244,9 +244,9 @@ export const ptBR = {
     readonly: 'Somente leitura nesta versão.',
     replaceFailed: (reason: string) => `Não foi possível trocar a chave: ${reason}`,
     notices: {
-      criada: 'Chave cadastrada. Já dá para receber Pix por ela.',
-      trocada: 'Chave trocada.',
-      excluida: 'Chave excluída.',
+      created: 'Chave cadastrada. Já dá para receber Pix por ela.',
+      replaced: 'Chave trocada.',
+      deleted: 'Chave excluída.',
     },
   },
   charges: {
@@ -270,10 +270,10 @@ export const ptBR = {
     refund: 'Reembolsar',
     defaultDescription: 'Venda',
     notices: {
-      criada: 'Cobrança criada.',
-      paga: 'Pagamento aprovado: o valor líquido já está no seu saldo.',
-      cancelada: 'Cobrança cancelada.',
-      reembolsada: 'Reembolso feito: o valor foi devolvido ao comprador.',
+      created: 'Cobrança criada.',
+      paid: 'Pagamento aprovado: o valor líquido já está no seu saldo.',
+      canceled: 'Cobrança cancelada.',
+      refunded: 'Reembolso feito: o valor foi devolvido ao comprador.',
     },
   },
   cards: {
@@ -291,9 +291,9 @@ export const ptBR = {
     block: 'Bloquear cartão',
     unblock: 'Desbloquear cartão',
     notices: {
-      emitido: 'Cartão virtual criado. Já pode usar.',
-      bloqueado: 'Cartão bloqueado. Compras serão recusadas até você desbloquear.',
-      desbloqueado: 'Cartão desbloqueado.',
+      issued: 'Cartão virtual criado. Já pode usar.',
+      blocked: 'Cartão bloqueado. Compras serão recusadas até você desbloquear.',
+      unblocked: 'Cartão desbloqueado.',
     },
   },
   /** Messages of the screens' forms (the keys come from the schemas in validators/web.validators.ts). */

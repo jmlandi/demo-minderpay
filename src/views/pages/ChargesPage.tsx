@@ -60,9 +60,9 @@ export function ChargesPage(props: ChargesPageProps) {
         </p>
       ) : null}
 
-      <form class="m-form" method="get" action="/cobrar">
+      <form class="m-form" method="get" action="/charges">
         <Field
-          name="valor"
+          name="amount"
           label={t.charges.amountLabel}
           value={props.form.amount}
           inputMode="decimal"
@@ -74,16 +74,16 @@ export function ChargesPage(props: ChargesPageProps) {
           <legend class="m-field__label">{t.charges.method}</legend>
           {CHARGE_METHODS.map((method) => (
             <label class="m-choice">
-              <input type="radio" name="metodo" value={method} checked={method === props.form.method} />
+              <input type="radio" name="method" value={method} checked={method === props.form.method} />
               <span class="m-choice__label">{t.labels.chargeMethods[method]}</span>
             </label>
           ))}
         </fieldset>
         <div class="m-field">
-          <label class="m-field__label" for="field-parcelas">
+          <label class="m-field__label" for="field-installments">
             {t.charges.installments}
           </label>
-          <select class="m-field__input" id="field-parcelas" name="parcelas">
+          <select class="m-field__input" id="field-installments" name="installments">
             {INSTALLMENT_OPTIONS.map((count) => (
               <option value={String(count)} selected={count === props.form.installments}>
                 {count}x
@@ -91,7 +91,7 @@ export function ChargesPage(props: ChargesPageProps) {
             ))}
           </select>
         </div>
-        <Field name="descricao" label={t.charges.description} value={props.form.description} maxLength={140} />
+        <Field name="description" label={t.charges.description} value={props.form.description} maxLength={140} />
         <Button variant={props.quote ? 'secondary' : 'primary'} block track="charge_calculate">
           {t.charges.calculate}
         </Button>
@@ -138,11 +138,11 @@ function QuoteCard({ form, quote }: { form: ChargeFormValues; quote: ChargeQuote
           </dd>
         </div>
       </dl>
-      <form method="post" action="/cobrar">
-        <input type="hidden" name="centavos" value={String(quote.amountCents)} />
-        <input type="hidden" name="metodo" value={form.method} />
-        <input type="hidden" name="parcelas" value={String(form.installments)} />
-        <input type="hidden" name="descricao" value={form.description} />
+      <form method="post" action="/charges">
+        <input type="hidden" name="cents" value={String(quote.amountCents)} />
+        <input type="hidden" name="method" value={form.method} />
+        <input type="hidden" name="installments" value={String(form.installments)} />
+        <input type="hidden" name="description" value={form.description} />
         <Button variant="primary" block track="charge_create">
           {t.charges.create}
         </Button>
@@ -171,19 +171,19 @@ function ChargeRow({ item }: { item: ChargeListItem }) {
       {charge.status === 'PENDING' ? (
         <div class="m-charge__actions">
           <ActionForm
-            action={`/cobrar/${charge.id}/pagar`}
+            action={`/charges/${charge.id}/pay`}
             idempotencyKey={actionKey}
             label={t.charges.pay}
             track="charge_pay"
             primary
           />
-          <ActionForm action={`/cobrar/${charge.id}/cancelar`} label={t.charges.cancel} track="charge_cancel" />
+          <ActionForm action={`/charges/${charge.id}/cancel`} label={t.charges.cancel} track="charge_cancel" />
         </div>
       ) : null}
       {charge.status === 'PAID' ? (
         <div class="m-charge__actions">
           <ActionForm
-            action={`/cobrar/${charge.id}/reembolsar`}
+            action={`/charges/${charge.id}/refund`}
             idempotencyKey={actionKey}
             label={t.charges.refund}
             track="charge_refund"

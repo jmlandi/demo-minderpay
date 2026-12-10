@@ -26,7 +26,7 @@ export interface WorkspaceAppOptions {
   quotas: QuotaBook;
   /** true on the https web deployment: the workspace's own cookies get the Secure attribute too. */
   secureCookies?: boolean;
-  /** true in web mode (Google or the local test sign-in): /entrar shows the panel link and sign-out. */
+  /** true in web mode (Google or the local test sign-in): /sign-in shows the panel link and sign-out. */
   webMode?: boolean;
 }
 

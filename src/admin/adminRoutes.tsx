@@ -2,7 +2,7 @@
  * What it is: the /admin routes: three tabs (GET) and the forms that change the signed-in user's keys and workspace (POST).
  * Why it exists: the admin is a web page for the analyst; every POST answers with a redirect and a fixed message code,
  *   so no user text is ever shown back on the page.
- *   GET /ao-vivo/stream is the live feed (server-sent events): the browser gets each event as it happens.
+ *   GET /live/stream is the live feed (server-sent events): the browser gets each event as it happens.
  * Used by: auth/gatedApp.ts (mounted at /admin, after the sign-in routes and before the workspace).
  */
 import type { Context } from 'hono';
@@ -43,17 +43,17 @@ function parseLastEventId(value: string | undefined): number {
   return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
-/** Fixed messages for ?ok= and ?erro=. The page never prints a value from the URL. */
+/** Fixed messages for ?ok= and ?error=. The page never prints a value from the URL. */
 const OK_MESSAGES = new Map<string, string>([
-  ['chaves-salvas', 'Keys saved.'],
-  ['chaves-apagadas', 'All keys were deleted.'],
-  ['banco-recriado', 'Database reset with the demo data.'],
-  ['banco-apagado', 'Database deleted. Your next visit creates the demo again.'],
-  ['limpos', 'Cleanup done.'],
+  ['keys-saved', 'Keys saved.'],
+  ['keys-deleted', 'All keys were deleted.'],
+  ['database-reset', 'Database reset with the demo data.'],
+  ['database-deleted', 'Database deleted. Your next visit creates the demo again.'],
+  ['cleaned', 'Cleanup done.'],
 ]);
 const ERROR_MESSAGES = new Map<string, string>([
-  ['chaves', 'A key or address is not valid. Nothing changed: your old keys were kept.'],
-  ['confirmar', 'To delete the database, check the confirmation box.'],
+  ['keys', 'A key or address is not valid. Nothing changed: your old keys were kept.'],
+  ['confirm', 'To delete the database, check the confirmation box.'],
 ]);
 
 /** The /admin routes. Every route needs a signed-in user; otherwise the browser goes to the sign-in page. */
@@ -73,8 +73,8 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
     const ok = c.req.query('ok') ?? '';
     const removed = Number(c.req.query('n'));
     const message =
-      ok === 'limpos' && Number.isSafeInteger(removed) ? `${removed} removed.` : OK_MESSAGES.get(ok);
-    const error = ERROR_MESSAGES.get(c.req.query('erro') ?? '');
+      ok === 'cleaned' && Number.isSafeInteger(removed) ? `${removed} removed.` : OK_MESSAGES.get(ok);
+    const error = ERROR_MESSAGES.get(c.req.query('error') ?? '');
     return c.html(
       <AdminLayout tab={tab} email={email} message={message} error={error}>
         {content(email)}
@@ -83,14 +83,14 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
   };
 
   app.get('/', (c) =>
-    page(c, 'visao', (email) => <OverviewPage overview={service.overview(email)} dailyLimit={dailyLimit} />),
+    page(c, 'overview', (email) => <OverviewPage overview={service.overview(email)} dailyLimit={dailyLimit} />),
   );
 
-  app.get('/ao-vivo', (c) => page(c, 'ao-vivo', () => <LivePage />));
+  app.get('/live', (c) => page(c, 'live', () => <LivePage />));
 
-  app.get('/guia', (c) => page(c, 'guia', () => <GuidePage />));
+  app.get('/guide', (c) => page(c, 'guide', () => <GuidePage />));
 
-  app.get('/ao-vivo/stream', (c) => {
+  app.get('/live/stream', (c) => {
     // Only GET opens a stream: a HEAD request would take a slot that nothing frees.
     if (c.req.method !== 'GET') return c.body(null, 405, { Allow: 'GET' });
     const email = currentEmail(c) ?? '';
@@ -172,13 +172,13 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
     });
   });
 
-  app.get('/chaves', (c) => page(c, 'chaves', (email) => <KeysPage keys={service.keys(email)} />));
+  app.get('/keys', (c) => page(c, 'keys', (email) => <KeysPage keys={service.keys(email)} />));
 
-  app.get('/banco', (c) =>
-    page(c, 'banco', (email) => <DatabasePage lastUsedMs={service.overview(email).lastUsedMs} />),
+  app.get('/database', (c) =>
+    page(c, 'database', (email) => <DatabasePage lastUsedMs={service.overview(email).lastUsedMs} />),
   );
 
-  app.post('/chaves', async (c) => {
+  app.post('/keys', async (c) => {
     const email = currentEmail(c) ?? '';
     const body = await c.req.parseBody();
     const field = (name: string) => {
@@ -195,31 +195,31 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
       airbridgeAppName: field('airbridgeAppName'),
       airbridgePackageName: field('airbridgePackageName'),
     });
-    if (!parsed.success) return c.redirect('/admin/chaves?erro=chaves', 303);
-    service.saveKeys(email, parsed.data, field('enviarDeVerdade') === 'on');
-    return c.redirect('/admin/chaves?ok=chaves-salvas', 303);
+    if (!parsed.success) return c.redirect('/admin/keys?error=keys', 303);
+    service.saveKeys(email, parsed.data, field('sendForReal') === 'on');
+    return c.redirect('/admin/keys?ok=keys-saved', 303);
   });
 
-  app.post('/chaves/apagar', (c) => {
+  app.post('/keys/delete', (c) => {
     service.clearKeys(currentEmail(c) ?? '');
-    return c.redirect('/admin/chaves?ok=chaves-apagadas', 303);
+    return c.redirect('/admin/keys?ok=keys-deleted', 303);
   });
 
-  app.post('/banco/reset', (c) => {
+  app.post('/database/reset', (c) => {
     service.resetDatabase(currentEmail(c) ?? '');
-    return c.redirect('/admin/banco?ok=banco-recriado', 303);
+    return c.redirect('/admin/database?ok=database-reset', 303);
   });
 
-  app.post('/banco/apagar', async (c) => {
+  app.post('/database/delete', async (c) => {
     const body = await c.req.parseBody();
-    if (body.confirmar !== 'sim') return c.redirect('/admin/banco?erro=confirmar', 303);
+    if (body.confirm !== 'yes') return c.redirect('/admin/database?error=confirm', 303);
     service.deleteDatabase(currentEmail(c) ?? '');
-    return c.redirect('/admin/banco?ok=banco-apagado', 303);
+    return c.redirect('/admin/database?ok=database-deleted', 303);
   });
 
-  app.post('/banco/limpar', (c) => {
+  app.post('/database/cleanup', (c) => {
     const removed = service.cleanParked();
-    return c.redirect(`/admin/banco?ok=limpos&n=${removed}`, 303);
+    return c.redirect(`/admin/database?ok=cleaned&n=${removed}`, 303);
   });
 
   return app;

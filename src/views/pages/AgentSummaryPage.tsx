@@ -31,13 +31,13 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
   const { figures } = result;
   return (
     <div class="m-stack">
-      <Button href="/extrato?aba=conversar" variant="ghost" track="summary_back">
+      <Button href="/statement?tab=chat" variant="ghost" track="summary_back">
         {t.summary.back}
       </Button>
       <h1 class="m-page-title m-display">{t.summary.heading}</h1>
       <div class="m-chip-row" role="group" aria-label={t.summary.periodAria}>
         {PERIODS.map((option) => (
-          <Chip tone="lavender" href={`/resumo?periodo=${option}`} active={option === period} track="summary_period">
+          <Chip tone="lavender" href={`/summary?period=${option}`} active={option === period} track="summary_period">
             {t.summary.periods[option]}
           </Chip>
         ))}
@@ -93,22 +93,22 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
       {figures.pendingCharges.count > 0 ? (
         <p class="m-alert">
           {t.summary.pendingCharges(figures.pendingCharges.count)} <Money cents={figures.pendingCharges.totalCents} />.{' '}
-          <a href="/cobrar" data-track="summary_see_charges">
+          <a href="/charges" data-track="summary_see_charges">
             {t.summary.seeCharges}
           </a>
         </p>
       ) : null}
 
-      <form class="m-form" method="get" action="/resumo">
-        <input type="hidden" name="periodo" value={period} />
+      <form class="m-form" method="get" action="/summary">
+        <input type="hidden" name="period" value={period} />
         <div class="m-field">
-          <label class="m-field__label" for="field-pergunta">
+          <label class="m-field__label" for="field-question">
             {t.summary.askLabel}
           </label>
           <input
             class="m-field__input"
-            id="field-pergunta"
-            name="pergunta"
+            id="field-question"
+            name="question"
             maxlength={280}
             placeholder={t.summary.askPlaceholder}
             value={question}

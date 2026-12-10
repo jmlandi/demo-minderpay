@@ -37,7 +37,7 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
           {messages.map((message, index) => (
             <li
               class={`m-chat__message m-chat__message--${message.role}`}
-              id={index === lastIndex ? 'ultima' : undefined}
+              id={index === lastIndex ? 'latest' : undefined}
             >
               <p class="m-chat__text">{keepCurrencyTogether(message.content)}</p>
               <span class="m-chat__meta">
@@ -51,8 +51,8 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
 
       <div class="m-chat__suggestions" role="group" aria-label={t.chat.suggestionsAria}>
         {suggestions.map((suggestion) => (
-          <form method="post" action="/extrato/conversa">
-            <input type="hidden" name="pergunta" value={suggestion} />
+          <form method="post" action="/statement/chat">
+            <input type="hidden" name="question" value={suggestion} />
             <button class="m-chat__suggestion" type="submit" data-track="chat_suggestion">
               {suggestion}
             </button>
@@ -60,15 +60,15 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
         ))}
       </div>
 
-      <form class="m-form m-chat__form" method="post" action="/extrato/conversa">
+      <form class="m-form m-chat__form" method="post" action="/statement/chat">
         <div class="m-field">
-          <label class="m-field__label" for="field-pergunta">
+          <label class="m-field__label" for="field-question">
             {t.chat.questionLabel}
           </label>
           <textarea
             class="m-field__input m-chat__input"
-            id="field-pergunta"
-            name="pergunta"
+            id="field-question"
+            name="question"
             rows={2}
             maxlength={MAX_QUESTION_LENGTH}
             placeholder={t.chat.placeholder}
@@ -82,18 +82,18 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
 
       <div class="m-chat__footer">
         <div class="m-chip-row" role="group" aria-label={t.chat.summariesAria}>
-          <Chip tone="lavender" href="/resumo?periodo=7d" track="summary_period">
+          <Chip tone="lavender" href="/summary?period=7d" track="summary_period">
             {t.chat.summary7d}
           </Chip>
-          <Chip tone="lavender" href="/resumo?periodo=30d" track="summary_period">
+          <Chip tone="lavender" href="/summary?period=30d" track="summary_period">
             {t.chat.summary30d}
           </Chip>
-          <Chip tone="lavender" href="/resumo?periodo=month" track="summary_period">
+          <Chip tone="lavender" href="/summary?period=month" track="summary_period">
             {t.chat.summaryMonth}
           </Chip>
         </div>
         {messages.length > 0 ? (
-          <form method="post" action="/extrato/conversa/nova">
+          <form method="post" action="/statement/chat/new">
             <Button variant="ghost" track="chat_new_conversation">
               {t.chat.newConversation}
             </Button>

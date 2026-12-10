@@ -133,11 +133,11 @@ describe('RoutedChatLlmClient', () => {
 
 describe('RoutedLlmClient', () => {
   it('notes the drawn provider and model on the summary call', async () => {
-    const summary: ILlmClient = { source: 'llm', summarize: async () => 'resumo' };
+    const summary: ILlmClient = { source: 'llm', summarize: async () => 'summary text' };
     const recorder = new AgentTurnRecorder();
     const client = new RoutedLlmClient({ openai: summary }, new LlmRouter(['openai']), { openai: 'gpt-4.1-mini' });
 
-    expect(await client.summarize({ recorder } as never)).toBe('resumo');
+    expect(await client.summarize({ recorder } as never)).toBe('summary text');
     expect(recorder.attempt).toEqual({ provider: 'openai', model: 'gpt-4.1-mini' });
   });
 });

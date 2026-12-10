@@ -40,7 +40,7 @@ describe('dispatcher: no signed-in user', () => {
   });
 
   it('answers a form post with JSON 401, not a redirect', async () => {
-    const response = await appWith(registryRefusing('')).request('/entrar', { method: 'POST', headers: { accept: 'text/html' } });
+    const response = await appWith(registryRefusing('')).request('/sign-in', { method: 'POST', headers: { accept: 'text/html' } });
     expect(response.status).toBe(401);
   });
 });

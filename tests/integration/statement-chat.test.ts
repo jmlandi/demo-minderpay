@@ -31,7 +31,7 @@ async function setup() {
 
 async function signedIn(world: Awaited<ReturnType<typeof setup>>, customerId: string) {
   const browser = createBrowser(world.app);
-  await browser.post('/entrar', { customerId });
+  await browser.post('/sign-in', { customerId });
   return browser;
 }
 
@@ -39,42 +39,42 @@ describe('Statement "Chat" tab', () => {
   it('tabs, intro and suggestions by customer type', async () => {
     const world = await setup();
     const browser = await signedIn(world, world.person.id);
-    const page = await browser.get('/extrato?aba=conversar');
+    const page = await browser.get('/statement?tab=chat');
     expect(page.html).toContain('Conversar com o agente');
     expect(page.html).toContain('Converse com seu extrato, entenda seu dinheiro melhor que ninguém.');
     expect(page.html).toContain('Quanto gastei com transporte este mês?');
 
     const merchantBrowser = await signedIn(world, world.merchant.id);
-    expect((await merchantBrowser.get('/extrato?aba=conversar')).html).toContain('Quanto recebi em vendas este mês?');
+    expect((await merchantBrowser.get('/statement?tab=chat')).html).toContain('Quanto recebi em vendas este mês?');
   });
 
   it('question → redirect → question and answer on screen; "New conversation" clears', async () => {
     const world = await setup();
     const browser = await signedIn(world, world.person.id);
-    const asked = await browser.post('/extrato/conversa', { pergunta: 'qual meu saldo?' });
-    expect(asked).toMatchObject({ status: 302, location: '/extrato?aba=conversar#ultima' });
+    const asked = await browser.post('/statement/chat', { question: 'qual meu saldo?' });
+    expect(asked).toMatchObject({ status: 302, location: '/statement?tab=chat#latest' });
 
-    const page = await browser.get('/extrato?aba=conversar');
+    const page = await browser.get('/statement?tab=chat');
     expect(page.html).toContain('qual meu saldo?');
     expect(page.html).toMatch(/Seu saldo agora é de R\$\s750,00\./);
-    expect(page.html).toContain('id="ultima"');
+    expect(page.html).toContain('id="latest"');
 
-    await browser.post('/extrato/conversa/nova');
-    expect((await browser.get('/extrato?aba=conversar')).html).not.toContain('qual meu saldo?');
+    await browser.post('/statement/chat/new');
+    expect((await browser.get('/statement?tab=chat')).html).not.toContain('qual meu saldo?');
   });
 
   it('each account only sees its own conversation', async () => {
     const world = await setup();
     const marina = await signedIn(world, world.person.id);
-    await marina.post('/extrato/conversa', { pergunta: 'pergunta da Marina' });
+    await marina.post('/statement/chat', { question: 'a question from Marina' });
     const cafe = await signedIn(world, world.merchant.id);
-    expect((await cafe.get('/extrato?aba=conversar')).html).not.toContain('pergunta da Marina');
+    expect((await cafe.get('/statement?tab=chat')).html).not.toContain('a question from Marina');
   });
 
   it('empty question is rejected (400)', async () => {
     const world = await setup();
     const browser = await signedIn(world, world.person.id);
-    expect((await browser.post('/extrato/conversa', { pergunta: '   ' })).status).toBe(400);
+    expect((await browser.post('/statement/chat', { question: '   ' })).status).toBe(400);
   });
 });
 

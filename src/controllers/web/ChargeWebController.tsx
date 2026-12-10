@@ -21,17 +21,17 @@ const MAX_LISTED_CHARGES = 20;
 const HTTP_BAD_REQUEST = 400;
 
 export interface ChargeQuery {
-  valor?: string;
-  metodo?: string;
-  parcelas?: string;
-  descricao?: string;
+  amount?: string;
+  method?: string;
+  installments?: string;
+  description?: string;
   ok?: string;
 }
 
 export class ChargeWebController {
   constructor(private readonly charges: ChargeService) {}
 
-  /** GET /cobrar — form, simulation (when there's an amount) and list. */
+  /** GET /charges — form, simulation (when there's an amount) and list. */
   show(c: Context<WebEnv>, query: ChargeQuery) {
     const { locale, t } = i18nOf(c);
     const schema = chargeQuoteSchema(locale);
@@ -39,15 +39,15 @@ export class ChargeWebController {
     let quote: ChargeQuote | undefined;
     let error: string | undefined;
 
-    if (query.valor !== undefined) {
+    if (query.amount !== undefined) {
       const parsed = schema.safeParse(query);
       if (!parsed.success) error = firstErrorMessage(parsed.error, t);
       else {
         try {
           quote = this.charges.quote({
-            amountCents: parsed.data.valor,
-            method: parsed.data.metodo,
-            installments: parsed.data.parcelas,
+            amountCents: parsed.data.amount,
+            method: parsed.data.method,
+            installments: parsed.data.installments,
           });
         } catch (caught) {
           if (!(caught instanceof DomainError)) throw caught;
@@ -67,36 +67,36 @@ export class ChargeWebController {
     );
   }
 
-  /** POST /cobrar — the amount arrives in cents (hidden field of the simulation card). */
+  /** POST /charges — the amount arrives in cents (hidden field of the simulation card). */
   create(c: Context<WebEnv>, form: z.infer<typeof chargeCreateFormSchema>) {
     this.charges.create(c.get('session').account.id, {
-      amountCents: form.centavos,
-      method: form.metodo,
-      installments: form.parcelas,
-      description: form.descricao ?? i18nOf(c).t.charges.defaultDescription,
+      amountCents: form.cents,
+      method: form.method,
+      installments: form.installments,
+      description: form.description ?? i18nOf(c).t.charges.defaultDescription,
     });
-    return c.redirect('/cobrar?ok=criada');
+    return c.redirect('/charges?ok=created');
   }
 
-  /** POST /cobrar/:id/pagar — simulates the buyer paying. */
+  /** POST /charges/:id/pay — simulates the buyer paying. */
   pay(c: Context<WebEnv>, id: string, idempotencyKey: string) {
     this.ensureOwned(c, id);
     this.charges.pay(id, idempotencyKey);
-    return c.redirect('/cobrar?ok=paga');
+    return c.redirect('/charges?ok=paid');
   }
 
-  /** POST /cobrar/:id/cancelar */
+  /** POST /charges/:id/cancel */
   cancel(c: Context<WebEnv>, id: string) {
     this.ensureOwned(c, id);
     this.charges.cancel(id);
-    return c.redirect('/cobrar?ok=cancelada');
+    return c.redirect('/charges?ok=canceled');
   }
 
-  /** POST /cobrar/:id/reembolsar */
+  /** POST /charges/:id/refund */
   refund(c: Context<WebEnv>, id: string, idempotencyKey: string) {
     this.ensureOwned(c, id);
     this.charges.refund(id, idempotencyKey);
-    return c.redirect('/cobrar?ok=reembolsada');
+    return c.redirect('/charges?ok=refunded');
   }
 
   private ensureOwned(c: Context<WebEnv>, id: string): void {
@@ -106,12 +106,12 @@ export class ChargeWebController {
 
 /** Form values from the URL, with friendly defaults. */
 function toFormValues(query: ChargeQuery, schema: ReturnType<typeof chargeQuoteSchema>, t: Messages): ChargeFormValues {
-  const method = schema.shape.metodo.safeParse(query.metodo);
-  const installments = schema.shape.parcelas.safeParse(query.parcelas);
+  const method = schema.shape.method.safeParse(query.method);
+  const installments = schema.shape.installments.safeParse(query.installments);
   return {
-    amount: query.valor ?? '',
+    amount: query.amount ?? '',
     method: method.success ? method.data : 'PIX',
     installments: installments.success ? installments.data : 1,
-    description: query.descricao ?? t.charges.defaultDescription,
+    description: query.description ?? t.charges.defaultDescription,
   };
 }

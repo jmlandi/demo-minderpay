@@ -18,14 +18,14 @@ import type { AnalyticsEvent } from '../analytics/IAnalyticsTracker.ts';
 import type { VendorStatus } from '../workspaces/WorkspaceAnalytics.ts';
 import { Logo } from '../views/components/Logo.tsx';
 
-export type AdminTab = 'visao' | 'ao-vivo' | 'chaves' | 'banco' | 'guia';
+export type AdminTab = 'overview' | 'live' | 'keys' | 'database' | 'guide';
 
 const TABS: Array<{ id: AdminTab; label: string; href: string }> = [
-  { id: 'visao', label: 'Overview', href: '/admin' },
-  { id: 'ao-vivo', label: 'Live', href: '/admin/ao-vivo' },
-  { id: 'chaves', label: 'Keys', href: '/admin/chaves' },
-  { id: 'banco', label: 'Database', href: '/admin/banco' },
-  { id: 'guia', label: 'Guide', href: '/admin/guia' },
+  { id: 'overview', label: 'Overview', href: '/admin' },
+  { id: 'live', label: 'Live', href: '/admin/live' },
+  { id: 'keys', label: 'Keys', href: '/admin/keys' },
+  { id: 'database', label: 'Database', href: '/admin/database' },
+  { id: 'guide', label: 'Guide', href: '/admin/guide' },
 ];
 
 const STATUS_LABEL: Record<VendorStatus, string> = {
@@ -120,8 +120,8 @@ const IntroPanel: FC = () => (
     <h2 class="m-admin__panel-title">Your demo</h2>
     <p class="m-admin__text">
       This panel controls your own copy of the Minders Pay demo. 1) Paste your Amplitude, Braze or AirBridge keys in{' '}
-      <a href="/admin/chaves">Keys</a>. 2) Click Open demo and do something, like a Pix. 3) Watch the event arrive in{' '}
-      <a href="/admin/ao-vivo">Live</a>.
+      <a href="/admin/keys">Keys</a>. 2) Click Open demo and do something, like a Pix. 3) Watch the event arrive in{' '}
+      <a href="/admin/live">Live</a>.
     </p>
   </section>
 );
@@ -306,7 +306,7 @@ export const KeysPage: FC<{ keys: AdminKeysView }> = ({ keys }) => (
         Keys stay in server memory only: they are gone when you sign out, when the server restarts or when the database is
         deleted. An empty field keeps the current key.
       </p>
-      <form method="post" action="/admin/chaves" class="m-admin__form">
+      <form method="post" action="/admin/keys" class="m-admin__form">
         <SecretField name="amplitudeApiKey" label="Amplitude: project key" mask={keys.masked.amplitudeApiKey} />
         <SecretField name="amplitudeAiApiKey" label="Amplitude AI: key" mask={keys.masked.amplitudeAiApiKey} />
         <label class="m-admin__field">
@@ -336,7 +336,7 @@ export const KeysPage: FC<{ keys: AdminKeysView }> = ({ keys }) => (
           <input type="text" name="airbridgePackageName" value={keys.airbridgePackageName} autocomplete="off" />
         </label>
         <label class="m-admin__check">
-          <input type="checkbox" name="enviarDeVerdade" value="on" checked={keys.sendForReal} />
+          <input type="checkbox" name="sendForReal" value="on" checked={keys.sendForReal} />
           <span>Send for real (unchecked = dry run only)</span>
         </label>
         <button class="m-button m-button--primary" type="submit">
@@ -350,7 +350,7 @@ export const KeysPage: FC<{ keys: AdminKeysView }> = ({ keys }) => (
         Amplitude <Pill status={keys.status.amplitude} /> Braze <Pill status={keys.status.braze} /> AirBridge{' '}
         <Pill status={keys.status.airbridge} />
       </p>
-      <form method="post" action="/admin/chaves/apagar">
+      <form method="post" action="/admin/keys/delete">
         <button class="m-button m-button--ghost" type="submit">
           Delete all keys
         </button>
@@ -369,7 +369,7 @@ export const DatabasePage: FC<{ lastUsedMs: number | null }> = ({ lastUsedMs }) 
           ? 'Your database has not been created yet. It is created when you open the demo.'
           : `Last used: ${TIME_FORMAT.format(new Date(lastUsedMs))}.`}
       </p>
-      <form method="post" action="/admin/banco/reset">
+      <form method="post" action="/admin/database/reset">
         <button class="m-button m-button--ghost" type="submit">
           Reset with demo data
         </button>
@@ -378,9 +378,9 @@ export const DatabasePage: FC<{ lastUsedMs: number | null }> = ({ lastUsedMs }) 
     <section class="m-admin__panel">
       <h2 class="m-admin__panel-title">Delete my database</h2>
       <p class="m-admin__text">Deletes your data and your keys. Your next visit creates the demo again.</p>
-      <form method="post" action="/admin/banco/apagar" class="m-admin__form">
+      <form method="post" action="/admin/database/delete" class="m-admin__form">
         <label class="m-admin__check">
-          <input type="checkbox" name="confirmar" value="sim" />
+          <input type="checkbox" name="confirm" value="yes" />
           <span>I want to delete my database</span>
         </label>
         <button class="m-button m-button--danger" type="submit">
@@ -394,7 +394,7 @@ export const DatabasePage: FC<{ lastUsedMs: number | null }> = ({ lastUsedMs }) 
         Removes databases not used for more than 3 days (or 1 day, when there are more than 5 databases). It is the same
         rule as the automatic cleanup.
       </p>
-      <form method="post" action="/admin/banco/limpar">
+      <form method="post" action="/admin/database/cleanup">
         <button class="m-button m-button--ghost" type="submit">
           Clean up idle databases now
         </button>

@@ -22,7 +22,7 @@ describe('question limit', () => {
     expect(balanceSummarySchema.safeParse({ accountId: ACCOUNT_ID, question: over }).success).toBe(false);
     expect(statementChatSchema.safeParse({ accountId: ACCOUNT_ID, question: at }).success).toBe(true);
     expect(statementChatSchema.safeParse({ accountId: ACCOUNT_ID, question: over }).success).toBe(false);
-    expect(chatFormSchema.safeParse({ pergunta: at }).success).toBe(true);
-    expect(chatFormSchema.safeParse({ pergunta: over }).success).toBe(false);
+    expect(chatFormSchema.safeParse({ question: at }).success).toBe(true);
+    expect(chatFormSchema.safeParse({ question: over }).success).toBe(false);
   });
 });

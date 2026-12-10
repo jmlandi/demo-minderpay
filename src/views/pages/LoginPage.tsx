@@ -43,7 +43,7 @@ export function LoginPage({ customers, webMode = false }: LoginPageProps) {
         <ul class="m-login__list">
           {customers.map((customer) => (
             <li>
-              <form class="m-login__option" method="post" action="/entrar">
+              <form class="m-login__option" method="post" action="/sign-in">
                 <input type="hidden" name="customerId" value={customer.id} />
                 <button class="m-login__button" type="submit" data-track="sign_in_customer">
                   <span class="m-login__name">{customer.name}</span>

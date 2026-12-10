@@ -2,7 +2,7 @@
  * What it is: the rules for the admin "Keys" form: which hosts, names and secret shapes are accepted.
  * Why it exists: a per-user key is typed into a web form, so it is checked before it is kept in memory.
  *   An empty field means "keep the current value"; the Braze endpoint allow-list stops events from going anywhere else.
- * Used by: admin/adminRoutes.tsx (POST /admin/chaves), admin/AdminService.ts.
+ * Used by: admin/adminRoutes.tsx (POST /admin/keys), admin/AdminService.ts.
  */
 import { z } from 'zod';
 

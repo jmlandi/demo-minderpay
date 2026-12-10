@@ -43,7 +43,7 @@ function freshWorkspace(db: DatabaseConnection): WorkspaceApp {
 async function signIn(app: WorkspaceApp, db: DatabaseConnection): Promise<string> {
   const { id } = db.prepare("SELECT id FROM customers WHERE type = 'PF' LIMIT 1").get() as { id: string };
   const response = await app.fetch(
-    new Request(`http://${HOST}/entrar`, {
+    new Request(`http://${HOST}/sign-in`, {
       method: 'POST',
       headers: { host: HOST, 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ customerId: id }),
@@ -77,7 +77,7 @@ describe('createWorkspaceApp', () => {
     const app = freshWorkspace(db);
     const cookie = await signIn(app, db);
 
-    const page = await app.fetch(new Request(`http://${HOST}/boas-vindas`, { headers: { host: HOST, cookie } }));
+    const page = await app.fetch(new Request(`http://${HOST}/welcome`, { headers: { host: HOST, cookie } }));
     expect(await page.text()).toContain(FAKE_QUOTE);
     db.close();
   });
