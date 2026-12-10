@@ -29,6 +29,18 @@ describe('admin and sign-in stylesheets: colours come from the tokens', () => {
   });
 });
 
+describe('status styles', () => {
+  it.each([
+    '.m-admin__pill--active',
+    '.m-admin__pill--dry_run',
+    '.m-admin__hero .m-admin__pill--active',
+    '.m-admin__hero .m-admin__pill--dry_run',
+    '.m-admin__live-mode--sent',
+  ])('%s has a rule', (selector) => {
+    expect(rule(css('admin.css'), selector)).not.toBe('');
+  });
+});
+
 describe('admin buttons', () => {
   it('the padding is one token, used by the admin buttons and the sign-in button', () => {
     expect(css('tokens.css')).toContain('--m-admin-btn-padding: 12px 20px;');

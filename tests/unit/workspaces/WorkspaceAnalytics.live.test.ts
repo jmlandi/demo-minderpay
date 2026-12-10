@@ -28,21 +28,21 @@ describe('WorkspaceAnalytics live feed', () => {
   it('with no keys every destination of an event is a simulation', () => {
     const analytics = new WorkspaceAnalytics({ post: noSend });
     analytics.tracker.track('pix_sent', PIX);
-    expect(modesOf(analytics)).toEqual({ amplitude: 'simulacao', braze: 'simulacao', airbridge: 'simulacao' });
+    expect(modesOf(analytics)).toEqual({ amplitude: 'dry_run', braze: 'dry_run', airbridge: 'dry_run' });
   });
 
-  it('a Braze key with send-for-real gives braze "enviado" and the others "simulacao"', () => {
+  it('a Braze key with send-for-real gives braze "sent" and the others "dry_run"', () => {
     const analytics = new WorkspaceAnalytics({ post: noSend });
     analytics.configure(SENT);
     analytics.tracker.track('pix_sent', PIX);
-    expect(modesOf(analytics)).toEqual({ amplitude: 'simulacao', braze: 'enviado', airbridge: 'simulacao' });
+    expect(modesOf(analytics)).toEqual({ amplitude: 'dry_run', braze: 'sent', airbridge: 'dry_run' });
   });
 
-  it('the Amplitude AI key alone does not make product events "enviado": they go to the product key only', () => {
+  it('the Amplitude AI key alone does not make product events "sent": they go to the product key only', () => {
     const analytics = new WorkspaceAnalytics({ post: noSend });
     analytics.configure({ ...NO_VENDOR_KEYS, amplitudeAiApiKey: FAKE_BRAZE_KEY, sendForReal: true });
     analytics.tracker.track('pix_sent', PIX);
-    expect(modesOf(analytics).amplitude).toBe('simulacao');
+    expect(modesOf(analytics).amplitude).toBe('dry_run');
   });
 
   it('a rejected event is recorded with the field names only, and goes nowhere', () => {
@@ -77,7 +77,7 @@ describe('WorkspaceAnalytics live feed', () => {
       ['accountId', 'fallback', 'inputTokens', 'latencyMs', 'model', 'modelCalls', 'outputTokens', 'provider', 'source', 'tools'].sort(),
     );
     expect(entry?.properties).toMatchObject({ modelCalls: 2, inputTokens: 130, outputTokens: 35, tools: 'get_balance', fallback: '-' });
-    expect(entry?.destinations).toEqual([{ name: 'amplitude_ai', mode: 'simulacao' }]);
+    expect(entry?.destinations).toEqual([{ name: 'amplitude_ai', mode: 'dry_run' }]);
   });
 
   it('an agent turn with no attempt and no tools shows "-" for those fields', () => {
@@ -95,7 +95,7 @@ describe('WorkspaceAnalytics live feed', () => {
     expect(analytics.feed.recent(0, 1)[0]?.properties).toMatchObject({ provider: '-', model: '-', tools: '-', fallback: 'timeout' });
   });
 
-  it('an agent turn is "enviado" only with the AI key and send-for-real', () => {
+  it('an agent turn is "sent" only with the AI key and send-for-real', () => {
     const analytics = new WorkspaceAnalytics({ post: noSend });
     analytics.configure({ ...SENT, amplitudeAiApiKey: 'ai-key-7777' });
     analytics.telemetry.recordTurn({
@@ -108,7 +108,7 @@ describe('WorkspaceAnalytics live feed', () => {
       recorder: new AgentTurnRecorder(),
       fallbackErrorType: null,
     });
-    expect(analytics.feed.recent(0, 1)[0]?.destinations).toEqual([{ name: 'amplitude_ai', mode: 'enviado' }]);
+    expect(analytics.feed.recent(0, 1)[0]?.destinations).toEqual([{ name: 'amplitude_ai', mode: 'sent' }]);
   });
 
   it('clear() empties the feed', () => {

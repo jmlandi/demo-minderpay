@@ -445,9 +445,9 @@ describe('admin panel: ao vivo and guia', () => {
       kind: 'event',
       name: 'pix_sent',
       destinations: [
-        { name: 'amplitude', mode: 'simulacao' },
-        { name: 'braze', mode: 'simulacao' },
-        { name: 'airbridge', mode: 'simulacao' },
+        { name: 'amplitude', mode: 'dry_run' },
+        { name: 'braze', mode: 'dry_run' },
+        { name: 'airbridge', mode: 'dry_run' },
       ],
     });
     expect(text).not.toContain(EMAIL);
@@ -702,21 +702,28 @@ describe('admin panel: English only, sidebar actions and intro', () => {
   it('the live script shows English labels', async () => {
     const g = gate();
     const script = await html(await g.get('/static/js/live.js'));
-    for (const label of ["simulacao: 'Dry run'", "enviado: 'Sent'", "'Pause'", "'Resume'", "'en-US'"]) {
+    for (const label of ["dry_run: 'Dry run'", "sent: 'Sent'", "'Pause'", "'Resume'", "'en-US'"]) {
       expect(script, label).toContain(label);
     }
     expect(script).not.toMatch(PORTUGUESE_LETTERS);
+  });
+
+  it('the live filter value for everything is "all", in the page and in the script', async () => {
+    const g = gate();
+    const page = await html(await g.get('/admin/live', { cookie: await signIn(g) }));
+    expect(page).toContain('<option value="all">Everything</option>');
+    expect(await html(await g.get('/static/js/live.js'))).toContain("kind === 'all'");
   });
 
   it('shows the three key statuses in English', async () => {
     const g = gate();
     const cookie = await signIn(g);
     const empty = await html(await g.get('/admin', { cookie }));
-    expect(empty).toMatch(/m-admin__pill--sem_chave">No key</);
+    expect(empty).toMatch(/m-admin__pill--no_key">No key</);
     await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
-    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--simulacao">Dry run</);
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--dry_run">Dry run</);
     await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
-    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--ativo">Active</);
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--active">Active</);
   });
 
   it('"Open demo" is a link to the demo that opens in a new tab', async () => {
@@ -912,7 +919,7 @@ describe('admin dashboard: the tabs', () => {
     expect(hero).toContain('Sending');
     expect(hero).toContain('Dry run only');
     for (const vendor of ['Amplitude', 'Braze', 'AirBridge']) expect(hero).toContain(vendor);
-    expect(hero.match(/m-admin__pill--sem_chave/g)).toHaveLength(3);
+    expect(hero.match(/m-admin__pill--no_key/g)).toHaveLength(3);
     const labels = [...body.matchAll(/<h2 class="m-admin__kpi-label">([^<]+)<\/h2>/g)].map((match) => match[1]);
     expect(labels).toEqual(['Daily AI limit', 'Recent events', 'Last used']);
   });

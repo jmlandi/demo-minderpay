@@ -10,7 +10,7 @@
 
   var MAX_ROWS = 200;
   var KIND_LABEL = { event: 'Event', ai_turn: 'AI reply', rejected: 'Rejected' };
-  var MODE_LABEL = { simulacao: 'Dry run', enviado: 'Sent' };
+  var MODE_LABEL = { dry_run: 'Dry run', sent: 'Sent' };
   var TIME_FORMAT = new Intl.DateTimeFormat('en-US', { timeStyle: 'medium', timeZone: 'America/Sao_Paulo' });
   var DEST_LABEL = { amplitude: 'Amplitude', braze: 'Braze', airbridge: 'AirBridge', amplitude_ai: 'Amplitude AI' };
 
@@ -66,9 +66,9 @@
 
     var destinations = element('ul', 'm-admin__live-dests');
     entry.destinations.forEach(function (destination) {
-      var sent = destination.mode === 'enviado';
+      var sent = destination.mode === 'sent';
       var label = (DEST_LABEL[destination.name] || destination.name) + ': ' + (MODE_LABEL[destination.mode] || destination.mode);
-      destinations.appendChild(element('li', 'm-admin__live-mode m-admin__live-mode--' + (sent ? 'enviado' : 'simulacao'), label));
+      destinations.appendChild(element('li', 'm-admin__live-mode m-admin__live-mode--' + (sent ? 'sent' : 'dry_run'), label));
     });
     row.appendChild(destinations);
 
@@ -86,7 +86,7 @@
   function visible(row) {
     var name = nameFilter.value.trim().toLowerCase();
     var kind = kindFilter.value;
-    var kindOk = kind === 'todos' || row.dataset.kind === kind;
+    var kindOk = kind === 'all' || row.dataset.kind === kind;
     var nameOk = name === '' || row.dataset.search.indexOf(name) !== -1;
     return kindOk && nameOk;
   }

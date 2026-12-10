@@ -49,7 +49,7 @@ export const NO_VENDOR_KEYS: VendorKeys = {
 };
 
 /** What the screen shows for a vendor: no key, simulation, or sending for real. */
-export type VendorStatus = 'sem_chave' | 'simulacao' | 'ativo';
+export type VendorStatus = 'no_key' | 'dry_run' | 'active';
 
 /** Status of each vendor for the admin screen. */
 export interface VendorStatuses {
@@ -79,8 +79,8 @@ export function maskSecret(value: string): string {
 
 /** Status of one vendor: no key at all, a key in simulation, or a key that sends for real. */
 function statusOf(hasKey: boolean, sendForReal: boolean): VendorStatus {
-  if (!hasKey) return 'sem_chave';
-  return sendForReal ? 'ativo' : 'simulacao';
+  if (!hasKey) return 'no_key';
+  return sendForReal ? 'active' : 'dry_run';
 }
 
 export interface WorkspaceAnalyticsOptions {
@@ -180,16 +180,16 @@ export class WorkspaceAnalytics {
     return this.wiring.shutdown();
   }
 
-  /** Simulation or sent for real, as the admin screen shows it: "enviado" only with the key and send-for-real on. */
+  /** Simulation or sent for real, as the admin screen shows it: "sent" only with the key and send-for-real on. */
   private modeOf(destination: LiveDestination): LiveMode {
     if (destination === 'amplitude_ai') {
-      return this.vendorKeys.amplitudeAiApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
+      return this.vendorKeys.amplitudeAiApiKey !== '' && this.vendorKeys.sendForReal ? 'sent' : 'dry_run';
     }
     if (destination === 'amplitude') {
       // Product events go to the product key only: the AI key alone sends nothing of them.
-      return this.vendorKeys.amplitudeApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
+      return this.vendorKeys.amplitudeApiKey !== '' && this.vendorKeys.sendForReal ? 'sent' : 'dry_run';
     }
-    return this.status()[destination] === 'ativo' ? 'enviado' : 'simulacao';
+    return this.status()[destination] === 'active' ? 'sent' : 'dry_run';
   }
 
   /** Passes the turn to the wiring, then shows it in the live feed. */

@@ -18,9 +18,9 @@ import type { AnalyticsEvent } from '../analytics/IAnalyticsTracker.ts';
 import type { VendorStatus } from '../workspaces/WorkspaceAnalytics.ts';
 
 const STATUS_LABEL: Record<VendorStatus, string> = {
-  sem_chave: 'No key',
-  simulacao: 'Dry run',
-  ativo: 'Active',
+  no_key: 'No key',
+  dry_run: 'Dry run',
+  active: 'Active',
 };
 
 const VENDOR_LABEL: Record<DestinationName, string> = {
@@ -103,7 +103,7 @@ const LiveToolbar: FC = () => (
     <label class="m-admin__field">
       <span>Show</span>
       <select id="live-filter-kind">
-        <option value="todos">Everything</option>
+        <option value="all">Everything</option>
         <option value="event">Events</option>
         <option value="ai_turn">AI replies</option>
         <option value="rejected">Rejected</option>

@@ -24,9 +24,9 @@ describe('AnalyticsHub', () => {
     hub.drop(key);
     expect(first.keys().brazeApiKey).toBe('');
     expect(hub.for(key)).toBe(first);
-    expect(first.status().braze).toBe('sem_chave');
+    expect(first.status().braze).toBe('no_key');
     first.configure(KEYS);
-    expect(hub.for(key).status().braze).toBe('ativo');
+    expect(hub.for(key).status().braze).toBe('active');
   });
 
   it('drop of an unknown key does nothing', () => {
