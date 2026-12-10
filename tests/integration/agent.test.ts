@@ -41,7 +41,7 @@ describe('POST /api/agent/balance-summary', () => {
 
     const response = await app.request('/api/agent/balance-summary', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', host: 'localhost:3000' },
       body: JSON.stringify({ accountId: account.id, period: 'month' }),
     });
     const body = (await response.json()) as { data: { source: string; summary: string } };

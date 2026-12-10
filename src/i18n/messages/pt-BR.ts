@@ -99,6 +99,8 @@ export const ptBR = {
     } satisfies Record<PixKeyType, string>,
     /** How the direction shows up for the model in the agent tools. */
     directions: { CREDIT: 'entrada', DEBIT: 'saída' },
+    /** Stand-in for a third party's name in the agent's data: "Contato 1". */
+    counterpartyLabel: 'Contato',
   },
   transaction: {
     reversed: 'estornada',
