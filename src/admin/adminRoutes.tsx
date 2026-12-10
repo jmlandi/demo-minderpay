@@ -2,14 +2,30 @@
  * What it is: the /admin routes: three tabs (GET) and the forms that change the signed-in user's keys and workspace (POST).
  * Why it exists: the admin is a web page for the analyst; every POST answers with a redirect and a fixed message code,
  *   so no user text is ever shown back on the page.
+ *   GET /ao-vivo/stream is the live feed (server-sent events): the browser gets each event as it happens.
  * Used by: auth/gatedApp.ts (mounted at /admin, after the sign-in routes and before the workspace).
  */
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { Child } from 'hono/jsx';
+import { streamSSE } from 'hono/streaming';
 import { keysFormSchema } from './keySchemas.ts';
 import { AdminService } from './AdminService.ts';
-import { AdminLayout, DatabasePage, KeysPage, OverviewPage, type AdminTab } from './AdminPages.tsx';
+import { AdminLayout, DatabasePage, GuidePage, KeysPage, LivePage, OverviewPage, type AdminTab } from './AdminPages.tsx';
+import { StreamLimiter } from '../live/StreamLimiter.ts';
+
+/** Comment line sent on an idle stream: keeps proxies from closing it, and checks the sign-in again. */
+const HEARTBEAT_MS = 25_000;
+/** A stream ends after this long; the browser opens a new one by itself (Last-Event-ID keeps its place). */
+const MAX_STREAM_MS = 30 * 60 * 1000;
+/** Most events sent in one go when the browser catches up. */
+const BACKLOG_LIMIT = 200;
+
+/** Timing of the live stream. Tests pass shorter values. */
+export interface LiveOptions {
+  heartbeatMs?: number;
+  maxStreamMs?: number;
+}
 
 export interface AdminRoutesOptions {
   service: AdminService;
@@ -17,6 +33,14 @@ export interface AdminRoutesOptions {
   currentEmail: (c: Context) => string | null;
   /** AI calls per day, shown on the overview. */
   dailyLimit: number;
+  /** Timing of the live stream. */
+  live?: LiveOptions;
+}
+
+/** The id the browser sends when it reconnects. Anything that is not a positive whole number means "from the start". */
+function parseLastEventId(value: string | undefined): number {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 /** Fixed messages for ?ok= and ?erro=. The page never prints a value from the URL. */
@@ -33,8 +57,11 @@ const ERROR_MESSAGES = new Map<string, string>([
 ]);
 
 /** The /admin routes. Every route needs a signed-in user; otherwise the browser goes to the sign-in page. */
-export function createAdminRoutes({ service, currentEmail, dailyLimit }: AdminRoutesOptions): Hono {
+export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {} }: AdminRoutesOptions): Hono {
   const app = new Hono();
+  const heartbeatMs = live.heartbeatMs ?? HEARTBEAT_MS;
+  const maxStreamMs = live.maxStreamMs ?? MAX_STREAM_MS;
+  const streams = new StreamLimiter();
 
   app.use('*', async (c, next) => {
     if (!currentEmail(c)) return c.redirect('/auth/login');
@@ -58,6 +85,92 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit }: AdminRo
   app.get('/', (c) =>
     page(c, 'visao', (email) => <OverviewPage overview={service.overview(email)} dailyLimit={dailyLimit} />),
   );
+
+  app.get('/ao-vivo', (c) => page(c, 'ao-vivo', () => <LivePage />));
+
+  app.get('/guia', (c) => page(c, 'guia', () => <GuidePage />));
+
+  app.get('/ao-vivo/stream', (c) => {
+    // Only GET opens a stream: a HEAD request would take a slot that nothing frees.
+    if (c.req.method !== 'GET') return c.body(null, 405, { Allow: 'GET' });
+    const email = currentEmail(c) ?? '';
+    if (!streams.tryOpen(email)) return c.text('Muitas conexões abertas.', 429);
+    const feed = service.feed(email);
+    const lastId = parseLastEventId(c.req.header('last-event-id'));
+    c.header('X-Accel-Buffering', 'no');
+    return streamSSE(c, async (stream) => {
+      let cursor = lastId;
+      let dirty = true;
+      let finished = false;
+      let wake: (() => void) | null = null;
+      const unsubscribe = feed.subscribe(() => {
+        dirty = true;
+        wake?.();
+      });
+      const end = () => {
+        finished = true;
+        wake?.();
+      };
+      let released = false;
+      /** Frees the slot once: at the first of the browser leaving, the maximum time, or the end of the loop. */
+      const release = () => {
+        if (released) return;
+        released = true;
+        streams.close(email);
+      };
+      /** False once the person has signed out: nothing more is sent on a stream of a signed-out browser. */
+      const stillSignedIn = () => currentEmail(c) === email;
+      stream.onAbort(() => {
+        end();
+        release();
+      });
+      // The timer frees the slot even when a write is stuck on a browser that never reads.
+      const maxTimer = setTimeout(() => {
+        end();
+        release();
+        if (!stream.closed) stream.abort();
+      }, maxStreamMs);
+      /** Resolves with true when the heartbeat time passed with nothing new. */
+      const waitForNews = () =>
+        new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => {
+            wake = null;
+            resolve(true);
+          }, heartbeatMs);
+          wake = () => {
+            clearTimeout(timer);
+            wake = null;
+            resolve(false);
+          };
+        });
+      try {
+        while (!finished) {
+          if (dirty) {
+            dirty = false;
+            for (const entry of feed.recent(cursor, BACKLOG_LIMIT)) {
+              // Checked before every event, not only at the heartbeat: a signed-out browser gets nothing more.
+              if (finished || !stillSignedIn()) {
+                finished = true;
+                break;
+              }
+              await stream.writeSSE({ id: String(entry.id), event: 'entry', data: JSON.stringify(entry) });
+              cursor = entry.id;
+            }
+            continue;
+          }
+          const timedOut = await waitForNews();
+          if (finished || !stillSignedIn()) break;
+          if (timedOut) await stream.write(': ping\n\n');
+        }
+      } catch {
+        // The browser went away mid-write: nothing to report, the cleanup below still runs.
+      } finally {
+        clearTimeout(maxTimer);
+        unsubscribe();
+        release();
+      }
+    });
+  });
 
   app.get('/chaves', (c) => page(c, 'chaves', (email) => <KeysPage keys={service.keys(email)} />));
 

@@ -3,16 +3,18 @@
  *   user saves new vendor keys, plus the status and masked view of those keys.
  * Why it exists: each user pastes their own keys in the admin panel. The keys live only in memory, and "send for real"
  *   is off until the user turns it on. The rest of the app keeps the same objects, so nothing else has to change.
+ *   It also owns the workspace's live feed, which the "Ao vivo" admin screen reads.
  * Used by: AnalyticsHub.ts (one per workspace), workspaceApp.ts (the container gets the stable objects),
- *   admin (saves, shows and clears the keys).
+ *   admin (saves, shows and clears the keys; reads the live feed).
  */
 import {
   createAnalyticsWiring,
   type AnalyticsWiring,
 } from '../analytics/analyticsWiring.ts';
-import type { IAgentTelemetry } from '../analytics/AgentTelemetry.ts';
-import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
+import type { AgentTurn, IAgentTelemetry } from '../analytics/AgentTelemetry.ts';
+import type { AnalyticsProperties, IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import type { HttpPost } from '../analytics/httpPost.ts';
+import { LiveFeed, type LiveDestination, type LiveMode } from '../live/LiveFeed.ts';
 
 /** The vendor settings one user has pasted. Secrets stay in memory only. */
 export interface VendorKeys {
@@ -88,10 +90,41 @@ export interface WorkspaceAnalyticsOptions {
   log?: (line: string) => void;
 }
 
+const NONE = '-';
+
+/** Keeps only the values the live feed can show: text, numbers and booleans. */
+function scalarsOf(properties: AnalyticsProperties): Record<string, string | number | boolean> {
+  const kept: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(properties)) {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') kept[key] = value;
+  }
+  return kept;
+}
+
+/** The only fields an agent turn shows on the live screen: ids, counts, model and tool names, the fallback type. No text. */
+function aiTurnProperties(turn: AgentTurn): Record<string, string | number | boolean> {
+  const calls = turn.recorder.modelCalls;
+  const tools = [...new Set(turn.recorder.toolCalls.map((call) => call.name))];
+  return {
+    accountId: turn.accountId,
+    source: turn.source,
+    provider: turn.recorder.attempt?.provider ?? NONE,
+    model: turn.recorder.attempt?.model ?? NONE,
+    modelCalls: calls.length,
+    inputTokens: calls.reduce((sum, call) => sum + call.inputTokens, 0),
+    outputTokens: calls.reduce((sum, call) => sum + call.outputTokens, 0),
+    tools: tools.length > 0 ? tools.join(',') : NONE,
+    fallback: turn.fallbackErrorType ?? NONE,
+    latencyMs: turn.latencyMs,
+  };
+}
+
 /** One workspace's analytics: a stable tracker and telemetry whose wiring is replaced when the keys change. */
 export class WorkspaceAnalytics {
   readonly tracker: IAnalyticsTracker;
   readonly telemetry: IAgentTelemetry;
+  /** The events and agent turns this workspace produced, newest last. Cleared with the keys. */
+  readonly feed = new LiveFeed();
   private wiring: AnalyticsWiring;
   private vendorKeys: VendorKeys = NO_VENDOR_KEYS;
 
@@ -99,7 +132,7 @@ export class WorkspaceAnalytics {
     this.wiring = this.build(NO_VENDOR_KEYS);
     // The container keeps these two objects; the wiring behind them changes with the keys.
     this.tracker = { track: (event, properties) => this.wiring.tracker.track(event, properties) };
-    this.telemetry = { recordTurn: (turn) => this.wiring.telemetry.recordTurn(turn) };
+    this.telemetry = { recordTurn: (turn) => this.recordTurn(turn) };
   }
 
   /** Replaces the wiring with one built from these keys, then flushes the old one (its errors are ignored). */
@@ -110,9 +143,10 @@ export class WorkspaceAnalytics {
     previous.shutdown().catch(() => undefined);
   }
 
-  /** Back to no keys and simulation. */
+  /** Back to no keys and simulation, and empties the live feed. */
   clear(): void {
     this.configure(NO_VENDOR_KEYS);
+    this.feed.clear();
   }
 
   /** The keys in use now (secrets included: the caller must not show them). */
@@ -146,8 +180,44 @@ export class WorkspaceAnalytics {
     return this.wiring.shutdown();
   }
 
+  /** Simulation or sent for real, as the admin screen shows it: "enviado" only with the key and send-for-real on. */
+  private modeOf(destination: LiveDestination): LiveMode {
+    if (destination === 'amplitude_ai') {
+      return this.vendorKeys.amplitudeAiApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
+    }
+    if (destination === 'amplitude') {
+      // Product events go to the product key only: the AI key alone sends nothing of them.
+      return this.vendorKeys.amplitudeApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
+    }
+    return this.status()[destination] === 'ativo' ? 'enviado' : 'simulacao';
+  }
+
+  /** Passes the turn to the wiring, then shows it in the live feed. */
+  private recordTurn(turn: AgentTurn): void {
+    this.wiring.telemetry.recordTurn(turn);
+    this.feed.record({
+      kind: 'ai_turn',
+      name: turn.agentName,
+      destinations: [{ name: 'amplitude_ai', mode: this.modeOf('amplitude_ai') }],
+      properties: aiTurnProperties(turn),
+    });
+  }
+
   private build(keys: VendorKeys): AnalyticsWiring {
     return createAnalyticsWiring({
+      observer: {
+        accepted: (event, properties, destinations) => {
+          this.feed.record({
+            kind: 'event',
+            name: event,
+            destinations: destinations.map((name) => ({ name, mode: this.modeOf(name) })),
+            properties: scalarsOf(properties),
+          });
+        },
+        rejected: (event, fields) => {
+          this.feed.record({ kind: 'rejected', name: event, destinations: [], properties: { campos: fields.join(',') } });
+        },
+      },
       dryRun: !keys.sendForReal,
       amplitude: {
         apiKey: keys.amplitudeApiKey,

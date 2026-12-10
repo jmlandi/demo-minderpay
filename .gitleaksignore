@@ -9,7 +9,9 @@ fe9cc3307c56e2841a4e1d0c5a3388ec8ed2a721:tests/unit/analytics/debugMode.test.ts:
 # Idempotency-Key example in the API samples (`deposito-joana-0001`), not a credential.
 493d6194e5fe3cd9e7999dc09b59af85f76bd8da:docs/api.http:generic-api-key:66
 # Fake Braze keys in the admin and analytics tests (`abc-123_XYZ.v1`, `braze-key-*`): they check that keys are masked and never logged.
+# Fake Braze key in the live feed test (`braze-key-9012`, now a placeholder in the next commit): it checks the feed shows no keys.
 tests/unit/admin/keySchemas.test.ts:generic-api-key:58
 tests/unit/workspaces/AnalyticsHub.test.ts:generic-api-key:10
 tests/integration/adminPanel.test.ts:generic-api-key:24
 tests/unit/workspaces/WorkspaceAnalytics.test.ts:generic-api-key:14
+tests/unit/workspaces/WorkspaceAnalytics.live.test.ts:generic-api-key:15

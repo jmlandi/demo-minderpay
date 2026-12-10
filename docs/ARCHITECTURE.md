@@ -234,6 +234,8 @@ With `GOOGLE_CLIENT_ID` set, `server.ts` builds `gatedApp.ts` instead of the mai
 
 Local test sign-in: `POST /auth/dev` (in `authRoutes.tsx`) creates a session for `DEV_LOGIN_EMAIL`. It answers 404 unless the address is loopback and Google is off.
 
+Live feed (`src/live`): `LiveFeed.ts` keeps the last 200 events of each workspace in memory (ids only go up; emptied with the keys). `WorkspaceAnalytics` owns the feed and records each accepted or rejected event (through the `observer` hook of `GovernedTracker`) and each agent turn. `adminRoutes.tsx` serves `/admin/ao-vivo/stream` as server-sent events, limited by `StreamLimiter.ts` (3 per user, 50 in total), with a 25-second heartbeat that re-checks the sign-in and a 30-minute maximum. `public/js/live.js` renders the rows with textContent only. `/admin/guia` is generated from `TRACKING_PLAN` and `DESTINATION_ROUTES`.
+
 ## Prepared for product phase 2 (not implemented)
 
 | Idea | Where it would go |

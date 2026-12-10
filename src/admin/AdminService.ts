@@ -5,6 +5,7 @@
  * Used by: admin/adminRoutes.tsx.
  */
 import type { KeysForm } from './keySchemas.ts';
+import type { LiveFeed } from '../live/LiveFeed.ts';
 import type { AnalyticsHub } from '../workspaces/AnalyticsHub.ts';
 import type { MaskedKeys, VendorStatuses } from '../workspaces/WorkspaceAnalytics.ts';
 import type { WorkspaceRegistry } from '../workspaces/WorkspaceRegistry.ts';
@@ -25,6 +26,8 @@ export interface AdminOverview {
   sendForReal: boolean;
   /** Last use of the workspace file, or null when the workspace does not exist yet. */
   lastUsedMs: number | null;
+  /** How many entries the live feed holds now. */
+  recentEvents: number;
 }
 
 /** What the "Chaves" tab shows: secrets only as masks, the other settings as they are. */
@@ -56,7 +59,13 @@ export class AdminService {
       status: analytics.status(),
       sendForReal: analytics.keys().sendForReal,
       lastUsedMs: this.options.registry.list().find((info) => info.key === key)?.lastUsedMs ?? null,
+      recentEvents: analytics.feed.size(),
     };
+  }
+
+  /** The live feed of the workspace of an email: what the "Ao vivo" screen shows. */
+  feed(email: string): LiveFeed {
+    return this.options.hub.for(this.options.registry.keyFor(email)).feed;
   }
 
   /** The keys view: masks for the secrets, the plain settings as they are. */
