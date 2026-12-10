@@ -1,12 +1,19 @@
 /*
- * What it is: styles of the welcome screen (the 5-second moment after "Sign in as…").
- * Why it exists: one dark screen with a quote and its author, built only from CSS animations (no client JavaScript,
- *   because the CSP blocks inline scripts and inline style attributes).
- * Timeline (total 5s; every step uses var(--m-ease) and fill-mode both):
- *   quote fades in 0-960ms; author fades in 640-1600ms; hold; the whole page fades out 3600-4800ms (opacity only);
- *   200ms of black; the meta refresh at 5s goes home.
- * Rules: the base state of every element is visible, so reduced-motion users still see the quote
- *   (transitions.css turns animations off).
+ * What it is: styles of the welcome screen (the 2-second moment after "Sign in as…").
+ * Why it exists: one dark screen with a quote and its author, over Minders brand shapes that drift behind a
+ *   frosted-glass layer. Built only from CSS (no client JavaScript, because the CSP blocks inline scripts and
+ *   inline style attributes).
+ * Timeline (page total 2s; every step uses var(--m-ease) and fill-mode both):
+ *   the shapes scene fades in 0-400ms; quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s
+ *   goes home (the default page transition). Each shape moves along one straight line, linearly, from a point in
+ *   the blur to another point in the blur. On the way it crosses the sharp window: beside the quote on a wide
+ *   screen, above and below it on a phone (portrait). No shape box touches the quote text (checked by
+ *   tests/unit/welcome/shapePaths.test.ts).
+ * Layers: the scene (z 0) and the glass (z 1) are siblings of the quote (z 2), never its parents. No transform or
+ *   filter on any ancestor of the fixed layers, or backdrop-filter sees nothing. Shapes animate transform only;
+ *   blur radii never animate.
+ * Rules: the base state of every element is visible and placed well, so reduced-motion users see the shapes at
+ *   rest behind the glass and the quote (transitions.css turns animations off).
  * Used by: views/layouts/AppLayout.tsx (linked on every page, active only on the immersive welcome page).
  */
 
@@ -27,12 +34,98 @@
   min-height: 100dvh;
   padding: var(--m-space-6) var(--m-space-5);
   color: var(--m-white);
-  animation: m-welcome-out 1200ms var(--m-ease) 3600ms both;
+}
+
+/* Scene: the brand shapes, behind the glass. Fixed to the viewport, so it is a sibling of the quote. */
+.m-welcome__scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: m-welcome-scene-in 400ms var(--m-ease) 0ms both;
+}
+
+/* Each shape is centred on the screen (left and top 50%, pulled back by half its size). --rx/--ry is its rest spot
+   (reduced motion: no animation, so it stays there). The drift runs from --x0/--y0 to --x2/--y2, linearly, and back.
+   Sizes are in vmin with a clamp, so they scale with the screen and stay between their minimum and cap: 40 to 150 px
+   for the three small shapes, 120 to 320 px for the large one. Positions are in vw/vh. The lanes here are for
+   landscape screens; the portrait lanes (further down) replace them on phones. */
+.m-welcome__shape {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size);
+  height: auto;
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  will-change: transform;
+  transform: translate(var(--rx), var(--ry)) rotate(0deg);
+  animation: m-welcome-drift var(--dur) linear var(--delay) infinite alternate;
+}
+
+/* One straight lane per shape, with its own speed and start offset (durations 2.5-3s, delays 0 to -0.6s).
+   Landscape lanes: two shapes on the left half and two on the right; all three small shapes pass through the sharp
+   window, always beside the quote. Sizes: starburst 15vmin (40-150px), sun-yellow 14vmin (40-150px), flower 13vmin
+   (40-150px), sun-indigo-large 34vmin (120-320px). */
+.m-welcome__shape--1 { --size: clamp(40px, 15vmin, 150px); --x0: -22.27vw; --y0: -11.22vh; --x2: -13.15vw; --y2: 32.99vh; --rx: 28.13vw; --ry: -9.09vh; --rot: -115.81deg; --dur: 2.5s; --delay: -0.3s; }
+.m-welcome__shape--2 { --size: clamp(40px, 14vmin, 150px); --x0: 16.95vw; --y0: -34.04vh; --x2: 17.17vw; --y2: 24.66vh; --rx: 34.83vw; --ry: -17.16vh; --rot: -176.95deg; --dur: 2.9s; --delay: -0.2s; }
+.m-welcome__shape--3 { --size: clamp(40px, 13vmin, 150px); --x0: -25.19vw; --y0: -10.67vh; --x2: -10.03vw; --y2: 26.4vh; --rx: 27.52vw; --ry: 10.12vh; --rot: 150.1deg; --dur: 2.7s; --delay: -0.1s; }
+.m-welcome__shape--4 { --size: clamp(120px, 34vmin, 320px); --x0: 32.67vw; --y0: 1.69vh; --x2: 18.26vw; --y2: 15.1vh; --rx: -33.78vw; --ry: -8.15vh; --rot: 147.72deg; --dur: 3s; --delay: -0.3s; }
+
+/* Phones (portrait): the quote is a wide band across the middle of the screen. Each lane runs above or below that
+   band, so no shape crosses it; the three small shapes pass through the clear oval above and below the quote.
+   Only the positions change: sizes, durations and delays stay as above. */
+@media (orientation: portrait) {
+  .m-welcome__shape--1 { --x0: 19.16vw; --y0: 20.04vh; --x2: -33.56vw; --y2: 10.06vh; --rx: -32.73vw; --ry: -10.07vh; --rot: -11.55deg; }
+  .m-welcome__shape--2 { --x0: -33.58vw; --y0: -11.71vh; --x2: 32.76vw; --y2: -20.33vh; --rx: 27.79vw; --ry: -9.91vh; --rot: 80.49deg; }
+  .m-welcome__shape--3 { --x0: -23.11vw; --y0: -14.02vh; --x2: 27.95vw; --y2: -13.26vh; --rx: -20.24vw; --ry: 15.74vh; --rot: 118.83deg; }
+  .m-welcome__shape--4 { --x0: -6.65vw; --y0: -25.14vh; --x2: -8.34vw; --y2: -32.66vh; --rx: -14.51vw; --ry: -26.41vh; --rot: 114.02deg; }
+}
+
+/* Glass: fixed over the scene and under the quote. Each layer has its own blur; the clear window is in the middle. */
+.m-welcome__glass {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.m-welcome__blur {
+  position: absolute;
+  inset: 0;
+}
+
+/* Heavy blur over the whole screen, except a clear oval in the middle (26% by 20% of the screen). The quote and the
+   shapes that cross beside it are sharp inside the oval; the soft edge runs from 80% to 100% of the oval's radius. */
+.m-welcome__blur--heavy {
+  -webkit-backdrop-filter: blur(40px) saturate(140%);
+  backdrop-filter: blur(40px) saturate(140%);
+  -webkit-mask-image: radial-gradient(ellipse 26% 20% at 50% 50%, transparent 80%, #000 100%);
+  mask-image: radial-gradient(ellipse 26% 20% at 50% 50%, transparent 80%, #000 100%);
+}
+
+/* Light blur on one diagonal band. */
+.m-welcome__blur--soft {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%);
+  mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%);
+}
+
+/* Dark tint: strongest behind the quote, so the 11px text stays readable over the shapes. */
+.m-welcome__tint {
+  background: radial-gradient(
+    ellipse 40% 34% at 50% 50%,
+    color-mix(in srgb, var(--m-black) 70%, transparent) 0%,
+    color-mix(in srgb, var(--m-black) 35%, transparent) 100%
+  );
 }
 
 .m-welcome__quote {
+  position: relative;
+  z-index: 2;
   margin: 0;
-  animation: m-welcome-in 960ms var(--m-ease) 0ms both;
+  animation: m-welcome-in 800ms var(--m-ease) 0ms both;
 }
 
 .m-welcome__quote blockquote { margin: 0; }
@@ -42,18 +135,22 @@
   margin: 0 auto;
   font-family: var(--m-font-text);
   font-weight: 300;
-  font-size: 17px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--m-white);
 }
 
+/* Curly quotation marks around the quote, added here so the markup stays the plain quote text. */
+.m-welcome__quote p::before { content: '\201C'; }
+.m-welcome__quote p::after { content: '\201D'; }
+
 .m-welcome__quote figcaption {
   margin-top: var(--m-space-4);
-  font-family: var(--m-font-mono);
-  font-weight: 400;
-  font-size: 13px;
+  font-family: var(--m-font-text);
+  font-weight: 100;
+  font-size: 11px;
   color: color-mix(in srgb, var(--m-white) 60%, transparent);
-  animation: m-welcome-in 960ms var(--m-ease) 640ms both;
+  animation: m-welcome-in 800ms var(--m-ease) 400ms both;
 }
 
 @keyframes m-welcome-in {
@@ -61,8 +158,14 @@
   to   { opacity: 1; transform: none; }
 }
 
-/* Opacity only: a transform or filter on .m-welcome would change how it is positioned. */
-@keyframes m-welcome-out {
-  from { opacity: 1; }
-  to   { opacity: 0; }
+@keyframes m-welcome-scene-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Transform only, two keyframes, linear: the shape moves in a straight line from its start point to its end point
+   and back (alternate). No easing, so it never lingers at one spot. */
+@keyframes m-welcome-drift {
+  from { transform: translate(var(--x0), var(--y0)) rotate(0deg); }
+  to { transform: translate(var(--x2), var(--y2)) rotate(var(--rot)); }
 }
