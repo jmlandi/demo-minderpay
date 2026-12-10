@@ -5,7 +5,7 @@
  * Used by: `npm test`.
  */
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from '../../../src/config/env.ts';
+import { isHttpsUrl, parseEnv } from '../../../src/config/env.ts';
 
 const SECRET = 'a'.repeat(32);
 const webSettings = {
@@ -38,8 +38,19 @@ describe('parseEnv: Google sign-in defaults', () => {
 });
 
 describe('parseEnv: PUBLIC_URL', () => {
-  it('accepts an https address', () => {
-    expect(parseEnv({ PUBLIC_URL: 'https://demo-pay.minders.io' }).PUBLIC_URL).toBe('https://demo-pay.minders.io');
+  it('accepts an https address when sign-in is on', () => {
+    expect(parseEnv(webSettings).PUBLIC_URL).toBe('https://demo-pay.minders.io');
+  });
+
+  it('refuses PUBLIC_URL without GOOGLE_CLIENT_ID, and names only the setting', () => {
+    const value = 'https://demo-pay.minders.io';
+    try {
+      parseEnv({ PUBLIC_URL: value });
+      expect.unreachable('should have thrown');
+    } catch (error) {
+      expect(String(error)).toContain('PUBLIC_URL requires GOOGLE_CLIENT_ID');
+      expect(String(error)).not.toContain(value);
+    }
   });
 
   it('refuses a value that is not a web address, and does not echo it', () => {
@@ -80,5 +91,16 @@ describe('parseEnv: Google sign-in rule', () => {
     } catch (error) {
       expect(String(error)).not.toContain(secret);
     }
+  });
+});
+
+describe('isHttpsUrl', () => {
+  it('is true for an https address in any letter case', () => {
+    expect(isHttpsUrl('HTTPS://Demo.Example')).toBe(true);
+  });
+
+  it('is false for http and for an empty value', () => {
+    expect(isHttpsUrl('http://localhost:3100')).toBe(false);
+    expect(isHttpsUrl('')).toBe(false);
   });
 });

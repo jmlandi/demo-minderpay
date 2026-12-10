@@ -80,9 +80,27 @@ function isWebAddress(value: string): boolean {
   }
 }
 
+/** True when the value is an https address (the scheme is case-insensitive). False for '' or anything unparseable. */
+export function isHttpsUrl(value: string): boolean {
+  if (value === '') return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /** The full rule set: the shape above, plus the rules that link settings. */
 const envSchema = envShape.superRefine((value, ctx) => {
   // The messages name the setting only, never its value.
+  // A public address without sign-in would open the whole app on that host, so it is refused.
+  if (value.PUBLIC_URL !== '' && value.GOOGLE_CLIENT_ID === '') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PUBLIC_URL'],
+      message: 'PUBLIC_URL requires GOOGLE_CLIENT_ID (web mode needs sign-in)',
+    });
+  }
   if (value.WORKSPACES_DIR !== '' && value.WORKSPACE_SECRET.length < WORKSPACE_SECRET_MIN_LENGTH) {
     ctx.addIssue({
       code: 'custom',

@@ -13,7 +13,7 @@ import { createAnalyticsWiring } from './analytics/analyticsWiring.ts';
 import { GoogleOidcClient } from './auth/GoogleOidcClient.ts';
 import { createGatedApp } from './auth/gatedApp.ts';
 import { SessionStore } from './auth/SessionStore.ts';
-import { loadEnv } from './config/env.ts';
+import { isHttpsUrl, loadEnv } from './config/env.ts';
 import { allowedHostsFor } from './middlewares/hostGuard.ts';
 import { createContainer } from './container.ts';
 import { createQuoteSource } from './quotes/createQuoteSource.ts';
@@ -27,7 +27,7 @@ const env = loadEnv();
 const webMode = env.GOOGLE_CLIENT_ID !== '';
 const allowedHosts = allowedHostsFor(env.HOST, env.PUBLIC_URL);
 // True on the https deployment: the cookies then carry the Secure attribute.
-const secureCookies = env.PUBLIC_URL.startsWith('https://');
+const secureCookies = isHttpsUrl(env.PUBLIC_URL);
 // Built once and shared by the main app and every workspace, so both behave the same.
 const agent = {
   mode: env.AGENT_MODE,
