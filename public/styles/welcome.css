@@ -3,7 +3,7 @@
  * Why it exists: one dark screen with a quote and its author, built only from CSS animations (no client JavaScript,
  *   because the CSP blocks inline scripts and inline style attributes).
  * Timeline (total 5s; every step uses var(--m-ease) and fill-mode both):
- *   quote fades in 0-1200ms; author fades in 800-2000ms; hold; the whole page fades out 3300-4800ms (opacity only);
+ *   quote fades in 0-960ms; author fades in 640-1600ms; hold; the whole page fades out 3600-4800ms (opacity only);
  *   200ms of black; the meta refresh at 5s goes home.
  * Rules: the base state of every element is visible, so reduced-motion users still see the quote
  *   (transitions.css turns animations off).
@@ -27,12 +27,12 @@
   min-height: 100dvh;
   padding: var(--m-space-6) var(--m-space-5);
   color: var(--m-white);
-  animation: m-welcome-out 1500ms var(--m-ease) 3300ms both;
+  animation: m-welcome-out 1200ms var(--m-ease) 3600ms both;
 }
 
 .m-welcome__quote {
   margin: 0;
-  animation: m-welcome-in 1200ms var(--m-ease) 0ms both;
+  animation: m-welcome-in 960ms var(--m-ease) 0ms both;
 }
 
 .m-welcome__quote blockquote { margin: 0; }
@@ -42,7 +42,7 @@
   margin: 0 auto;
   font-family: var(--m-font-text);
   font-weight: 300;
-  font-size: 24px;
+  font-size: 17px;
   line-height: 1.4;
   color: var(--m-white);
 }
@@ -53,7 +53,7 @@
   font-weight: 400;
   font-size: 13px;
   color: color-mix(in srgb, var(--m-white) 60%, transparent);
-  animation: m-welcome-in 1200ms var(--m-ease) 800ms both;
+  animation: m-welcome-in 960ms var(--m-ease) 640ms both;
 }
 
 @keyframes m-welcome-in {

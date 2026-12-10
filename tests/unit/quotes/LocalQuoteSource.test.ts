@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LocalQuoteSource } from '../../../src/quotes/LocalQuoteSource.ts';
+import { looksTitleCased } from '../../../src/quotes/quoteText.ts';
 
 describe('LocalQuoteSource', () => {
   it('has exactly six quotes, each at most 140 characters', async () => {
@@ -14,6 +15,11 @@ describe('LocalQuoteSource', () => {
       expect(quote.text.length).toBeLessThanOrEqual(140);
       expect(quote.author.length).toBeGreaterThan(0);
     }
+  });
+
+  it('has no Title Cased quote, so the fallback never shows one', async () => {
+    const quotes = await new LocalQuoteSource().fetchQuotes();
+    for (const quote of quotes) expect(looksTitleCased(quote.text)).toBe(false);
   });
 
   it('returns copies, so a caller cannot change the list', async () => {

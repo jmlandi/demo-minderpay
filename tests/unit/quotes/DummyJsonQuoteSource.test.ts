@@ -57,6 +57,24 @@ describe('DummyJsonQuoteSource', () => {
     expect(await new DummyJsonQuoteSource(fetchFn).fetchQuotes()).toEqual([{ text: 'Kept', author: 'Ok' }]);
   });
 
+  it('drops a Title Cased quote and keeps the normal one', async () => {
+    const { fetchFn } = fakeFetch({
+      quotes: [
+        { id: 1, quote: "Don'T Find Fault, Find A Remedy.", author: 'Henry Ford' },
+        { id: 2, quote: "Don't find fault, find a remedy.", author: 'Henry Ford' },
+      ],
+    });
+    const quotes = await new DummyJsonQuoteSource(fetchFn).fetchQuotes();
+    expect(quotes).toEqual([{ text: "Don't find fault, find a remedy.", author: 'Henry Ford' }]);
+  });
+
+  it('throws "no usable quotes" when every quote is Title Cased', async () => {
+    const { fetchFn } = fakeFetch({
+      quotes: [{ id: 1, quote: "Don'T Find Fault, Find A Remedy.", author: 'Henry Ford' }],
+    });
+    await expect(new DummyJsonQuoteSource(fetchFn).fetchQuotes()).rejects.toThrow(/no usable quotes/);
+  });
+
   it('throws on a non-2xx status', async () => {
     const { fetchFn } = fakeFetch({ message: 'boom' }, 500);
     await expect(new DummyJsonQuoteSource(fetchFn).fetchQuotes()).rejects.toThrow(/500/);
