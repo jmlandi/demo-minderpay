@@ -27,10 +27,10 @@ function fakePost(status = 200, failWith?: Error) {
   return { sent, post };
 }
 
-const PIX_PROPERTIES = { accountId: 'acct-1', transactionId: 'tx-1', amountCents: 1500, isInternal: false };
+const PIX_PROPERTIES = { accountId: '11111111-1111-4111-8111-111111111111', transactionId: '22222222-2222-4222-8222-222222222222', amountCents: 1500, isInternal: false };
 const CHARGE_PROPERTIES = {
-  accountId: 'acct-9',
-  chargeId: 'charge-1',
+  accountId: '33333333-3333-4333-8333-333333333333',
+  chargeId: '44444444-4444-4444-8444-444444444444',
   method: 'PIX' as const,
   installments: 1,
   amountCents: 9900,
@@ -48,7 +48,7 @@ describe('BrazeTracker', () => {
     expect(sent[0]?.url).toBe('https://rest.iad-01.braze.com/users/track');
     expect(sent[0]?.request.headers.Authorization).toBe('Bearer braze-key');
     const body = JSON.parse(sent[0]?.request.body ?? '{}') as { events: Record<string, unknown>[] };
-    expect(body.events[0]).toMatchObject({ external_id: 'acct-1', name: 'pix_sent', properties: PIX_PROPERTIES });
+    expect(body.events[0]).toMatchObject({ external_id: '11111111-1111-4111-8111-111111111111', name: 'pix_sent', properties: PIX_PROPERTIES });
   });
 
   it('with no key, sends nothing and prints the request as a dry run', () => {
@@ -100,7 +100,7 @@ describe('AirBridgeTracker', () => {
     expect(sent[0]?.request.headers.Authorization).toBe('Bearer ab-token');
     const body = JSON.parse(sent[0]?.request.body ?? '{}') as Record<string, unknown>;
     expect(body).toMatchObject({
-      user: { externalUserID: 'acct-1' },
+      user: { externalUserID: '11111111-1111-4111-8111-111111111111' },
       app: { packageName: 'com.minders.pay.demo' },
       eventData: { goal: { category: 'pix_sent', customAttributes: PIX_PROPERTIES } },
     });

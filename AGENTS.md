@@ -11,6 +11,8 @@ Keep changes small, tested and easy to review.
 | Manager | Triage, specs, PR review, docs | `docs/`, `README.md`, specs |
 | Security Guard | Read-only security review of every PR | Security notes and findings |
 | QA Keeper | Tests, CI, coverage | `.github/workflows/`, coverage gate |
+| Docs Keeper | Docs-only PRs | `README.md`, `docs/ARCHITECTURE.md`, `docs/api.http`; never `src/` or `tests/` |
+| Triage | Read-only daily GitHub check; routes CI failures, conflicts and review requests; changes nothing | Routing messages only |
 | Repo owner (`@jmlandi`) | Decides and merges | Merges into `main`, `CODEOWNERS` |
 
 Only the repo owner merges into `main`.

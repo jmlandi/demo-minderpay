@@ -110,8 +110,8 @@ export const CLICK_IDS = [
 ] as const;
 export type ClickId = (typeof CLICK_IDS)[number];
 
-// Building blocks. The id pattern rejects emails and formatted documents by construction.
-const id = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+// Building blocks. Every id is a UUID from `randomUUID()`, so an 11-digit CPF or a phone number cannot pass as one.
+const id = z.uuid();
 const cents = z.number().int().nonnegative();
 const count = z.number().int().positive();
 const screen = z.enum(SCREENS);

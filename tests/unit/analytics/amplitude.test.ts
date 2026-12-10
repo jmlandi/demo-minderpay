@@ -35,13 +35,13 @@ class RecordingSink implements AmplitudeEventSink {
 describe('AmplitudeTracker (product events)', () => {
   it('uses the account id as user id and keeps the properties', () => {
     const sink = new RecordingSink();
-    new AmplitudeTracker(sink).track('pix_sent', { accountId: 'acct-1', amountCents: 1500, source: 'api' });
+    new AmplitudeTracker(sink).track('pix_sent', { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500, source: 'api' });
 
     expect(sink.events).toEqual([
       {
         event_type: 'pix_sent',
-        user_id: 'acct-1',
-        event_properties: { accountId: 'acct-1', amountCents: 1500, source: 'api' },
+        user_id: '11111111-1111-4111-8111-111111111111',
+        event_properties: { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500, source: 'api' },
       },
     ]);
   });
@@ -68,7 +68,7 @@ function turn(overrides: Partial<AgentTurn> = {}): AgentTurn {
   recorder.recordToolCall({ name: 'get_balance', latencyMs: 12, success: true });
   return {
     agentName: 'statement-chat',
-    accountId: 'acct-1',
+    accountId: '11111111-1111-4111-8111-111111111111',
     sessionId: 'conv-1',
     endsSession: false,
     source: 'llm',
@@ -88,7 +88,7 @@ describe('AmplitudeAgentTelemetry (agent events)', () => {
     const responses = ai.getEvents(EVENT_AI_RESPONSE);
     expect(toolCalls).toHaveLength(1);
     expect(responses).toHaveLength(1);
-    expect(toolCalls[0]).toMatchObject({ user_id: 'acct-1' });
+    expect(toolCalls[0]).toMatchObject({ user_id: '11111111-1111-4111-8111-111111111111' });
     expect(responses[0]?.event_properties).toMatchObject({
       [PROP_INPUT_TOKENS]: 412,
       [PROP_OUTPUT_TOKENS]: 37,
@@ -160,7 +160,7 @@ describe('AmplitudeAgentTelemetry (agent events)', () => {
 
     const messages = ai.getEvents(EVENT_USER_MESSAGE);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({ user_id: 'acct-1' });
+    expect(messages[0]).toMatchObject({ user_id: '11111111-1111-4111-8111-111111111111' });
   });
 
   it('ends the session of a one-shot summary, so it is not left open for the idle timeout', () => {
@@ -169,7 +169,7 @@ describe('AmplitudeAgentTelemetry (agent events)', () => {
 
     const ends = ai.getEvents(EVENT_SESSION_END);
     expect(ends).toHaveLength(1);
-    expect(ends[0]).toMatchObject({ user_id: 'acct-1' });
+    expect(ends[0]).toMatchObject({ user_id: '11111111-1111-4111-8111-111111111111' });
     expect(ends[0]?.event_properties).toMatchObject({ [PROP_SESSION_ID]: 'sum-1' });
   });
 
