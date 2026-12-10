@@ -15,8 +15,9 @@ readonly RELEASES_DIR="${APP_ROOT}/releases"
 readonly CURRENT_LINK="${APP_ROOT}/current"
 readonly BUILD_USER="minderpay-build"
 readonly BUILD_HOME="/var/lib/minderpay-build"
-readonly BUILD_WORK_PARENT="/var/lib/minderpay-build-work"
-readonly BUILD_SRC="${BUILD_WORK_PARENT}/src"
+# Root-owned parent of the scratch copy: the build user cannot replace the copy with a link, because it cannot write here.
+readonly BUILD_WORK="/var/lib/minderpay-build-work"
+readonly BUILD_SRC="${BUILD_WORK}/src"
 readonly APP_PORT=3000
 readonly KEEP_RELEASES=3
 
@@ -65,7 +66,7 @@ install_release() {
   fi
 
   ensure_build_user
-  install -d -m 0755 -o root -g root "$APP_ROOT" "$RELEASES_DIR" "$BUILD_WORK_PARENT"
+  install -d -m 0755 -o root -g root "$APP_ROOT" "$RELEASES_DIR" "$BUILD_WORK"
 
   # Root creates the work folder inside its own root-owned parent, then the build user extracts HEAD into it.
   rm -rf -- "$BUILD_SRC"

@@ -40,4 +40,4 @@ main() {
   fail "a nova versão não respondeu e não há versão anterior para voltar. Veja o motivo com: sudo journalctl -u minderpay -n 100"
 }
 
-main "$@"
+main "$@"; exit $?
