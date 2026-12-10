@@ -92,6 +92,7 @@ any vendor autocapture. With the default dry run, each event is printed in the t
 | `npm run build` / `npm start` | Generates `dist/` and runs the compiled version |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm test` | Runs the tests (Vitest) |
+| `npm run test:coverage` | Runs the tests and measures coverage (report in `coverage/`); fails below the floors in `vitest.config.ts` |
 | `npm run db:reset` | Deletes the local database and recreates the tables |
 | `npm run db:seed` | Creates 2 customers with ~60 entries over 60 days each |
 | `npm run tracking-plan` | Regenerates `docs/TRACKING_PLAN.md` after a change to the events |
