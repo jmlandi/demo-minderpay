@@ -27,6 +27,6 @@
   --m-app-width: 440px;
 
   /* Motion */
-  --m-duration: 240ms;
-  --m-ease: ease-out;
+  --m-duration: 320ms;
+  --m-ease: cubic-bezier(0.65, 0, 0.35, 1);
 }

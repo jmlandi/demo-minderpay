@@ -35,14 +35,14 @@ export class SessionWebController {
     return c.render(<LoginPage customers={options} />, { title: i18nOf(c).t.login.title });
   }
 
-  /** POST /entrar — checks the customer exists, stores the cookie and goes to home. */
+  /** POST /entrar — checks the customer exists, stores the cookie and goes to the welcome page. */
   login(c: Context, customerId: string) {
     this.customers.getById(customerId);
     startSession(c, customerId);
     const { items } = this.accounts.list({ customerId }, { page: 1, limit: MAX_ACCOUNTS_PER_LOOKUP });
     const account = items.find((candidate) => candidate.isOpen());
     if (account) this.analytics.track('signed_in', { accountId: account.id });
-    return c.redirect('/');
+    return c.redirect('/boas-vindas');
   }
 
   /** POST /sair */

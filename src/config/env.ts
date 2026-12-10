@@ -40,6 +40,8 @@ const envSchema = z.object({
   AIRBRIDGE_APP_NAME: z.string().default(''),
   /** Package name of the demo app that AirBridge attributes the events to. */
   AIRBRIDGE_PACKAGE_NAME: z.string().default('com.minders.pay.demo'),
+  /** live = quotes from the DummyJSON API on the welcome page | local = the six built-in quotes (no network). */
+  QUOTES_MODE: z.enum(['live', 'local']).default('live'),
 });
 
 /** Type with the settings already validated and converted (e.g., PORT becomes a number). */

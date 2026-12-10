@@ -32,13 +32,13 @@ A property marked `?` is optional.
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `page_viewed` | A screen was shown | `screen` (sign_in, home, statement, statement_chat, summary, pix_key, pix_amount, pix_confirm, pix_receipt, pix_keys, charges, cards, error)<br>`locale` (pt-BR, en)<br>`accountId?` (id) |
+| `page_viewed` | A screen was shown | `screen` (a screen)<br>`locale` (pt-BR, en)<br>`accountId?` (id) |
 
 ### interaction
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `element_clicked` | A tracked button or link was clicked | `elementId` (a click id)<br>`screen` (sign_in, home, statement, statement_chat, summary, pix_key, pix_amount, pix_confirm, pix_receipt, pix_keys, charges, cards, error)<br>`accountId?` (id) |
+| `element_clicked` | A tracked button or link was clicked | `elementId` (a click id)<br>`screen` (a screen)<br>`accountId?` (id) |
 
 ### account
 
@@ -89,7 +89,7 @@ A property marked `?` is optional.
 
 ## Screens
 
-`sign_in`, `home`, `statement`, `statement_chat`, `summary`, `pix_key`, `pix_amount`, `pix_confirm`, `pix_receipt`, `pix_keys`, `charges`, `cards`, `error`
+`sign_in`, `welcome`, `home`, `statement`, `statement_chat`, `summary`, `pix_key`, `pix_amount`, `pix_confirm`, `pix_receipt`, `pix_keys`, `charges`, `cards`, `error`
 
 ## Click ids
 

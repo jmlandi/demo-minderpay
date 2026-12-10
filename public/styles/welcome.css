@@ -1,0 +1,152 @@
+/*
+ * What it is: styles of the welcome screen (the 3-second moment after "Sign in as…").
+ * Why it exists: one dark screen with a quote, built only from CSS animations (no client JavaScript,
+ *   because the CSP blocks inline scripts and inline style attributes).
+ * Rules: every animation eases in and out and keeps its end state (fill-mode both). The base state of
+ *   every element is visible, so reduced-motion users still see the quote (transitions.css turns animations off).
+ * Used by: views/layouts/AppLayout.tsx (linked on every page, active only on the immersive welcome page).
+ */
+
+/* Full dark background, so there is no white flash before the page is painted. */
+.m-html--immersive,
+.m-body--immersive { background: var(--m-black); }
+.m-body--immersive .m-app { background: var(--m-black); }
+.m-body--immersive .m-main { display: flex; flex-direction: column; padding: 0; }
+
+/* Timeline (total 3s): prompt 0-400ms, hello 200ms, quote 300ms, author 900ms, exit 2600-3000ms. */
+.m-welcome {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--m-space-4);
+  min-height: 100dvh;
+  padding: var(--m-space-6) var(--m-space-5);
+  color: var(--m-white);
+  overflow: hidden;
+  animation: m-welcome-out 400ms var(--m-ease) 2600ms both;
+}
+
+.m-welcome__prompt,
+.m-welcome__hello,
+.m-welcome__quote,
+.m-welcome__skip {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.m-welcome__prompt {
+  font-family: var(--m-font-mono);
+  font-size: 14px;
+  color: color-mix(in srgb, var(--m-cyan) 70%, transparent);
+  animation: m-fade-in 400ms var(--m-ease) both;
+}
+
+/* Blinks on and off once per second, in whole steps. */
+.m-welcome__cursor { animation: m-blink 1s steps(1) infinite; }
+
+.m-welcome__hello {
+  font-family: var(--m-font-display);
+  font-size: 32px;
+  line-height: 1.1;
+  animation: m-fade-in 400ms var(--m-ease) 200ms both;
+}
+
+.m-welcome__quote {
+  animation: m-quote-in 900ms var(--m-ease) 300ms both;
+}
+
+.m-welcome__quote blockquote { margin: 0; }
+
+.m-welcome__quote p {
+  max-width: 32ch;
+  margin: 0 auto;
+  font-family: var(--m-font-display);
+  font-size: 26px;
+  line-height: 1.25;
+  color: var(--m-white);
+  text-align: center;
+}
+
+.m-welcome__quote figcaption {
+  margin-top: var(--m-space-4);
+  font-family: var(--m-font-mono);
+  font-size: 14px;
+  color: var(--m-mint);
+  text-align: center;
+  animation: m-fade-in 600ms var(--m-ease) 900ms both;
+}
+
+/* Decorative glow behind the text: it breathes. The base state is already visible. */
+.m-welcome__orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 280px;
+  height: 280px;
+  margin: -140px 0 0 -140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--m-lavender) 0%, var(--m-cyan) 45%, transparent 70%);
+  filter: blur(60px);
+  opacity: 0.5;
+  pointer-events: none;
+  animation: m-breathe 3s var(--m-ease) infinite alternate both;
+}
+
+/* Progress bar along the bottom edge: fills during the 3 seconds. */
+.m-welcome__progress {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 2px;
+  background: linear-gradient(90deg, var(--m-lavender), var(--m-cyan), var(--m-mint));
+  transform-origin: left center;
+  animation: m-progress 3000ms var(--m-ease) both;
+}
+
+.m-welcome__skip {
+  align-self: center;
+  margin-top: var(--m-space-5);
+  padding: var(--m-space-2) var(--m-space-3);
+  border: 1px solid color-mix(in srgb, var(--m-white) 25%, transparent);
+  border-radius: var(--m-radius-pill);
+  font-family: var(--m-font-mono);
+  font-size: 14px;
+  color: var(--m-white);
+  text-decoration: none;
+}
+
+@keyframes m-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes m-quote-in {
+  from { opacity: 0; filter: blur(12px); transform: translateY(12px); letter-spacing: 0.06em; }
+  to   { opacity: 1; filter: none; transform: none; letter-spacing: normal; }
+}
+
+@keyframes m-breathe {
+  from { opacity: 0.35; transform: scale(0.9); }
+  to   { opacity: 0.6; transform: scale(1.1); }
+}
+
+@keyframes m-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes m-blink {
+  0%  { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes m-welcome-out {
+  from { opacity: 1; transform: scale(1); filter: blur(0); }
+  to   { opacity: 0; transform: scale(0.98); filter: blur(6px); }
+}

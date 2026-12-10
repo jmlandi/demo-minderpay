@@ -19,3 +19,17 @@ describe('parseEnv: HOST', () => {
     expect(() => parseEnv({ HOST: '' })).toThrow(/HOST/);
   });
 });
+
+describe('parseEnv: QUOTES_MODE', () => {
+  it('uses the live quotes by default', () => {
+    expect(parseEnv({}).QUOTES_MODE).toBe('live');
+  });
+
+  it('accepts local', () => {
+    expect(parseEnv({ QUOTES_MODE: 'local' }).QUOTES_MODE).toBe('local');
+  });
+
+  it('rejects any other value', () => {
+    expect(() => parseEnv({ QUOTES_MODE: 'other' })).toThrow(/QUOTES_MODE/);
+  });
+});

@@ -69,9 +69,9 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   // Every web page uses the same layout; the page calls `c.render(<Content />, { title })`.
   app.use(
     '*',
-    jsxRenderer(({ children, title, nav, signedIn }, c) => {
+    jsxRenderer(({ children, title, nav, signedIn, immersive, refreshTo }, c) => {
       const screen = renderedScreen(c.req.method, c.req.path, c.req.query('aba'));
-      return AppLayout({ title, nav, signedIn, screen, children });
+      return AppLayout({ title, nav, signedIn, immersive, refreshTo, screen, children });
     }),
   );
 

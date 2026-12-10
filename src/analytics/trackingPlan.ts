@@ -40,6 +40,7 @@ export type DestinationName = keyof typeof DESTINATION_ROUTES;
 /** Screens that report page views. The name is sent instead of the URL, which can carry a Pix key (an email). */
 export const SCREENS = [
   'sign_in',
+  'welcome',
   'home',
   'statement',
   'statement_chat',
