@@ -253,4 +253,13 @@ describe('Cards and agent', () => {
     expect(html).toContain('Como estou?');
     expect(html).toContain('modo demonstração');
   });
+
+  it('the summary question has the same data notice as the chat, tied to its input', async () => {
+    const world = setup();
+    await signIn(world, world.person.id);
+    const { html } = await world.browser.get('/summary?period=7d');
+
+    expect(html).toMatch(/<input[^>]*id="field-question"[^>]*aria-describedby="summary-data-notice"/);
+    expect(html).toMatch(/<p[^>]*id="summary-data-notice"[^>]*>Esta conversa é enviada/);
+  });
 });

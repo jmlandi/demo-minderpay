@@ -185,6 +185,18 @@ export class BalanceInsightsService {
     return [...new Set(names.filter((name): name is string => Boolean(name)))];
   }
 
+  /**
+   * Every counterparty name and free-text description in the history, reversed entries included.
+   * Used to keep them out of agent telemetry.
+   */
+  personalTexts(accountId: string): { names: string[]; descriptions: string[] } {
+    this.getAccount(accountId);
+    const { items } = this.transactions.list({ accountId }, { page: 1, limit: MAX_TRANSACTIONS_PER_PERIOD });
+    const names = items.map((transaction) => transaction.counterpartyName).filter((name): name is string => Boolean(name));
+    const descriptions = items.map((transaction) => transaction.description).filter(Boolean);
+    return { names: [...new Set(names)], descriptions: [...new Set(descriptions)] };
+  }
+
   private getAccount(accountId: string) {
     const account = this.accounts.findById(accountId);
     if (!account) throw new NotFoundError('Conta', accountId);

@@ -142,7 +142,7 @@ export const en: Messages = {
     intro: 'Talk to your statement, understand your money better than anyone.',
     introHint: "Ask in plain language. I read your statement — I don't move money.",
     aria: 'Conversation with the agent',
-    sourceLlm: 'Agent · Claude',
+    sourceLlm: 'Agent · AI',
     sourceMock: 'Agent · demo mode',
     suggestionsAria: 'Suggested questions',
     questionLabel: 'Your question',
@@ -153,6 +153,9 @@ export const en: Messages = {
     summary30d: '30-day summary',
     summaryMonth: 'Monthly summary',
     newConversation: 'New conversation',
+    helpful: 'Helpful',
+    notHelpful: 'Not helpful',
+    dataNotice: "This chat is sent to Amplitude Agent Analytics for analysis. Don't type personal data.",
     suggestions: {
       PF: [
         'How much did I spend on transport this month?',
@@ -172,7 +175,7 @@ export const en: Messages = {
     heading: 'Your summary',
     periodAria: 'Period',
     periods: { '7d': '7 days', '30d': '30 days', month: 'This month' },
-    eyebrowLlm: 'Minders Agent · Claude',
+    eyebrowLlm: 'Minders Agent · AI',
     eyebrowMock: 'Minders Agent · demo mode',
     balance: 'Balance',
     inflow: 'Money in',

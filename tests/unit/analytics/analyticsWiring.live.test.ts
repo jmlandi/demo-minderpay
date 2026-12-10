@@ -91,11 +91,14 @@ describe('createAnalyticsWiring: live Amplitude', () => {
     });
   });
 
-  it('with no AI key, the telemetry client is created but never initialised', () => {
+  it('with no AI key, the telemetry client uses the product key', () => {
     createAnalyticsWiring(liveOptions({ aiApiKey: '' }));
 
     expect(clients).toHaveLength(2);
-    expect(clients[1]?.init).not.toHaveBeenCalled();
+    expect(clients[1]?.init).toHaveBeenCalledWith('amp-product-key', {
+      serverZone: 'EU',
+      logLevel: LOG_LEVEL_NONE,
+    });
   });
 
   it('debug mode turns on verbose Amplitude logs', () => {

@@ -13,6 +13,7 @@ import { validate } from '../validators/validate.ts';
 import {
   agentQuerySchema,
   chargeCreateFormSchema,
+  chatFeedbackFormSchema,
   chatFormSchema,
   clickFormSchema,
   idempotencyFormSchema,
@@ -56,6 +57,10 @@ export function createWebRoutes(controllers: WebControllers, options: { webMode:
   // Conversation with the statement agent
   web.post('/statement/chat', auth, validate('form', chatFormSchema), (c) => statement.ask(c, c.req.valid('form').question));
   web.post('/statement/chat/new', auth, (c) => statement.newConversation(c));
+  web.post('/statement/chat/feedback', auth, validate('form', chatFeedbackFormSchema), (c) => {
+    const { messageId, value } = c.req.valid('form');
+    return statement.giveFeedback(c, messageId, value);
+  });
 
   // Pix: steps via GET (they don't move anything); sending via POST
   web.get('/pix', auth, (c) => pix.keyStep(c));

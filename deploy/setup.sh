@@ -121,7 +121,17 @@ if ! grep -q '^GOOGLE_CLIENT_ID=.\+' "$ENV_FILE" || ! grep -q '^GOOGLE_CLIENT_SE
   exit 0
 fi
 
-# 11. Start, then wait for the health check.
+# 11. AI agent switched on without its key: stop here too. The key is only checked, never printed.
+if grep -qx 'AGENT_MODE=llm' "$ENV_FILE" && ! grep -q '^OPENAI_API_KEY=.\+' "$ENV_FILE"; then
+  say ""
+  say "Falta a chave da OpenAI. Edite /etc/minderpay/minderpay.env (sudo nano ${ENV_FILE}), cole a chave em OPENAI_API_KEY= e rode o setup de novo:"
+  say "  sudo bash ${APP_DIR}/deploy/setup.sh ${domain}"
+  say "Para usar o agente de demonstração, sem chave, troque AGENT_MODE=llm por AGENT_MODE=mock."
+  say "O serviço ainda não foi iniciado."
+  exit 0
+fi
+
+# 12. Start, then wait for the health check.
 systemctl enable minderpay caddy
 systemctl restart minderpay
 systemctl restart caddy

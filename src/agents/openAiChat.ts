@@ -160,13 +160,17 @@ async function createCompletion(
 /** Runs one requested tool and returns its result as a tool message. Failures are sent back as text. */
 function runCall(call: OpenAiToolCall, request: OpenAiToolLoopRequest): OpenAiMessage {
   const started = performance.now();
+  const name = call.function.name;
+  // Stays undefined when the model sent arguments that are not JSON.
+  let input: unknown;
   try {
-    const input: unknown = JSON.parse(call.function.arguments || '{}');
-    const content = JSON.stringify(request.runTool(call.function.name, input));
-    request.recorder?.recordToolCall({ name: call.function.name, latencyMs: elapsedMs(started), success: true });
+    input = JSON.parse(call.function.arguments || '{}');
+    const output = request.runTool(name, input);
+    const content = JSON.stringify(output);
+    request.recorder?.recordToolCall({ name, latencyMs: elapsedMs(started), success: true, input, output });
     return { role: 'tool', tool_call_id: call.id, content };
   } catch (error) {
-    request.recorder?.recordToolCall({ name: call.function.name, latencyMs: elapsedMs(started), success: false });
+    request.recorder?.recordToolCall({ name, latencyMs: elapsedMs(started), success: false, input });
     return {
       role: 'tool',
       tool_call_id: call.id,

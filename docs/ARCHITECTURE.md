@@ -222,19 +222,23 @@ flowchart LR
 - **Privacy.** Ids, amounts and closed lists only. Page views send a screen name, never the URL.
 - Agent telemetry stays in Amplitude only.
 
-Each agent turn is also reported through `IAgentTelemetry` (separate from the product events): model calls with tokens and
-latency, tool calls, and the fallback reason. `AmplitudeAgentTelemetry` turns it into Amplitude's `[Agent]` events
-(`AI Response`, `Tool Call`) with `metadata_only` content, so no message text leaves the app. The statement agent's
-`turn` counts every stored message, so it keeps growing after the context window is full.
+Each agent turn is also reported through `IAgentTelemetry` (separate from the product events): the question, model calls
+with tokens and latency, tool calls with their input and output, the reply, and the fallback reason.
+`AmplitudeAgentTelemetry` turns it into Amplitude's `[Agent]` events. **What is sent:** when a workspace sends for real the
+content mode is `full`, so the text leaves the app, after `telemetryText.ts` replaces counterparty names with labels and
+drops entry descriptions, and the SDK redacts email, CPF, CNPJ and phone numbers (`brazilianPii.ts`). In dry run it is
+`metadata_only`, so no text reaches the server log. The admin's live feed never has text. A 👍/👎 on a chat answer becomes
+an `[Agent] Score` on that message. The statement agent's `turn` counts every stored message, so it keeps growing after the
+context window is full.
 
 Each `AI Response` carries the provider and model that answered: `anthropic` or `openai` per call. A fallback
 before the model reports anything uses the provider and model that were asked (the routed client notes them in the
 turn recorder), so Claude and OpenAI failures are not mixed up in Amplitude.
 
-Each turn sends `[Agent] User Message` (metadata only, no question text), its tool calls and model calls, and then
-flushes, so the events leave the app without waiting for shutdown. A one-shot summary also sends `[Agent] Session End`
-(`endsSession`), so its session closes. A chat session stays open until the SDK's idle timeout. `server.ts` flushes
-the AI client on SIGINT and SIGTERM through `analytics.shutdown()`.
+Each turn is flushed right away, so the events leave the app without waiting for shutdown. **When sessions close:** a
+one-shot summary sends `[Agent] Session End` with its turn (`endsSession`); a chat session closes when the person starts a
+new conversation (if the old one had a message), otherwise on the SDK's idle timeout. `server.ts` flushes the AI client on
+SIGINT and SIGTERM through `analytics.shutdown()`.
 
 ## Per-user workspaces (engine only)
 

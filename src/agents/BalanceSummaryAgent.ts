@@ -5,7 +5,8 @@
  *   1. the numbers (`figures`) ALWAYS come from BalanceInsightsService, never from the model;
  *   2. the text comes from the LLM; if it fails or is slow, it falls back to the mock (the user always gets an answer);
  *   3. the final text is trimmed to at most 4 sentences;
- *   4. each request is reported to telemetry (model and tool calls, fallback), separate from the product events.
+ *   4. each request is reported to telemetry (text, model and tool calls, fallback), separate from the product events;
+ *      the telemetry copy of the text has no counterparty names or descriptions.
  * Used by: agent controllers (API and screen).
  */
 import { randomUUID } from 'node:crypto';
@@ -19,6 +20,7 @@ import type {
 } from '../services/BalanceInsightsService.ts';
 import { limitSentences, withTimeout } from './guardrails.ts';
 import type { ILlmClient, SummaryRequest } from './ILlmClient.ts';
+import { createTelemetryScrubber } from './telemetryText.ts';
 import { createToolbox } from './tools.ts';
 
 const MAX_SENTENCES = 4;
@@ -55,17 +57,20 @@ export class BalanceSummaryAgent {
     const started = performance.now();
     const figures = this.insights.insights(input.accountId, input.period);
     const locale = input.locale ?? DEFAULT_LOCALE;
-    const recorder = new AgentTurnRecorder();
+    const toolbox = createToolbox(this.insights, input.accountId, locale);
+    const scrubber = createTelemetryScrubber(this.insights.personalTexts(input.accountId), toolbox.counterpartyLabel);
+    const recorder = new AgentTurnRecorder(scrubber.value);
     const request: SummaryRequest = {
       period: input.period,
       question: input.question,
       insights: figures,
-      toolbox: createToolbox(this.insights, input.accountId, locale),
+      toolbox,
       locale,
       recorder,
     };
 
     const { text, source, fallbackErrorType } = await this.writeSummary(request);
+    const summary = limitSentences(text, MAX_SENTENCES);
     this.analytics.track('agent_summary_requested', {
       accountId: input.accountId,
       period: input.period,
@@ -82,8 +87,11 @@ export class BalanceSummaryAgent {
       latencyMs: elapsedMs(started),
       recorder,
       fallbackErrorType,
+      userText: scrubber.text(input.question ?? ''),
+      replyText: scrubber.text(summary),
+      replyMessageId: randomUUID(),
     });
-    return { summary: limitSentences(text, MAX_SENTENCES), figures, source };
+    return { summary, figures, source };
   }
 
   /** Tries the LLM with a deadline; on any failure, uses the fallback (mock). */

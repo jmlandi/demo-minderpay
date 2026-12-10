@@ -53,6 +53,8 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 4. **Authorised redirect URI:** `https://demo-pay.minders.io/auth/callback` (exactly this).
 5. Copy the **Client ID** and the **Client secret**. You will paste them in step (d). Do not put them in chat, git or email.
 
+Also have an **OpenAI API key** ready: on the web the agents answer with OpenAI (`AGENT_MODE=llm`, model `gpt-5.4-nano`), which is a paid service. Each user gets at most `AGENT_DAILY_LIMIT` (30) questions a day. Do not put the key in chat, git or email.
+
 ## (d) Install on the VM
 
 1. Google Cloud console → **Compute Engine → VM instances** → click **SSH** next to `minderpay-demo`. A terminal opens in the browser.
@@ -65,13 +67,14 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 
    The first run installs Node 22, Caddy and the rest, then stops and asks for the Google values. It is safe to run it again.
 
-3. Fill in the Google values (paste the Client ID and the Secret from step (c)):
+3. Fill in the Google values (paste the Client ID and the Secret from step (c)) and the OpenAI key:
 
    ```bash
    sudo nano /etc/minderpay/minderpay.env
    ```
 
-   Set `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=` on their lines. Save with Ctrl+O, Enter, then Ctrl+X.
+   Set `GOOGLE_CLIENT_ID=`, `GOOGLE_CLIENT_SECRET=` and `OPENAI_API_KEY=` on their lines. Save with Ctrl+O, Enter, then Ctrl+X.
+   No OpenAI key? Change `AGENT_MODE=llm` to `AGENT_MODE=mock`: the built-in demo agent answers and nothing is billed.
 
 4. Run the setup again. It now starts the app and checks it:
 
@@ -80,6 +83,17 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
    ```
 
    The last line says `Pronto. Abra: https://demo-pay.minders.io`.
+
+### Already installed before the AI agent?
+
+The settings file is created only once, so an update does not change it. To switch the AI agent on, edit it (`sudo nano /etc/minderpay/minderpay.env`), set these lines (add the ones that are missing), then restart with `sudo systemctl restart minderpay`:
+
+```
+AGENT_MODE=llm
+OPENAI_API_KEY=        <- paste your key here
+OPENAI_MODEL=gpt-5.4-nano
+AGENT_DAILY_LIMIT=30
+```
 
 ## (e) Check it works
 
@@ -99,7 +113,7 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 
 > **How updates work.** Each version is built into its own folder, `/opt/minderpay-app/releases/<version>`. The app runs from `/opt/minderpay-app/current`, which points to the live one. `update.sh` keeps the 3 newest versions. If the new version does not answer its health check within 20 seconds, `update.sh` switches back to the previous version, restarts it, and reports the failure (exit code 1). The code clone in `/opt/minderpay` is only the source; the app does not run from it.
 
-> **Never paste `/etc/minderpay/minderpay.env` anywhere** (chat, email, screenshots, git). It holds the Google secret and the workspace secret.
+> **Never paste `/etc/minderpay/minderpay.env` anywhere** (chat, email, screenshots, git). It holds the Google secret, the workspace secret and the OpenAI key.
 
 ## (g) What a restart does
 

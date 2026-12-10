@@ -165,7 +165,7 @@ const DESTINATION_CARDS: Array<{ name: string; text: string }> = [
   { name: 'AirBridge', text: 'Same group as Braze: only what the person did with the account.' },
   {
     name: 'Amplitude AI',
-    text: 'Gets the agent replies (balance summary and statement chat), shown as "AI reply" rows. It keeps only ids, numbers, where the reply came from, and the model and tool names, never the text of the question or the reply.',
+    text: 'Gets the agent conversations (balance summary and statement chat), with personal data masked, plus model and tool names and the 👍/👎 votes. The text is sent only with "Send for real" on. The "AI reply" rows in Live never show it.',
   },
 ];
 
@@ -237,11 +237,12 @@ export const GuidePage: FC = () => (
   </>
 );
 
-/** The secret field: empty input, and a hint with the mask of the current key (never the key itself). */
-const SecretField: FC<{ name: string; label: string; mask: string }> = ({ name, label, mask }) => (
+/** The secret field: empty input, an optional help line, and a hint with the mask of the current key (never the key itself). */
+const SecretField: FC<{ name: string; label: string; mask: string; help?: string }> = ({ name, label, mask, help }) => (
   <label class="m-admin__field">
     <span>{label}</span>
     <input type="password" name={name} value="" autocomplete="off" spellcheck={false} />
+    {help ? <small class="m-admin__hint">{help}</small> : null}
     <small class="m-admin__hint">{mask ? `Current: ${mask}` : 'No key saved'}</small>
   </label>
 );
@@ -273,7 +274,12 @@ const VendorCard: FC<{ vendor: DestinationName; status: VendorStatus; children?:
 const AmplitudeCard: FC<{ keys: AdminKeysView }> = ({ keys }) => (
   <VendorCard vendor="amplitude" status={keys.status.amplitude}>
     <SecretField name="amplitudeApiKey" label="Amplitude: project key" mask={keys.masked.amplitudeApiKey} />
-    <SecretField name="amplitudeAiApiKey" label="Amplitude AI: key" mask={keys.masked.amplitudeAiApiKey} />
+    <SecretField
+      name="amplitudeAiApiKey"
+      label="Amplitude AI: key"
+      mask={keys.masked.amplitudeAiApiKey}
+      help="Optional. Leave empty to send agent events to the same project as product events (recommended)."
+    />
     <label class="m-admin__field">
       <span>Amplitude: region</span>
       <select name="amplitudeServerZone">
