@@ -539,7 +539,7 @@ describe('admin panel: ao vivo and guia', () => {
 
     const refused = await g.get('/admin/ao-vivo/stream', { cookie });
     expect(refused.status).toBe(429);
-    expect(await refused.text()).toBe('Muitas conexões abertas.');
+    expect(await refused.text()).toBe('Too many open connections.');
     for (const response of opened) await response.body?.cancel();
   });
 

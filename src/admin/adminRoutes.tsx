@@ -94,7 +94,7 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
     // Only GET opens a stream: a HEAD request would take a slot that nothing frees.
     if (c.req.method !== 'GET') return c.body(null, 405, { Allow: 'GET' });
     const email = currentEmail(c) ?? '';
-    if (!streams.tryOpen(email)) return c.text('Muitas conexões abertas.', 429);
+    if (!streams.tryOpen(email)) return c.text('Too many open connections.', 429);
     const feed = service.feed(email);
     const lastId = parseLastEventId(c.req.header('last-event-id'));
     c.header('X-Accel-Buffering', 'no');

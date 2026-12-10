@@ -1,5 +1,5 @@
 /**
- * What it is: the rules for the admin "Chaves" form: which hosts, names and secret shapes are accepted.
+ * What it is: the rules for the admin "Keys" form: which hosts, names and secret shapes are accepted.
  * Why it exists: a per-user key is typed into a web form, so it is checked before it is kept in memory.
  *   An empty field means "keep the current value"; the Braze endpoint allow-list stops events from going anywhere else.
  * Used by: admin/adminRoutes.tsx (POST /admin/chaves), admin/AdminService.ts.
@@ -21,7 +21,7 @@ const secret = z
   .trim()
   .refine((value) => value === '' || SECRET_KEY.test(value), 'secret shape');
 
-/** The "Chaves" form. Every field is optional; an empty field keeps its current value. */
+/** The "Keys" form. Every field is optional; an empty field keeps its current value. */
 export const keysFormSchema = z.object({
   amplitudeApiKey: secret,
   amplitudeAiApiKey: secret,
@@ -43,5 +43,5 @@ export const keysFormSchema = z.object({
     .refine((value) => value === '' || AIRBRIDGE_PACKAGE.test(value), 'airbridge package'),
 });
 
-/** The parsed "Chaves" form. */
+/** The parsed "Keys" form. */
 export type KeysForm = z.infer<typeof keysFormSchema>;

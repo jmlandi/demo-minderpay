@@ -21,7 +21,7 @@ export const AUTH_COOKIE = 'mp_auth';
 const CUSTOMER_COOKIE = 'mp_customer';
 const STATE_MAX_AGE_SECONDS = 10 * 60;
 const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
-const CALLBACK_FAILED = 'Não foi possível concluir a entrada. Volte à página de entrada e tente de novo.';
+const CALLBACK_FAILED = 'We could not finish signing you in. Go back to the sign-in page and try again.';
 
 export interface AuthRoutesOptions {
   sessions: SessionStore;
