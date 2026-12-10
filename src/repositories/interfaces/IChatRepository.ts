@@ -12,5 +12,7 @@ export interface IChatRepository {
   createConversation(accountId: string): string;
   /** Last `limit` messages of the conversation, in chronological order. */
   listMessages(conversationId: string, limit: number): ChatMessage[];
+  /** Total messages stored in the conversation (not capped), used to number the turns. */
+  countMessages(conversationId: string): number;
   addMessage(message: ChatMessage): void;
 }

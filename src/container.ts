@@ -17,6 +17,7 @@ import { MockChatLlmClient } from './agents/MockChatLlmClient.ts';
 import { StatementChatAgent } from './agents/StatementChatAgent.ts';
 import type { ILlmClient } from './agents/ILlmClient.ts';
 import { MockLlmClient } from './agents/MockLlmClient.ts';
+import { type IAgentTelemetry, NoopAgentTelemetry } from './analytics/AgentTelemetry.ts';
 import { ConsoleTracker } from './analytics/ConsoleTracker.ts';
 import type { IAnalyticsTracker } from './analytics/IAnalyticsTracker.ts';
 import { AccountApiController } from './controllers/api/AccountApiController.ts';
@@ -65,6 +66,8 @@ export interface ContainerOptions {
   llmClient?: ILlmClient;
   /** Same, for the statement agent. */
   chatLlmClient?: IChatLlmClient;
+  /** Agent turn telemetry (Amplitude or nothing). Defaults to nothing. */
+  telemetry?: IAgentTelemetry;
 }
 
 export type Container = ReturnType<typeof createContainer>;
@@ -78,6 +81,7 @@ export function createContainer({
   agent = DEFAULT_AGENT_CONFIG,
   llmClient = createLlmClient(agent),
   chatLlmClient = createChatLlmClient(agent),
+  telemetry = new NoopAgentTelemetry(),
 }: ContainerOptions) {
   // 1) Repositories: the only classes that speak SQL.
   const customerRepository = new SqliteCustomerRepository(db);
@@ -124,13 +128,22 @@ export function createContainer({
 
   // Agent: numbers from BalanceInsightsService; text from the LLM, with the mock as backup.
   const insightsService = new BalanceInsightsService(accountRepository, transactionRepository, chargeRepository);
-  const balanceSummaryAgent = new BalanceSummaryAgent(insightsService, llmClient, new MockLlmClient(), analytics);
+  const balanceSummaryAgent = new BalanceSummaryAgent(
+    insightsService,
+    llmClient,
+    new MockLlmClient(),
+    analytics,
+    undefined,
+    telemetry,
+  );
   const statementChatAgent = new StatementChatAgent(
     insightsService,
     new SqliteChatRepository(db),
     chatLlmClient,
     new MockChatLlmClient(),
     analytics,
+    undefined,
+    telemetry,
   );
 
   // 3) Controllers: receive the services.

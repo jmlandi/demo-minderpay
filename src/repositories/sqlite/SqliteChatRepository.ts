@@ -60,6 +60,14 @@ export class SqliteChatRepository implements IChatRepository {
     );
   }
 
+  /** Total messages of the conversation (the count is done in SQL, not by loading the rows). */
+  countMessages(conversationId: string): number {
+    return this.db
+      .prepare('SELECT COUNT(*) FROM agent_messages WHERE conversation_id = ?')
+      .pluck()
+      .get(conversationId) as number;
+  }
+
   /** Stores a message. */
   addMessage(message: ChatMessage): void {
     this.db

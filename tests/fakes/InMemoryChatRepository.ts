@@ -24,6 +24,10 @@ export class InMemoryChatRepository implements IChatRepository {
     return this.messages.filter((message) => message.conversationId === conversationId).slice(-limit);
   }
 
+  countMessages(conversationId: string): number {
+    return this.messages.filter((message) => message.conversationId === conversationId).length;
+  }
+
   addMessage(message: ChatMessage): void {
     this.messages.push(message);
   }

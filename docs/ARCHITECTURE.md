@@ -68,7 +68,7 @@ src/
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients + prompts
-  analytics/         IAnalyticsTracker + ConsoleTracker
+  analytics/         IAnalyticsTracker (ConsoleTracker, AmplitudeTracker, BrazeTracker, AirBridgeTracker, CompositeTracker), IAgentTelemetry (AmplitudeAgentTelemetry), analyticsWiring (dry run or live)
   database/          connection, migrations, reset and seed
 public/styles/       tokens.css, base.css, components.css, transitions.css
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
@@ -148,8 +148,18 @@ mp_locale cookie ──▶ localeMiddleware ──▶ c.get('i18n') = { locale, 
 ## Analytics
 
 Services fire `object_action` events (`account_created`, `pix_sent`, `charge_paid`...) via `IAnalyticsTracker`.
-Today they go to the console (`ConsoleTracker`); to use Amplitude or Braze, just create another implementation and swap it
-in `container.ts`. Properties never carry CPF, email, name or phone.
+Without `AMPLITUDE_API_KEY` they go to the console (`ConsoleTracker`, dry run); with a key they go to Amplitude
+(`AmplitudeTracker`, user id = account id). The same events also go to **Braze** (`BrazeTracker`, custom event on
+`/users/track`, `external_id` = account id) and **AirBridge** (`AirBridgeTracker`, in-app event, `externalUserID` = account id).
+Each of them is dry run when its key is empty (`BRAZE_API_KEY`, `AIRBRIDGE_API_TOKEN`) and prints the request without sending it.
+`CompositeTracker` fans each event out to all of them; a failing vendor is logged by error type and does not stop the others.
+`server.ts` builds all of it through `analyticsWiring.ts`. Properties never carry CPF, email, name or phone.
+Braze and AirBridge get product events only, not agent telemetry (that stays in Amplitude).
+
+Each agent turn is also reported through `IAgentTelemetry` (separate from the product events): model calls with tokens and
+latency, tool calls, and the fallback reason. `AmplitudeAgentTelemetry` turns it into Amplitude's `[Agent]` events
+(`AI Response`, `Tool Call`) with `metadata_only` content, so no message text leaves the app. The statement agent's
+`turn` counts every stored message, so it keeps growing after the context window is full.
 
 ## Prepared for product phase 2 (not implemented)
 

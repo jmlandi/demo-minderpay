@@ -3,6 +3,7 @@
  * Why it exists: StatementChatAgent doesn't know which of the two it uses; the mock is the backup when the LLM fails.
  * Used by: StatementChatAgent; implemented by AnthropicChatLlmClient and MockChatLlmClient.
  */
+import type { AgentTurnRecorder } from '../analytics/AgentTelemetry.ts';
 import type { ChatRole } from '../domain/entities/ChatMessage.ts';
 import type { Locale } from '../i18n/locales.ts';
 import type { StatementToolbox } from './statementTools.ts';
@@ -21,6 +22,8 @@ export interface ChatRequest {
   toolbox: StatementToolbox;
   /** Answer language (the screen's; the API uses Portuguese). */
   locale: Locale;
+  /** Optional: where the LLM client notes its model and tool calls for telemetry. */
+  recorder?: AgentTurnRecorder;
 }
 
 export interface IChatLlmClient {

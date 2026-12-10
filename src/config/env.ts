@@ -15,6 +15,20 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   AGENT_MODE: z.enum(['mock', 'llm']).default('mock'),
+  /** Amplitude project key. Empty = dry run: events are built and printed, never sent. */
+  AMPLITUDE_API_KEY: z.string().default(''),
+  /** Amplitude data region of the project. */
+  AMPLITUDE_SERVER_ZONE: z.enum(['US', 'EU']).default('US'),
+  /** Braze REST API key (users.track permission). Empty = dry run. */
+  BRAZE_API_KEY: z.string().default(''),
+  /** Braze REST endpoint of the workspace's instance (see Braze's API basics page). */
+  BRAZE_REST_ENDPOINT: z.string().url().default('https://rest.iad-01.braze.com'),
+  /** AirBridge API token. Empty = dry run. */
+  AIRBRIDGE_API_TOKEN: z.string().default(''),
+  /** AirBridge app name (its unique id). */
+  AIRBRIDGE_APP_NAME: z.string().default(''),
+  /** Package name of the demo app that AirBridge attributes the events to. */
+  AIRBRIDGE_PACKAGE_NAME: z.string().default('com.minders.pay.demo'),
 });
 
 /** Type with the settings already validated and converted (e.g., PORT becomes a number). */

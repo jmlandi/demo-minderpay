@@ -4,10 +4,12 @@
  *   when it finishes, we return the text. It lives in one place so both agents get the same guardrails:
  *   round cap, refusal/truncation become errors (and the agent falls back to the mock), unknown tool becomes an error
  *   for the model (without breaking the loop).
+ *   When a recorder is given, each model call (tokens, latency, error type) and each tool call is noted in it.
  *   Docs: https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview
  * Used by: AnthropicLlmClient (summary) and AnthropicChatLlmClient (statement).
  */
 import type Anthropic from '@anthropic-ai/sdk';
+import { type AgentTurnRecorder, elapsedMs, errorTypeOf } from '../analytics/AgentTelemetry.ts';
 
 /** Cap on back-and-forth tool rounds; normal answers use 1 to 3. */
 const MAX_TOOL_ROUNDS = 5;
@@ -23,12 +25,32 @@ export interface ToolLoopRequest {
   messages: Anthropic.MessageParam[];
   /** Runs a tool by name. May throw: it becomes `is_error` for the model. */
   runTool: (name: string, input: unknown) => unknown;
+  /** Optional: notes each model and tool call for telemetry. */
+  recorder?: AgentTurnRecorder;
 }
 
 /** Talks to Claude until it finishes the text and returns that text. */
 export async function runToolLoop(request: ToolLoopRequest): Promise<string> {
   const messages = [...request.messages];
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    const response = await createMessage(request, messages);
+
+    if (response.stop_reason !== 'tool_use') return finalText(response);
+
+    // We send back the model's whole response (including reasoning blocks) before the results.
+    messages.push({ role: 'assistant', content: response.content });
+    messages.push({ role: 'user', content: executeToolCalls(response, request.runTool, request.recorder) });
+  }
+  throw new Error(`The model exceeded ${MAX_TOOL_ROUNDS} tool rounds.`);
+}
+
+/** One call to Claude; noted in the recorder whether it worked or not. */
+async function createMessage(
+  request: ToolLoopRequest,
+  messages: Anthropic.MessageParam[],
+): Promise<Anthropic.Message> {
+  const started = performance.now();
+  try {
     const response = await request.client.messages.create({
       model: request.model,
       max_tokens: MAX_TOKENS,
@@ -38,26 +60,43 @@ export async function runToolLoop(request: ToolLoopRequest): Promise<string> {
       output_config: { effort: 'low' },
       messages,
     });
-
-    if (response.stop_reason !== 'tool_use') return finalText(response);
-
-    // We send back the model's whole response (including reasoning blocks) before the results.
-    messages.push({ role: 'assistant', content: response.content });
-    messages.push({ role: 'user', content: executeToolCalls(response, request.runTool) });
+    request.recorder?.recordModelCall({
+      provider: 'anthropic',
+      model: request.model,
+      latencyMs: elapsedMs(started),
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+      errorType: null,
+    });
+    return response;
+  } catch (error) {
+    request.recorder?.recordModelCall({
+      provider: 'anthropic',
+      model: request.model,
+      latencyMs: elapsedMs(started),
+      inputTokens: 0,
+      outputTokens: 0,
+      errorType: errorTypeOf(error),
+    });
+    throw error;
   }
-  throw new Error(`The model exceeded ${MAX_TOOL_ROUNDS} tool rounds.`);
 }
 
 /** Runs all requested tools and returns the results in a single message. */
 function executeToolCalls(
   response: Anthropic.Message,
   runTool: ToolLoopRequest['runTool'],
+  recorder: AgentTurnRecorder | undefined,
 ): Anthropic.ToolResultBlockParam[] {
   const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use');
   return calls.map((call) => {
+    const started = performance.now();
     try {
-      return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(runTool(call.name, call.input)) };
+      const content = JSON.stringify(runTool(call.name, call.input));
+      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: true });
+      return { type: 'tool_result', tool_use_id: call.id, content };
     } catch (error) {
+      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: false });
       const message = error instanceof Error ? error.message : 'erro desconhecido';
       return { type: 'tool_result', tool_use_id: call.id, content: message, is_error: true };
     }
