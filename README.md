@@ -104,9 +104,9 @@ WORKSPACE_SECRET=at-least-32-random-characters-here
 
 Sessions live in memory for 12 hours. A restart signs everyone out. Without `GOOGLE_CLIENT_ID`, the app runs in local mode as before.
 
-After sign-in, the browser opens the admin panel at `/admin`. There each person sees the status of their demo, pastes their own Amplitude, Braze and AirBridge keys (masked, never shown again), turns on "Enviar de verdade" (send for real), resets or deletes their demo database, and opens the demo at `/`. Keys live in memory only: they are dropped on sign-out, on delete and on restart.
+After sign-in, the browser opens the admin panel at `/admin`. There each person sees the status of their demo, pastes their own Amplitude, Braze and AirBridge keys (masked, never shown again), turns on "Send for real", resets or deletes their demo database, and opens the demo at `/`. Keys live in memory only: they are dropped on sign-out, on delete and on restart.
 
-Two more tabs help with testing. **Ao vivo** shows each event of your demo as it happens, within about a second: its name, where it goes (Amplitude, Braze, AirBridge, Amplitude AI) as "simulação" or "enviado", and its properties. **Guia** explains how to test the three tools with the demo and lists every tracked event with its destinations. The live feed is kept in memory only.
+Two more tabs help with testing. **Live** shows each event of your demo as it happens, within about a second: its name, where it goes (Amplitude, Braze, AirBridge, Amplitude AI) as "Dry run" or "Sent", and its properties. **Guide** explains how to test the three tools with the demo and lists every tracked event with its destinations. The live feed is kept in memory only.
 
 ### Testar o modo web localmente
 

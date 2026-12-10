@@ -20,7 +20,7 @@ export interface AdminServiceOptions {
   log?: (line: string) => void;
 }
 
-/** What the "Visão geral" tab shows. */
+/** What the "Overview" tab shows. */
 export interface AdminOverview {
   status: VendorStatuses;
   sendForReal: boolean;
@@ -30,7 +30,7 @@ export interface AdminOverview {
   recentEvents: number;
 }
 
-/** What the "Chaves" tab shows: secrets only as masks, the other settings as they are. */
+/** What the "Keys" tab shows: secrets only as masks, the other settings as they are. */
 export interface AdminKeysView {
   status: VendorStatuses;
   sendForReal: boolean;
@@ -63,7 +63,7 @@ export class AdminService {
     };
   }
 
-  /** The live feed of the workspace of an email: what the "Ao vivo" screen shows. */
+  /** The live feed of the workspace of an email: what the "Live" screen shows. */
   feed(email: string): LiveFeed {
     return this.options.hub.for(this.options.registry.keyFor(email)).feed;
   }
