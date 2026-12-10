@@ -1,20 +1,29 @@
 /**
- * What it is: the admin screens (Visão geral, Chaves, Banco) and their shared frame.
- * Why it exists: the analyst who does not code sees the status of their own demo and can change it without a terminal.
- *   Secrets are never written back into the HTML: the password inputs are always empty and only a mask is shown.
+ * What it is: the admin screens (Visão geral, Ao vivo, Chaves, Banco, Guia) and their shared frame.
+ * Why it exists: the analyst who does not code sees the status of their own demo, each event as it flows, and how to
+ *   test the three tools, without a terminal. Secrets are never written back into the HTML: the password inputs are
+ *   always empty and only a mask is shown.
  * Used by: admin/adminRoutes.tsx.
  */
 import { raw } from 'hono/html';
 import type { Child, FC } from 'hono/jsx';
 import type { AdminKeysView, AdminOverview } from './AdminService.ts';
+import {
+  DESTINATION_ROUTES,
+  TRACKING_PLAN,
+  type DestinationName,
+  type EventCategory,
+} from '../analytics/trackingPlan.ts';
 import type { VendorStatus } from '../workspaces/WorkspaceAnalytics.ts';
 
-export type AdminTab = 'visao' | 'chaves' | 'banco';
+export type AdminTab = 'visao' | 'ao-vivo' | 'chaves' | 'banco' | 'guia';
 
 const TABS: Array<{ id: AdminTab; label: string; href: string }> = [
   { id: 'visao', label: 'Visão geral', href: '/admin' },
+  { id: 'ao-vivo', label: 'Ao vivo', href: '/admin/ao-vivo' },
   { id: 'chaves', label: 'Chaves', href: '/admin/chaves' },
   { id: 'banco', label: 'Banco', href: '/admin/banco' },
+  { id: 'guia', label: 'Guia', href: '/admin/guia' },
 ];
 
 const STATUS_LABEL: Record<VendorStatus, string> = {
@@ -122,7 +131,131 @@ export const OverviewPage: FC<{ overview: AdminOverview; dailyLimit: number }> =
         {overview.lastUsedMs === null ? 'Banco ainda não criado' : TIME_FORMAT.format(new Date(overview.lastUsedMs))}
       </p>
     </article>
+    <article class="m-admin__card">
+      <h2 class="m-admin__card-title">Eventos recentes</h2>
+      <p class="m-admin__value">{overview.recentEvents}</p>
+    </article>
   </section>
+);
+
+/** "Ao vivo": each event of the workspace as it happens. live.js keeps the list up to date from the stream. */
+export const LivePage: FC = () => (
+  <>
+    <section class="m-admin__panel">
+      <h2 class="m-admin__panel-title">Eventos ao vivo</h2>
+      <p class="m-admin__text">
+        Abra a demo em outra aba e faça uma ação, por exemplo um Pix. Cada evento aparece aqui em até 1 segundo.
+      </p>
+      <p class="m-admin__text">
+        <strong>Simulação:</strong> o evento é montado e mostrado, mas nada sai do servidor. <strong>Enviado:</strong> foi
+        mandado de verdade ao fornecedor (só com a chave salva e "Enviar de verdade" marcado).
+      </p>
+      <div class="m-admin__live-toolbar">
+        <label class="m-admin__field">
+          <span>Buscar pelo nome</span>
+          <input type="search" id="live-filter-name" autocomplete="off" spellcheck={false} />
+        </label>
+        <label class="m-admin__field">
+          <span>Mostrar</span>
+          <select id="live-filter-kind">
+            <option value="todos">Tudo</option>
+            <option value="event">Eventos</option>
+            <option value="ai_turn">Respostas da IA</option>
+            <option value="rejected">Recusados</option>
+          </select>
+        </label>
+        <button type="button" class="m-button m-button--ghost" id="live-pause" aria-pressed="false">
+          Pausar
+        </button>
+      </div>
+      <p class="m-admin__hint" id="live-status" role="status" aria-live="polite">
+        Conectando…
+      </p>
+      <ol class="m-admin__live-list" id="live-list" aria-label="Eventos"></ol>
+    </section>
+    <script src="/static/js/live.js" defer></script>
+  </>
+);
+
+const CATEGORY_LABEL: Record<EventCategory, string> = {
+  screen: 'Tela',
+  interaction: 'Clique',
+  account: 'Conta',
+  transfer: 'Transferência',
+  transaction: 'Transação',
+  card: 'Cartão',
+  agent: 'Agente',
+};
+
+const VENDOR_LABEL: Record<DestinationName, string> = {
+  amplitude: 'Amplitude',
+  braze: 'Braze',
+  airbridge: 'AirBridge',
+};
+
+const DESTINATIONS = Object.keys(DESTINATION_ROUTES) as DestinationName[];
+
+/** "Guia": how to test the three tools with the demo, and which events reach each one (from the tracking plan). */
+export const GuidePage: FC = () => (
+  <>
+    <section class="m-admin__panel">
+      <h2 class="m-admin__panel-title">Como testar com a demo</h2>
+      <ol class="m-admin__steps">
+        <li>Em Chaves, salve as chaves que você tem. Sem chave, tudo fica em simulação.</li>
+        <li>Deixe "Enviar de verdade" desmarcado para só ver o que seria enviado, ou marque para enviar de verdade.</li>
+        <li>Abra a demo em outra aba (Abrir demo) e faça uma ação, como um Pix.</li>
+        <li>Volte a Ao vivo: o evento aparece com o nome, os destinos e o modo de cada um.</li>
+      </ol>
+    </section>
+    <section class="m-admin__panel">
+      <h2 class="m-admin__panel-title">Os destinos</h2>
+      <dl class="m-admin__defs">
+        <dt>Amplitude</dt>
+        <dd>Recebe todos os eventos: telas, cliques, conta, transferências, transações, cartões e agentes.</dd>
+        <dt>Braze</dt>
+        <dd>Recebe só o que a pessoa fez com a conta: conta, transferências, transações, cartões e agentes.</dd>
+        <dt>AirBridge</dt>
+        <dd>Mesmo grupo do Braze: só o que a pessoa fez com a conta.</dd>
+        <dt>Amplitude AI</dt>
+        <dd>
+          Recebe as respostas dos agentes (resumo do saldo e chat do extrato), como linhas "Respostas da IA". Guarda só
+          ids, números, a origem da resposta e os nomes de modelo e ferramenta, nunca o texto da pergunta ou da resposta.
+        </dd>
+      </dl>
+    </section>
+    <section class="m-admin__panel">
+      <h2 class="m-admin__panel-title">Eventos rastreados</h2>
+      <p class="m-admin__text">✓ = o evento vai para esse destino. — = não vai.</p>
+      <div class="m-admin__table-wrap">
+        <table class="m-admin__table">
+          <thead>
+            <tr>
+              <th scope="col">Evento</th>
+              <th scope="col">Grupo</th>
+              <th scope="col">O que é</th>
+              {DESTINATIONS.map((name) => (
+                <th scope="col">{VENDOR_LABEL[name]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(TRACKING_PLAN).map(([name, plan]) => (
+              <tr>
+                <th scope="row">
+                  <code>{name}</code>
+                </th>
+                <td>{CATEGORY_LABEL[plan.category]}</td>
+                <td>{plan.description}</td>
+                {DESTINATIONS.map((destination) => (
+                  <td>{DESTINATION_ROUTES[destination].includes(plan.category) ? '✓' : '—'}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </>
 );
 
 /** The secret field: empty input, and a hint with the mask of the current key (never the key itself). */

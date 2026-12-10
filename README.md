@@ -106,6 +106,8 @@ Sessions live in memory for 12 hours. A restart signs everyone out. Without `GOO
 
 After sign-in, the browser opens the admin panel at `/admin`. There each person sees the status of their demo, pastes their own Amplitude, Braze and AirBridge keys (masked, never shown again), turns on "Enviar de verdade" (send for real), resets or deletes their demo database, and opens the demo at `/`. Keys live in memory only: they are dropped on sign-out, on delete and on restart.
 
+Two more tabs help with testing. **Ao vivo** shows each event of your demo as it happens, within about a second: its name, where it goes (Amplitude, Braze, AirBridge, Amplitude AI) as "simulação" or "enviado", and its properties. **Guia** explains how to test the three tools with the demo and lists every tracked event with its destinations. The live feed is kept in memory only.
+
 ### Testar o modo web localmente
 
 To try web mode on your computer without Google, set these four lines in `.env` (the address is an example; it must end in `ALLOWED_EMAIL_DOMAIN`):

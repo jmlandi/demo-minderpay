@@ -14,7 +14,7 @@ import { AmplitudeTracker } from './AmplitudeTracker.ts';
 import type { IAgentTelemetry } from './AgentTelemetry.ts';
 import { BrazeTracker } from './BrazeTracker.ts';
 import { ConsoleTracker } from './ConsoleTracker.ts';
-import { GovernedTracker } from './GovernedTracker.ts';
+import { GovernedTracker, type AnalyticsObserver } from './GovernedTracker.ts';
 import type { IAnalyticsDestination, IAnalyticsTracker } from './IAnalyticsTracker.ts';
 import type { HttpPost } from './httpPost.ts';
 
@@ -36,6 +36,8 @@ export interface AnalyticsOptions {
   post?: HttpPost;
   /** Where dry-run lines go; defaults to console.log. */
   log?: (line: string) => void;
+  /** Sees each accepted and rejected product event (the live screen). Optional; errors never stop tracking. */
+  observer?: AnalyticsObserver;
 }
 
 export interface AnalyticsWiring {
@@ -56,6 +58,7 @@ export function createAnalyticsWiring({
   airbridge,
   post,
   log,
+  observer,
 }: AnalyticsOptions): AnalyticsWiring {
   // Verbose SDK logs only in debug mode; the default stays silent.
   const logLevel = debug ? Types.LogLevel.Verbose : Types.LogLevel.None;
@@ -99,6 +102,7 @@ export function createAnalyticsWiring({
     tracker: new GovernedTracker(
       { amplitude: amplitudeTracker, braze: brazeTracker, airbridge: airbridgeTracker },
       log,
+      observer,
     ),
     // Dry run when the AI key is empty: the SDK prints the agent events instead of sending them.
     // The provider and model of each turn come from the turn itself, so Claude and OpenAI are labelled correctly.

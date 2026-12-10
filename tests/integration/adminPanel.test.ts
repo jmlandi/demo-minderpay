@@ -19,6 +19,7 @@ import type { HttpPost } from '../../src/analytics/httpPost.ts';
 import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
 import { QuotaBook } from '../../src/agents/QuotaBook.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
+import { TRACKING_PLAN } from '../../src/analytics/trackingPlan.ts';
 
 const ORIGIN = 'http://localhost:3000';
 const EMAIL = 'analista@minders.io';
@@ -44,7 +45,7 @@ afterEach(() => {
 });
 
 interface Gate {
-  get: (path: string, init?: { cookie?: string; json?: boolean }) => Promise<Response>;
+  get: (path: string, init?: { cookie?: string; json?: boolean; lastEventId?: string }) => Promise<Response>;
   post: (path: string, form?: Record<string, string>, init?: { cookie?: string; origin?: string | null }) => Promise<Response>;
   registry: WorkspaceRegistry;
   hub: AnalyticsHub;
@@ -56,7 +57,9 @@ interface Gate {
 }
 
 /** The gated app in local test sign-in mode (no Google client). */
-function gate(options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number } = {}): Gate {
+function gate(
+  options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number; live?: { heartbeatMs?: number; maxStreamMs?: number } } = {},
+): Gate {
   const sessions = new SessionStore();
   const sent: Array<{ url: string; body: string }> = [];
   const sendVendor: HttpPost = async (url, request) => {
@@ -90,12 +93,14 @@ function gate(options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number } = {})
     secureCookies: false,
     domain: 'minders.io',
     publicUrl: ORIGIN,
+    live: options.live,
   });
-  const get = async (path: string, init: { cookie?: string; json?: boolean } = {}) =>
+  const get = async (path: string, init: { cookie?: string; json?: boolean; lastEventId?: string } = {}) =>
     app.request(path, {
       headers: {
         host: 'localhost:3000',
         ...(init.cookie ? { cookie: init.cookie } : {}),
+        ...(init.lastEventId ? { 'last-event-id': init.lastEventId } : {}),
         ...(init.json ? { accept: 'application/json' } : { accept: 'text/html' }),
       },
     });
@@ -142,6 +147,35 @@ async function signIn(g: Gate): Promise<string> {
 async function html(response: Response): Promise<string> {
   return response.text();
 }
+
+/** Reads an event stream until `until` is true, the stream ends, or the time runs out. Cancels what is still open. */
+async function readSse(
+  response: Response,
+  until: (text: string) => boolean = () => false,
+  timeoutMs = 2000,
+): Promise<{ text: string; ended: boolean }> {
+  if (!response.body) throw new Error('the response has no body');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const deadline = new Promise<'timeout'>((resolve) => setTimeout(resolve, timeoutMs, 'timeout'));
+  let text = '';
+  for (;;) {
+    const next = await Promise.race([reader.read(), deadline]);
+    if (next === 'timeout') break;
+    if (next.done) return { text, ended: true };
+    text += decoder.decode(next.value, { stream: true });
+    if (until(text)) break;
+  }
+  await reader.cancel();
+  return { text, ended: false };
+}
+
+const PIX_TRANSFER = {
+  accountId: '11111111-1111-4111-8111-111111111111',
+  transactionId: '22222222-2222-4222-8222-222222222222',
+  amountCents: 1500,
+  isInternal: false,
+} as const;
 
 describe('admin panel: access', () => {
   it('without a session, the panel sends the browser to the sign-in page', async () => {
@@ -337,6 +371,132 @@ describe('admin panel: database', () => {
     const page = await html(await g.get('/admin/banco?ok=limpos&n=1', { cookie }));
     expect(page).toContain('1 removidos.');
     expect(existsSync(join(dir, `${otherKey}.db`))).toBe(false);
+  });
+});
+
+describe('admin panel: ao vivo and guia', () => {
+  it('without a session, the live page, the stream and the guide send the browser to sign-in', async () => {
+    const g = gate();
+    for (const path of ['/admin/ao-vivo', '/admin/ao-vivo/stream', '/admin/guia']) {
+      const response = await g.get(path);
+      expect(response.status, path).toBe(302);
+      expect(response.headers.get('location'), path).toBe('/auth/login');
+    }
+  });
+
+  it('the live page marks its tab, loads the script with defer, and has no inline script or style', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin/ao-vivo', { cookie }));
+    expect(body).toContain('aria-current="page">Ao vivo</a>');
+    expect(body).toMatch(/<script src="\/static\/js\/live\.js"[^>]*defer/);
+    expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(body).not.toContain(' style="');
+    expect(body.split(EMAIL).length - 1).toBe(1);
+  });
+
+  it('the tabs follow the order: Visão geral, Ao vivo, Chaves, Banco, Guia', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    const order = ['Visão geral', 'Ao vivo', 'Chaves', 'Banco', 'Guia'].map((label) => body.indexOf(`>${label}</a>`));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('the overview counts the events in the live feed', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    g.hub.for(g.registry.keyFor(EMAIL)).tracker.track('pix_sent', PIX_TRANSFER);
+    const body = await html(await g.get('/admin', { cookie }));
+    expect(body).toMatch(/Eventos recentes<\/h2>\s*<p class="m-admin__value">1<\/p>/);
+  });
+
+  it('a tracked event reaches the stream with its id, name, and the mode of each destination, and no email', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    g.hub.for(g.registry.keyFor(EMAIL)).tracker.track('pix_sent', PIX_TRANSFER);
+
+    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('x-accel-buffering')).toBe('no');
+
+    const { text } = await readSse(response, (sofar) => sofar.includes('\n\n'));
+    expect(text).toContain('event: entry');
+    expect(text).toContain('id: 1');
+    const data = text.split('\n').find((line) => line.startsWith('data: ')) ?? '';
+    expect(JSON.parse(data.slice('data: '.length))).toMatchObject({
+      id: 1,
+      kind: 'event',
+      name: 'pix_sent',
+      destinations: [
+        { name: 'amplitude', mode: 'simulacao' },
+        { name: 'braze', mode: 'simulacao' },
+        { name: 'airbridge', mode: 'simulacao' },
+      ],
+    });
+    expect(text).not.toContain(EMAIL);
+  });
+
+  it('Last-Event-ID skips the entries the browser already showed', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const workspace = g.hub.for(g.registry.keyFor(EMAIL));
+    workspace.tracker.track('pix_sent', PIX_TRANSFER);
+    workspace.tracker.track('pix_sent', PIX_TRANSFER);
+
+    const response = await g.get('/admin/ao-vivo/stream', { cookie, lastEventId: '1' });
+    const { text } = await readSse(response, (sofar) => sofar.includes('\n\n'));
+    expect(text).toContain('id: 2');
+    expect(text).not.toContain('id: 1\n');
+  });
+
+  it('a stream with the sign-in gone ends at its next heartbeat, without waiting for the maximum time', async () => {
+    const g = gate({ live: { heartbeatMs: 10, maxStreamMs: 60_000 } });
+    const cookie = await signIn(g);
+    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    const signedOut = await g.post('/auth/logout', {}, { cookie });
+    expect(signedOut.status).toBe(302);
+
+    const { text, ended } = await readSse(response, () => false, 2000);
+    expect(ended).toBe(true);
+    expect(text).toBe('');
+  });
+
+  it('the stream ends at the maximum time', async () => {
+    const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 30 } });
+    const cookie = await signIn(g);
+    const { ended } = await readSse(await g.get('/admin/ao-vivo/stream', { cookie }), () => false, 2000);
+    expect(ended).toBe(true);
+  });
+
+  it('a fourth open stream for the same user is refused with 429 and a fixed text', async () => {
+    const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 60_000 } });
+    const cookie = await signIn(g);
+    const opened: Response[] = [];
+    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    expect(opened.every((response) => response.status === 200)).toBe(true);
+
+    const refused = await g.get('/admin/ao-vivo/stream', { cookie });
+    expect(refused.status).toBe(429);
+    expect(await refused.text()).toBe('Muitas conexões abertas.');
+    for (const response of opened) await response.body?.cancel();
+  });
+
+  it('the guide lists every tracked event with its destinations, and shows no secret or inline code', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    const body = await html(await g.get('/admin/guia', { cookie }));
+    expect(body).toContain('aria-current="page">Guia</a>');
+    for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
+    for (const label of ['Amplitude', 'Braze', 'AirBridge', 'Amplitude AI']) expect(body).toContain(label);
+    expect(body).not.toContain(' style="');
+    expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(body).not.toContain(BRAZE_KEY);
+    expect(body.split(EMAIL).length - 1).toBe(1);
   });
 });
 

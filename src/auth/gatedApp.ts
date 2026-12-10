@@ -13,7 +13,7 @@ import { HTTPException } from 'hono/http-exception';
 import { hostGuard } from '../middlewares/hostGuard.ts';
 import { secureCookiesMiddleware } from '../middlewares/secureCookies.ts';
 import { securityHeaders } from '../middlewares/securityHeaders.ts';
-import { createAdminRoutes } from '../admin/adminRoutes.tsx';
+import { createAdminRoutes, type LiveOptions } from '../admin/adminRoutes.tsx';
 import type { AdminService } from '../admin/AdminService.ts';
 import { createWorkspaceDispatcher } from '../workspaces/dispatcher.tsx';
 import type { WorkspaceRegistry } from '../workspaces/WorkspaceRegistry.ts';
@@ -36,6 +36,8 @@ export interface GatedAppOptions {
   admin: AdminService;
   /** AI calls per day, shown on the admin overview. */
   dailyLimit: number;
+  /** Timing of the "Ao vivo" stream. Tests shorten it; the app uses the defaults. */
+  live?: LiveOptions;
   /** Called with the email when a user signs out, so their keys are dropped. */
   onSignOut?: (email: string) => void;
   /** Host names the app answers to (loopback names, HOST and the PUBLIC_URL host). */
@@ -79,7 +81,10 @@ export function createGatedApp(options: GatedAppOptions): Hono {
       onSignOut: options.onSignOut,
     }),
   );
-  app.route('/admin', createAdminRoutes({ service: options.admin, currentEmail, dailyLimit: options.dailyLimit }));
+  app.route(
+    '/admin',
+    createAdminRoutes({ service: options.admin, currentEmail, dailyLimit: options.dailyLimit, live: options.live }),
+  );
 
   app.all('*', createWorkspaceDispatcher(options.registry, currentEmail));
 
