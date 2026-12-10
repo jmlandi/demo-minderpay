@@ -2,7 +2,7 @@
  * What it is: middleware that answers only to the host names this app is meant to have.
  * Why it exists: a web page on another site can make your browser call a name such as `attacker.example` that
  *   resolves to this computer (DNS rebinding). The browser then sends `Host: attacker.example`. The API has no
- *   sign-in, so without this check it would answer. Checking `Host` closes that path (decision 135).
+ *   sign-in, so without this check it would answer. Checking `Host` closes that path (decision 142).
  * Used by: app.ts (first middleware, before static files, screens and API) and server.ts (through allowedHostsFor).
  */
 import type { MiddlewareHandler } from 'hono';

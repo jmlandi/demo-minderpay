@@ -1,6 +1,6 @@
 /**
  * What it is: unit tests of the Host check (hostGuard, hostNameOf, allowedHostsFor), run on a small Hono app.
- * Why it exists: DNS rebinding defence (decision 135): only the loopback names and the HOST setting get through.
+ * Why it exists: DNS rebinding defence (decision 142): only the loopback names and the HOST setting get through.
  * Used by: the test runner. No network: `app.request` runs in memory.
  */
 import { Hono } from 'hono';

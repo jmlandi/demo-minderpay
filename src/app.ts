@@ -30,7 +30,7 @@ export interface AppOptions {
 export function createApp(container: Container, options: AppOptions = {}): Hono {
   const app = new Hono();
 
-  // First of all: a request with an unknown Host name never reaches a route or a static file (decision 135).
+  // First of all: a request with an unknown Host name never reaches a route or a static file (decision 142).
   app.use('*', hostGuard(options.allowedHosts ?? LOOPBACK_HOSTS));
 
   // Browser protections on every page and API response (decision 141).

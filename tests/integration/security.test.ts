@@ -1,6 +1,6 @@
 /**
  * What it is: end-to-end checks of the security settings: the Host check, the HOST setting and the page headers.
- * Why it exists: the Security Guard findings M1 and L5 (decisions 135 and 141) must hold on the real app, not only in units.
+ * Why it exists: the Security Guard findings M1 and L5 (decisions 142 and 141) must hold on the real app, not only in units.
  * Used by: the test runner. Uses the in-memory app with no port opened.
  */
 import { describe, expect, it } from 'vitest';
