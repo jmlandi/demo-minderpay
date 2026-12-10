@@ -1,11 +1,17 @@
 /*
  * What it is: styles of the welcome screen (the 2-second moment after "Sign in as…").
- * Why it exists: one dark screen with a quote and its author, built only from CSS animations (no client JavaScript,
- *   because the CSP blocks inline scripts and inline style attributes).
- * Timeline (total 2s; every step uses var(--m-ease) and fill-mode both):
- *   quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s goes home (the default page transition).
- * Rules: the base state of every element is visible, so reduced-motion users still see the quote
- *   (transitions.css turns animations off).
+ * Why it exists: one dark screen with a quote and its author, over Minders brand shapes that drift behind a
+ *   frosted-glass layer. Built only from CSS (no client JavaScript, because the CSP blocks inline scripts and
+ *   inline style attributes).
+ * Timeline (page total 2s; every step uses var(--m-ease) and fill-mode both):
+ *   the shapes scene fades in 0-400ms; quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s
+ *   goes home (the default page transition). Each shape crosses the sharp window once inside the 2s: it comes out
+ *   of the blurred area, is sharp for a moment, and goes back.
+ * Layers: the scene (z 0) and the glass (z 1) are siblings of the quote (z 2), never its parents. No transform or
+ *   filter on any ancestor of the fixed layers, or backdrop-filter sees nothing. Shapes animate transform only;
+ *   blur radii never animate.
+ * Rules: the base state of every element is visible and placed well, so reduced-motion users see the shapes at
+ *   rest behind the glass and the quote (transitions.css turns animations off).
  * Used by: views/layouts/AppLayout.tsx (linked on every page, active only on the immersive welcome page).
  */
 
@@ -28,7 +34,80 @@
   color: var(--m-white);
 }
 
+/* Scene: the brand shapes, behind the glass. Fixed to the viewport, so it is a sibling of the quote. */
+.m-welcome__scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: m-welcome-scene-in 400ms var(--m-ease) 0ms both;
+}
+
+/* Each shape is centred on the screen (left and top 50%, pulled back by half its size). Its base transform is its
+   rest spot; the drift keyframes move it through the centre and out the other side. */
+.m-welcome__shape {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size);
+  height: auto;
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  will-change: transform;
+  transform: translate(var(--rx), var(--ry));
+  animation: m-welcome-drift var(--dur) var(--m-ease) var(--delay) infinite alternate;
+}
+
+/* One set of values per shape. The negative delay puts each shape's pass through the centre at a different time
+   (at 0.6s to 1.8s), so the shapes do not all cross at once. Durations are 5-6s, so each drift is slow. */
+.m-welcome__shape--1 { --size: 240px; --rx: -34vw; --ry: -26vh; --x0: -34vw; --y0: -26vh; --x2: 32vw; --y2: 22vh; --rot: 120deg; --dur: 6s; --delay: -2.4s; }
+.m-welcome__shape--2 { --size: 200px; --rx: 36vw; --ry: -20vh; --x0: 36vw; --y0: -20vh; --x2: -30vw; --y2: 26vh; --rot: -90deg; --dur: 5s; --delay: -1.1s; }
+.m-welcome__shape--3 { --size: 180px; --rx: -30vw; --ry: 30vh; --x0: -30vw; --y0: 30vh; --x2: 34vw; --y2: -28vh; --rot: 180deg; --dur: 6s; --delay: -2.2s; }
+.m-welcome__shape--4 { --size: 480px; --rx: 40vw; --ry: 36vh; --x0: 40vw; --y0: 36vh; --x2: -40vw; --y2: -36vh; --rot: 60deg; --dur: 6s; --delay: -1.2s; }
+.m-welcome__shape--5 { --size: 110px; --rx: -30vw; --ry: 8vh; --x0: -30vw; --y0: 8vh; --x2: 30vw; --y2: -10vh; --rot: 90deg; --dur: 5s; --delay: -1.3s; }
+.m-welcome__shape--6 { --size: 130px; --rx: 30vw; --ry: 34vh; --x0: 30vw; --y0: 34vh; --x2: -34vw; --y2: -30vh; --rot: -60deg; --dur: 6s; --delay: -2s; }
+
+/* Glass: fixed over the scene and under the quote. Each layer has its own blur; the clear window is in the middle. */
+.m-welcome__glass {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.m-welcome__blur {
+  position: absolute;
+  inset: 0;
+}
+
+/* Heavy blur outside a soft oval around the quote. The oval stays clear, so the quote sits in a sharp window. */
+.m-welcome__blur--heavy {
+  -webkit-backdrop-filter: blur(40px) saturate(140%);
+  backdrop-filter: blur(40px) saturate(140%);
+  -webkit-mask-image: radial-gradient(ellipse 38% 30% at 50% 50%, transparent 80%, #000 100%);
+  mask-image: radial-gradient(ellipse 38% 30% at 50% 50%, transparent 80%, #000 100%);
+}
+
+/* Light blur on one diagonal band. */
+.m-welcome__blur--soft {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%);
+  mask-image: linear-gradient(115deg, transparent 42%, #000 50%, transparent 58%);
+}
+
+/* Dark tint: strongest behind the quote, so the 11px text stays readable over the shapes. */
+.m-welcome__tint {
+  background: radial-gradient(
+    ellipse 40% 34% at 50% 50%,
+    color-mix(in srgb, var(--m-black) 70%, transparent) 0%,
+    color-mix(in srgb, var(--m-black) 35%, transparent) 100%
+  );
+}
+
 .m-welcome__quote {
+  position: relative;
+  z-index: 2;
   margin: 0;
   animation: m-welcome-in 800ms var(--m-ease) 0ms both;
 }
@@ -61,4 +140,16 @@
 @keyframes m-welcome-in {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: none; }
+}
+
+@keyframes m-welcome-scene-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Transform only. The shape goes from its off-screen start, through the centre at 50%, to its off-screen end. */
+@keyframes m-welcome-drift {
+  0% { transform: translate(var(--x0), var(--y0)) rotate(0deg); }
+  50% { transform: translate(0, 0) rotate(var(--rot)); }
+  100% { transform: translate(var(--x2), var(--y2)) rotate(calc(var(--rot) * 2)); }
 }

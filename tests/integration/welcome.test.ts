@@ -66,6 +66,20 @@ describe('welcome page', () => {
     expect(html).toContain(escapeHtml(shown?.author ?? ''));
   });
 
+  it('puts the brand shapes and the glass behind the quote, all hidden from screen readers', async () => {
+    const { app, customer } = setup();
+    const { cookie } = await signIn(app, customer.id);
+
+    const response = await app.request('/boas-vindas', { headers: { ...HOST, cookie } });
+    const html = await response.text();
+
+    expect(html).toContain('<div class="m-welcome__scene" aria-hidden="true">');
+    expect(html.match(/class="m-welcome__shape /g)?.length).toBe(6);
+    expect(html).toContain('src="/static/brand/shapes/sun-yellow.svg" alt=""');
+    expect(html).toContain('<div class="m-welcome__glass" aria-hidden="true">');
+    expect(html).toContain('m-welcome__blur--heavy');
+  });
+
   it('without a session, redirects to "Sign in as…"', async () => {
     const { app } = setup();
     const response = await app.request('/boas-vindas', { headers: HOST });

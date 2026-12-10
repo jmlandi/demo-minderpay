@@ -1,7 +1,8 @@
 /**
  * What it is: web controller of the welcome page (GET /boas-vindas).
  * Why it exists: picks a quote and renders the welcome screen, which then sends the browser home after 2 seconds.
- *   The page is never cached, so each sign-in gets a fresh quote.
+ *   The page is never cached, so each sign-in gets a fresh quote. The brand shapes and the glass are CSS only
+ *   (see views/pages/WelcomePage.tsx), so this controller does not change for them.
  * Used by: routes/web.routes.ts.
  */
 import type { Context } from 'hono';
