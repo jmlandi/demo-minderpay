@@ -10,7 +10,7 @@ import { createTestApp } from './testApp.ts';
 function createBrowser(app: ReturnType<typeof createTestApp>['app']) {
   const cookies = new Map<string, string>();
   async function send(method: 'GET' | 'POST', path: string, form?: Record<string, string>) {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { host: 'localhost:3000' };
     if (cookies.size > 0) headers.cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
     if (form) headers['content-type'] = 'application/x-www-form-urlencoded';
     const response = await app.request(path, { method, headers, body: form ? new URLSearchParams(form) : undefined });
@@ -217,7 +217,7 @@ describe('API', () => {
     const world = setup();
     const response = await world.app.request('/api/pix/transfers', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': 'i18n-api-1', cookie: 'mp_locale=en' },
+      headers: { 'content-type': 'application/json', 'idempotency-key': 'i18n-api-1', cookie: 'mp_locale=en', host: 'localhost:3000' },
       body: JSON.stringify({ fromAccountId: world.personAccount.id, pixKey: VALID_CNPJ, amountCents: 100 }),
     });
     expect(response.status).toBe(422);

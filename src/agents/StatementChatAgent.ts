@@ -62,7 +62,7 @@ export class StatementChatAgent {
       conversationId,
       question,
       history,
-      toolbox: createStatementToolbox(this.insights, accountId),
+      toolbox: createStatementToolbox(this.insights, accountId, locale),
       locale,
       recorder,
     };

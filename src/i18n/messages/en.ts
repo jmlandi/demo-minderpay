@@ -86,6 +86,8 @@ export const en: Messages = {
       RANDOM: 'Random key',
     },
     directions: { CREDIT: 'in', DEBIT: 'out' },
+    /** Stand-in for a third party's name in the agent's data: "Contact 1". */
+    counterpartyLabel: 'Contact',
   },
   transaction: {
     reversed: 'reversed',
