@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What it is: one-time setup of the MinderPay demo on a Debian 12 VM (run as root, with the domain as the only argument).
+# What it is: one-time setup of the MinderPay demo on a Debian 12 or 13 VM (run as root, with the domain as the only argument).
 # Why it exists: installs Node 22 and Caddy from their official apt repositories, creates the service user and folders,
 #   and starts the app behind Caddy with automatic HTTPS. Safe to run again: it skips what is already done.
 # Used by: docs/DEPLOY.md, step (d). Paired with deploy/update.sh for later updates.
@@ -23,12 +23,12 @@ readonly DOMAIN_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9]
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Erro: %s\n' "$*" >&2; exit 1; }
 
-# 1. Checks: root, Debian 12, one valid domain argument.
+# 1. Checks: root, Debian 12 or 13, one valid domain argument.
 [[ "$(id -u)" -eq 0 ]] || fail "rode como root: sudo bash ${APP_DIR}/deploy/setup.sh <dominio>"
 [[ -r /etc/os-release ]] || fail "não foi possível ler /etc/os-release"
 # shellcheck disable=SC1091
 . /etc/os-release
-[[ "${ID:-}" == "debian" && "${VERSION_ID:-}" == "12" ]] || fail "este script é para Debian 12 (encontrado: ${ID:-?} ${VERSION_ID:-?})"
+[[ "${ID:-}" == "debian" && ( "${VERSION_ID:-}" == "12" || "${VERSION_ID:-}" == "13" ) ]] || fail "este script é para Debian 12 ou 13 (encontrado: ${ID:-?} ${VERSION_ID:-?})"
 [[ $# -eq 1 ]] || fail "uso: sudo bash ${APP_DIR}/deploy/setup.sh <dominio>, por exemplo demo-pay.minders.io"
 domain="$1"
 [[ "$domain" =~ $DOMAIN_RE ]] || fail "domínio inválido: use letras minúsculas, números, pontos e hífens"
@@ -49,7 +49,7 @@ fi
 # 3. Base packages.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl gnupg git build-essential python3 unattended-upgrades \
+apt-get install -y ca-certificates curl gnupg git build-essential python3 unattended-upgrades openssl sudo \
   debian-keyring debian-archive-keyring apt-transport-https
 
 # 4. Node 22 from the NodeSource apt repository (signed key, no script run).

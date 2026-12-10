@@ -25,7 +25,7 @@
 
 1. Open the Google Cloud console, **Compute Engine → VM instances → Create instance**.
 2. **Name:** `minderpay-demo`. **Region:** `us-central1`. **Machine type:** `e2-micro` (2 vCPU shared, 1 GB of memory).
-3. **Boot disk:** click **Change**. Pick **Debian GNU/Linux 12 (bookworm)**. Set the type to **Standard persistent disk** and the size to **30 GB**.
+3. **Boot disk:** click **Change**. Pick **Debian GNU/Linux 12 (bookworm) or 13 (trixie)**. Set the type to **Standard persistent disk** and the size to **30 GB**.
    - Do **not** pick "Balanced persistent disk". It is not in the free allowance.
 4. Under **Firewall**, tick **Allow HTTP traffic** and **Allow HTTPS traffic**.
 5. Give the VM a **reserved static external IP**: **VPC network → IP addresses → Reserve external static address**, then attach it to the VM. This keeps the address the same after a restart.
@@ -44,6 +44,8 @@ In the DNS panel of `minders.io` (wherever the domain is managed), add:
 Wait a few minutes. Caddy needs this record to exist before it can get the certificate.
 
 ## (c) Create the Google sign-in client
+
+Create or pick a Google Cloud project that belongs to the minders.io organization (Google Workspace). "Internal" is only offered for projects inside the organization. Put the VM in the same project (step (a)).
 
 1. Google Cloud console, **APIs & Services → OAuth consent screen**. Choose user type **Internal** (only people in your Google Workspace can sign in) and fill in the app name and your email.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**.
@@ -83,7 +85,8 @@ Wait a few minutes. Caddy needs this record to exist before it can get the certi
 
 1. Open `https://demo-pay.minders.io` in a browser.
 2. Click the sign-in button and sign in with a `@minders.io` Google account.
-3. You should land in the demo. A Google account from another domain is refused.
+3. You land on the admin panel (`/admin`). From there, **Abrir demo** opens the app. A Google account from another domain is refused.
+4. To invite an analyst, send them the address. Any `@minders.io` Google account can sign in.
 
 ## (f) Everyday commands
 
