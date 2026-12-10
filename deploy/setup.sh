@@ -47,7 +47,7 @@ fi
 # 3. Base packages.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl gnupg git build-essential python3 unattended-upgrades openssl sudo \
+apt-get install -y ca-certificates curl gnupg git build-essential python3 unattended-upgrades openssl sudo procps \
   debian-keyring debian-archive-keyring apt-transport-https
 
 # 4. Node 22 from the NodeSource apt repository (signed key, no script run).
