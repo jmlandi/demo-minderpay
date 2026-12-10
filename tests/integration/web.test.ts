@@ -33,8 +33,8 @@ function setup() {
 }
 
 async function signIn(world: ReturnType<typeof setup>, customerId: string) {
-  const response = await world.browser.post('/entrar', { customerId });
-  expect(response).toMatchObject({ status: 302, location: '/boas-vindas' });
+  const response = await world.browser.post('/sign-in', { customerId });
+  expect(response).toMatchObject({ status: 302, location: '/welcome' });
 }
 
 async function deposit(world: ReturnType<typeof setup>, cents: number) {
@@ -51,13 +51,13 @@ function hiddenValue(html: string, name: string): string {
 describe('session', () => {
   it('without sign-in, the screens redirect to "Sign in as…"', async () => {
     const { browser } = setup();
-    expect(await browser.get('/')).toMatchObject({ status: 302, location: '/entrar' });
-    expect(await browser.get('/extrato')).toMatchObject({ status: 302, location: '/entrar' });
+    expect(await browser.get('/')).toMatchObject({ status: 302, location: '/sign-in' });
+    expect(await browser.get('/statement')).toMatchObject({ status: 302, location: '/sign-in' });
   });
 
   it('"Sign in as…" lists customers with a masked document', async () => {
     const world = setup();
-    const { html } = await world.browser.get('/entrar');
+    const { html } = await world.browser.get('/sign-in');
     expect(html).toContain('Marina Duarte');
     expect(html).toContain('Lojista');
     expect(html).not.toContain(world.person.document.value);
@@ -69,8 +69,8 @@ describe('session', () => {
     const home = await world.browser.get('/');
     expect(home.status).toBe(200);
     expect(home.html).toContain('Oi, Marina');
-    expect(await world.browser.post('/sair')).toMatchObject({ status: 302, location: '/entrar' });
-    expect((await world.browser.get('/')).location).toBe('/entrar');
+    expect(await world.browser.post('/sign-out')).toMatchObject({ status: 302, location: '/sign-in' });
+    expect((await world.browser.get('/')).location).toBe('/sign-in');
   });
 });
 
@@ -85,21 +85,21 @@ describe('screens', () => {
     expect(html).toContain('href="/pix"');
     expect(html).toContain('Depósito');
     expect(html).toContain('Converse com seu extrato,');
-    expect(html).toContain('href="/extrato?aba=conversar"');
+    expect(html).toContain('href="/statement?tab=chat"');
   });
 
   it('statement groups by day and filters money in/out', async () => {
     const world = setup();
     await deposit(world, 50_000);
     await signIn(world, world.person.id);
-    expect((await world.browser.get('/extrato')).html).toContain('Hoje');
-    expect((await world.browser.get('/extrato?direcao=saidas')).html).toContain('Nenhuma transação');
+    expect((await world.browser.get('/statement')).html).toContain('Hoje');
+    expect((await world.browser.get('/statement?direction=DEBIT')).html).toContain('Nenhuma transação');
   });
 
   it('no page uses inline style', async () => {
     const world = setup();
     await signIn(world, world.person.id);
-    for (const path of ['/', '/extrato', '/pix', '/cobrar', '/cartoes', '/resumo?periodo=7d']) {
+    for (const path of ['/', '/statement', '/pix', '/charges', '/cards', '/summary?period=7d']) {
       const { status, html } = await world.browser.get(path);
       expect(status, path).toBe(200);
       expect(html, path).not.toMatch(/\sstyle=/);
@@ -120,7 +120,7 @@ describe('Pix flow', () => {
   it('an invalid key goes back to step 1 with the message in the field', async () => {
     const world = setup();
     await signIn(world, world.person.id);
-    const response = await world.browser.get('/pix/valor?chave=123');
+    const response = await world.browser.get('/pix/amount?key=123');
     expect(response.status).toBe(400);
     expect(response.html).toContain('Chave Pix de telefone inválida');
   });
@@ -130,16 +130,16 @@ describe('Pix flow', () => {
     await deposit(world, 50_000);
     await signIn(world, world.person.id);
 
-    const amountStep = await world.browser.get(`/pix/valor?chave=${encodeURIComponent(VALID_CNPJ)}`);
+    const amountStep = await world.browser.get(`/pix/amount?key=${encodeURIComponent(VALID_CNPJ)}`);
     expect(amountStep.html).toContain('Café Bom Grão');
 
-    const confirm = await world.browser.get(`/pix/confirmar?chave=${encodeURIComponent(VALID_CNPJ)}&valor=123,45&descricao=Caf%C3%A9`);
+    const confirm = await world.browser.get(`/pix/confirm?key=${encodeURIComponent(VALID_CNPJ)}&amount=123,45&description=Caf%C3%A9`);
     expect(confirm.html).toContain('R$ 123,45');
-    expect(hiddenValue(confirm.html, 'centavos')).toBe('12345'); // the POST doesn't depend on the language format
+    expect(hiddenValue(confirm.html, 'cents')).toBe('12345'); // the POST doesn't depend on the language format
     const form = {
-      chave: hiddenValue(confirm.html, 'chave'),
-      centavos: hiddenValue(confirm.html, 'centavos'),
-      descricao: hiddenValue(confirm.html, 'descricao'),
+      key: hiddenValue(confirm.html, 'key'),
+      cents: hiddenValue(confirm.html, 'cents'),
+      description: hiddenValue(confirm.html, 'description'),
       idempotencyKey: hiddenValue(confirm.html, 'idempotencyKey'),
     };
 
@@ -159,14 +159,14 @@ describe('Pix flow', () => {
     const world = setup();
     await signIn(world, world.person.id);
     const key = encodeURIComponent(VALID_CNPJ);
-    const badAmount = await world.browser.get(`/pix/confirmar?chave=${key}&valor=12.5`);
+    const badAmount = await world.browser.get(`/pix/confirm?key=${key}&amount=12.5`);
     expect(badAmount.status).toBe(400);
     expect(badAmount.html).toContain('Valor inválido');
 
-    const confirm = await world.browser.get(`/pix/confirmar?chave=${key}&valor=10,00`);
+    const confirm = await world.browser.get(`/pix/confirm?key=${key}&amount=10,00`);
     const result = await world.browser.post('/pix', {
-      chave: VALID_CNPJ,
-      centavos: hiddenValue(confirm.html, 'centavos'),
+      key: VALID_CNPJ,
+      cents: hiddenValue(confirm.html, 'cents'),
       idempotencyKey: hiddenValue(confirm.html, 'idempotencyKey'),
     });
     expect(result.status).toBe(422);
@@ -183,7 +183,7 @@ describe('Pix flow', () => {
       'pix-web-0001',
     );
     await signIn(world, world.merchant.id);
-    expect((await world.browser.get(`/pix/comprovante/${sent.body.data.id}`)).status).toBe(404);
+    expect((await world.browser.get(`/pix/receipt/${sent.body.data.id}`)).status).toBe(404);
   });
 });
 
@@ -191,19 +191,19 @@ describe('Charge', () => {
   it('shows fee and net before confirming; creates and simulates the payment', async () => {
     const world = setup();
     await signIn(world, world.merchant.id);
-    const quote = await world.browser.get('/cobrar?valor=100,00&metodo=CREDIT&parcelas=3&descricao=Mesa');
+    const quote = await world.browser.get('/charges?amount=100,00&method=CREDIT&installments=3&description=Mesa');
     expect(quote.html).toContain('R$ 6,12');
     expect(quote.html).toContain('R$ 93,88');
 
-    expect(hiddenValue(quote.html, 'centavos')).toBe('10000');
-    const created = await world.browser.post('/cobrar', { centavos: '10000', metodo: 'CREDIT', parcelas: '3', descricao: 'Mesa' });
-    expect(created).toMatchObject({ status: 302, location: '/cobrar?ok=criada' });
+    expect(hiddenValue(quote.html, 'cents')).toBe('10000');
+    const created = await world.browser.post('/charges', { cents: '10000', method: 'CREDIT', installments: '3', description: 'Mesa' });
+    expect(created).toMatchObject({ status: 302, location: '/charges?ok=created' });
 
-    const list = await world.browser.get('/cobrar?ok=criada');
-    const payAction = /action="(\/cobrar\/[^"]+\/pagar)"/.exec(list.html)?.[1] ?? '';
+    const list = await world.browser.get('/charges?ok=created');
+    const payAction = /action="(\/charges\/[^"]+\/pay)"/.exec(list.html)?.[1] ?? '';
     const payKey = /name="idempotencyKey" value="([^"]+)"/.exec(list.html)?.[1] ?? '';
-    expect((await world.browser.post(payAction, { idempotencyKey: payKey })).location).toBe('/cobrar?ok=paga');
-    expect((await world.browser.get('/cobrar')).html).toContain('Paga');
+    expect((await world.browser.post(payAction, { idempotencyKey: payKey })).location).toBe('/charges?ok=paid');
+    expect((await world.browser.get('/charges')).html).toContain('Paga');
     const balance = await world.request('GET', `/api/accounts/${world.merchantAccount.id}/balance`);
     expect(balance.body.data.balanceCents).toBe(9388);
   });
@@ -211,7 +211,7 @@ describe('Charge', () => {
   it('debit in installments shows the error instead of the simulation', async () => {
     const world = setup();
     await signIn(world, world.merchant.id);
-    const response = await world.browser.get('/cobrar?valor=50&metodo=DEBIT&parcelas=2');
+    const response = await world.browser.get('/charges?amount=50&method=DEBIT&installments=2');
     expect(response.status).toBe(400);
     expect(response.html).toContain('Só crédito e link de pagamento podem ser parcelados');
   });
@@ -225,7 +225,7 @@ describe('Charge', () => {
       description: 'Outra conta',
     });
     await signIn(world, world.person.id);
-    expect((await world.browser.post(`/cobrar/${charge.id}/cancelar`)).status).toBe(404);
+    expect((await world.browser.post(`/charges/${charge.id}/cancel`)).status).toBe(404);
   });
 });
 
@@ -233,21 +233,21 @@ describe('Cards and agent', () => {
   it('requests a virtual card, blocks and unblocks it', async () => {
     const world = setup();
     await signIn(world, world.person.id);
-    expect((await world.browser.get('/cartoes')).html).toContain('Pedir cartão virtual');
-    await world.browser.post('/cartoes');
-    const list = await world.browser.get('/cartoes?ok=emitido');
+    expect((await world.browser.get('/cards')).html).toContain('Pedir cartão virtual');
+    await world.browser.post('/cards');
+    const list = await world.browser.get('/cards?ok=issued');
     expect(list.html).toMatch(/•••• \d{4}/);
 
-    const blockAction = /action="(\/cartoes\/[^"]+\/bloquear)"/.exec(list.html)?.[1] ?? '';
-    expect((await world.browser.post(blockAction)).location).toBe('/cartoes?ok=bloqueado');
-    expect((await world.browser.get('/cartoes')).html).toContain('Desbloquear cartão');
+    const blockAction = /action="(\/cards\/[^"]+\/block)"/.exec(list.html)?.[1] ?? '';
+    expect((await world.browser.post(blockAction)).location).toBe('/cards?ok=blocked');
+    expect((await world.browser.get('/cards')).html).toContain('Desbloquear cartão');
   });
 
   it("the agent summary uses the session's account and shows the numbers", async () => {
     const world = setup();
     await deposit(world, 50_000);
     await signIn(world, world.person.id);
-    const { status, html } = await world.browser.get('/resumo?periodo=7d&pergunta=Como%20estou%3F');
+    const { status, html } = await world.browser.get('/summary?period=7d&question=Como%20estou%3F');
     expect(status).toBe(200);
     expect(html).toMatch(/Seu saldo agora é de R\$\s500,00\./); // \s accepts the non-breaking space
     expect(html).toContain('Como estou?');

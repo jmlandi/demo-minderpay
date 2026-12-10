@@ -40,7 +40,7 @@ describe('StatementChatAgent turn numbering', () => {
   it('keeps counting past the 10-message context cap (7th question is turn 7)', async () => {
     const { agent, accountId, tracker } = setupStatementAgent();
     for (let i = 0; i < 7; i += 1) {
-      await agent.ask(accountId, `pergunta ${i + 1}`);
+      await agent.ask(accountId, `question ${i + 1}`);
     }
     const turns = tracker.events
       .filter((entry) => entry.event === 'statement_agent_question_asked')

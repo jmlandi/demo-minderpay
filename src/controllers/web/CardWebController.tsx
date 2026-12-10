@@ -16,7 +16,7 @@ const MAX_LISTED_CARDS = 20;
 export class CardWebController {
   constructor(private readonly cards: CardService) {}
 
-  /** GET /cartoes */
+  /** GET /cards */
   show(c: Context<WebEnv>, ok?: string) {
     const { t } = i18nOf(c);
     const { items } = this.cards.list({ accountId: c.get('session').account.id }, { page: 1, limit: MAX_LISTED_CARDS });
@@ -27,16 +27,16 @@ export class CardWebController {
     });
   }
 
-  /** POST /cartoes — requests a virtual debit card. */
+  /** POST /cards — requests a virtual debit card. */
   issue(c: Context<WebEnv>) {
     this.cards.issue({ accountId: c.get('session').account.id, kind: 'DEBIT', isVirtual: true, brand: 'MASTERCARD' });
-    return c.redirect('/cartoes?ok=emitido');
+    return c.redirect('/cards?ok=issued');
   }
 
-  /** POST /cartoes/:id/bloquear and /desbloquear */
+  /** POST /cards/:id/block and /unblock */
   changeStatus(c: Context<WebEnv>, id: string, status: 'ACTIVE' | 'BLOCKED') {
     ensureOwnedBy(c.get('session').account.id, this.cards.getById(id).accountId, 'Cartão', id);
     this.cards.update(id, { status });
-    return c.redirect(`/cartoes?ok=${status === 'BLOCKED' ? 'bloqueado' : 'desbloqueado'}`);
+    return c.redirect(`/cards?ok=${status === 'BLOCKED' ? 'blocked' : 'unblocked'}`);
   }
 }

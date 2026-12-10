@@ -41,7 +41,7 @@ export function createAuthRoutes({ sessions, oidc, devLoginEmail, domain, onSign
   const devMode = oidc === undefined;
 
   app.get('/login', (c) =>
-    c.html(<SignInPage domain={domain} refusedByDomain={c.req.query('erro') === 'dominio'} devLogin={devMode} />),
+    c.html(<SignInPage domain={domain} refusedByDomain={c.req.query('error') === 'domain'} devLogin={devMode} />),
   );
 
   app.get('/start', (c) => {
@@ -89,7 +89,7 @@ export function createAuthRoutes({ sessions, oidc, devLoginEmail, domain, onSign
       if (!(error instanceof AuthError)) throw error;
       console.log(`[auth] sign-in refused: ${error.reason}`);
       if (error.reason === 'wrong_domain' || error.reason === 'unverified_email') {
-        return c.redirect('/auth/login?erro=dominio');
+        return c.redirect('/auth/login?error=domain');
       }
       return c.text(CALLBACK_FAILED, 400);
     }

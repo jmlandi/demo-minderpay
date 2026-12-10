@@ -1,5 +1,5 @@
 /**
- * What it is: Zod schemas for the SCREENS' forms and filters (fields in Portuguese, amounts typed in reais).
+ * What it is: Zod schemas for the SCREENS' forms and filters (amounts typed in reais).
  * Why it exists: on screen the user types "1.234,56" (Portuguese) or "1,234.56" (English); here we convert
  *   to cents (123456) before reaching the services, which only know cents.
  *   The error messages are dictionary KEYS (`forms.*`); the controller translates them with `firstErrorMessage`.
@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { CLICK_IDS, SCREENS } from '../analytics/trackingPlan.ts';
-import { CHARGE_METHODS, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '../domain/enums.ts';
+import { CHARGE_METHODS, MAX_INSTALLMENTS, MIN_INSTALLMENTS, TRANSACTION_DIRECTIONS } from '../domain/enums.ts';
 import { MAX_QUESTION_LENGTH } from './limits.ts';
 import type { Messages } from '../i18n/index.ts';
 import { DEFAULT_LOCALE, type Locale, LOCALES } from '../i18n/locales.ts';
@@ -97,47 +97,47 @@ export const pixKeyEmailFormSchema = z.object({
 
 /** Language switch: the chosen language and the screen to go back to. */
 export const localeFormSchema = z.object({
-  idioma: z.enum(LOCALES),
-  voltar: z.string().max(MAX_RETURN_PATH_LENGTH).optional(),
+  locale: z.enum(LOCALES),
+  back: z.string().max(MAX_RETURN_PATH_LENGTH).optional(),
 });
 
 export const idempotencyFormSchema = z.object({ idempotencyKey: z.uuid() });
 
 export const statementQuerySchema = z.object({
-  aba: z.enum(['lista', 'conversar']).catch('lista'),
-  direcao: z.enum(['todas', 'entradas', 'saidas']).catch('todas'),
-  pagina: z.coerce.number().int().min(1).catch(1),
+  tab: z.enum(['list', 'chat']).catch('list'),
+  direction: z.enum(['all', ...TRANSACTION_DIRECTIONS]).catch('all'),
+  page: z.coerce.number().int().min(1).catch(1),
 });
 
 export const pixSendFormSchema = z.object({
-  chave: z.string().trim().min(1).max(77),
-  centavos: centsSchema,
-  descricao: optionalText(140),
+  key: z.string().trim().min(1).max(77),
+  cents: centsSchema,
+  description: optionalText(140),
   idempotencyKey: z.uuid(),
 });
 
 const chargeTermsShape = {
-  metodo: z.enum(CHARGE_METHODS),
-  parcelas: z.coerce.number().int().min(MIN_INSTALLMENTS).max(MAX_INSTALLMENTS),
-  descricao: optionalText(140),
+  method: z.enum(CHARGE_METHODS),
+  installments: z.coerce.number().int().min(MIN_INSTALLMENTS).max(MAX_INSTALLMENTS),
+  description: optionalText(140),
 };
 
 /** "Calculate fee" (GET): the amount comes typed, in the language's format. */
 export function chargeQuoteSchema(locale: Locale) {
-  return z.object({ valor: amountSchema(locale), ...chargeTermsShape });
+  return z.object({ amount: amountSchema(locale), ...chargeTermsShape });
 }
 
 /** "Create charge" (POST): the amount comes in cents, from the hidden field. */
-export const chargeCreateFormSchema = z.object({ centavos: centsSchema, ...chargeTermsShape });
+export const chargeCreateFormSchema = z.object({ cents: centsSchema, ...chargeTermsShape });
 
 /** Question to the statement agent. */
 export const chatFormSchema = z.object({
-  pergunta: z.string().trim().min(1, issue('questionRequired').message).max(MAX_QUESTION_LENGTH),
+  question: z.string().trim().min(1, issue('questionRequired').message).max(MAX_QUESTION_LENGTH),
 });
 
 export const agentQuerySchema = z.object({
-  periodo: z.enum(SUMMARY_PERIODS).catch('30d'),
-  pergunta: optionalText(280),
+  period: z.enum(SUMMARY_PERIODS).catch('30d'),
+  question: optionalText(280),
 });
 
 function isFormErrorKey(value: string, t: Messages): value is FormErrorKey {

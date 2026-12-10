@@ -25,9 +25,9 @@ function setup() {
   return { ...testApp, customer };
 }
 
-/** POST /entrar as the form does, and returns the session cookie. */
+/** POST /sign-in as the form does, and returns the session cookie. */
 async function signIn(app: ReturnType<typeof setup>['app'], customerId: string): Promise<{ cookie: string; location: string | null }> {
-  const response = await app.request('/entrar', {
+  const response = await app.request('/sign-in', {
     method: 'POST',
     headers: { ...HOST, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ customerId }),
@@ -39,14 +39,14 @@ describe('welcome page', () => {
   it('"Sign in as…" goes to the welcome page', async () => {
     const { app, customer } = setup();
     const { location } = await signIn(app, customer.id);
-    expect(location).toBe('/boas-vindas');
+    expect(location).toBe('/welcome');
   });
 
   it('shows one local quote and its author, then a 2-second refresh to home', async () => {
     const { app, customer } = setup();
     const { cookie } = await signIn(app, customer.id);
 
-    const response = await app.request('/boas-vindas', { headers: { ...HOST, cookie } });
+    const response = await app.request('/welcome', { headers: { ...HOST, cookie } });
     const html = await response.text();
 
     expect(response.status).toBe(200);
@@ -70,7 +70,7 @@ describe('welcome page', () => {
     const { app, customer } = setup();
     const { cookie } = await signIn(app, customer.id);
 
-    const response = await app.request('/boas-vindas', { headers: { ...HOST, cookie } });
+    const response = await app.request('/welcome', { headers: { ...HOST, cookie } });
     const html = await response.text();
 
     expect(html).toContain('<div class="m-welcome__scene" aria-hidden="true">');
@@ -83,12 +83,12 @@ describe('welcome page', () => {
 
   it('without a session, redirects to "Sign in as…"', async () => {
     const { app } = setup();
-    const response = await app.request('/boas-vindas', { headers: HOST });
+    const response = await app.request('/welcome', { headers: HOST });
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/entrar');
+    expect(response.headers.get('location')).toBe('/sign-in');
   });
 
   it('is the "welcome" screen for analytics', () => {
-    expect(screenFor('/boas-vindas')).toBe('welcome');
+    expect(screenFor('/welcome')).toBe('welcome');
   });
 });

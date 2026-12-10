@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { GovernedTracker } from '../../../src/analytics/GovernedTracker.ts';
 import type { AnalyticsEvent, IAnalyticsDestination } from '../../../src/analytics/IAnalyticsTracker.ts';
 import { renderTrackingPlan } from '../../../src/analytics/renderTrackingPlan.ts';
-import { screenFor } from '../../../src/analytics/screens.ts';
+import { renderedScreen, screenFor } from '../../../src/analytics/screens.ts';
 import { CLICK_IDS, TRACKING_PLAN } from '../../../src/analytics/trackingPlan.ts';
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
@@ -120,9 +120,40 @@ describe('tracking plan rules', () => {
 
 describe('screenFor', () => {
   it('names screens without ids or query values', () => {
-    expect(screenFor('/pix/comprovante/123')).toBe('pix_receipt');
-    expect(screenFor('/extrato', 'conversar')).toBe('statement_chat');
+    expect(screenFor('/pix/receipt/123')).toBe('pix_receipt');
+    expect(screenFor('/statement', 'chat')).toBe('statement_chat');
     expect(screenFor('/api/health')).toBeNull();
     expect(screenFor('constructor')).toBeNull();
+  });
+});
+
+describe('screenFor: the renamed paths keep the analytics screen names', () => {
+  // Expected names copied from main, where these screens had Portuguese paths.
+  it.each([
+    ['/', undefined, 'home'],
+    ['/sign-in', undefined, 'sign_in'],
+    ['/welcome', undefined, 'welcome'],
+    ['/statement', undefined, 'statement'],
+    ['/statement', 'chat', 'statement_chat'],
+    ['/summary', undefined, 'summary'],
+    ['/pix', undefined, 'pix_key'],
+    ['/pix/amount', undefined, 'pix_amount'],
+    ['/pix/confirm', undefined, 'pix_confirm'],
+    ['/pix/receipt/123', undefined, 'pix_receipt'],
+    ['/pix/keys', undefined, 'pix_keys'],
+    ['/charges', undefined, 'charges'],
+    ['/cards', undefined, 'cards'],
+  ])('%s (tab %s) is %s', (path, tab, screen) => {
+    expect(screenFor(path, tab)).toBe(screen);
+  });
+
+  it.each([
+    ['/pix', 'pix_confirm'],
+    ['/pix/keys', 'pix_keys'],
+    ['/pix/keys/123/replace', 'pix_keys'],
+    ['/sign-in', 'sign_in'],
+    ['/charges', 'charges'],
+  ])('a form that comes back from POST %s is %s', (path, screen) => {
+    expect(renderedScreen('POST', path)).toBe(screen);
   });
 });

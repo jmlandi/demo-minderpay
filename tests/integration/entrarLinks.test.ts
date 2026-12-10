@@ -1,5 +1,5 @@
 /**
- * What it is: integration test of the "Painel" link and the "Sair da conta" form on the /entrar page, in local and web mode.
+ * What it is: integration test of the "Painel" link and the "Sair da conta" form on the /sign-in page, in local and web mode.
  * Why it exists: the links must appear only where a Google session exists (web mode), never in local mode.
  * Used by: `npm test`. Uses an in-memory database. No network.
  */
@@ -20,16 +20,16 @@ function appFor(webMode: boolean | undefined) {
 
 const HOST = { host: 'localhost:3000' };
 
-describe('GET /entrar links', () => {
+describe('GET /sign-in links', () => {
   it('local mode shows neither the panel link nor the sign-out form', async () => {
-    const html = await (await appFor(undefined).request('/entrar', { headers: HOST })).text();
+    const html = await (await appFor(undefined).request('/sign-in', { headers: HOST })).text();
     expect(html).not.toContain('href="/admin"');
     expect(html).not.toContain('action="/auth/logout"');
     expect(html).not.toContain('Sair da conta');
   });
 
   it('web mode shows the panel link and the sign-out form', async () => {
-    const response = await appFor(true).request('/entrar', { headers: HOST });
+    const response = await appFor(true).request('/sign-in', { headers: HOST });
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain('href="/admin">Painel</a>');

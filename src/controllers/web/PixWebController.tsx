@@ -31,9 +31,9 @@ function pageProps(title: string) {
 }
 
 export interface PixStepQuery {
-  chave?: string;
-  valor?: string;
-  descricao?: string;
+  key?: string;
+  amount?: string;
+  description?: string;
 }
 
 export class PixWebController {
@@ -48,10 +48,10 @@ export class PixWebController {
     return c.render(<PixKeyPage demoRecipients={this.demoRecipients(c)} />, pageProps(i18nOf(c).t.pix.title));
   }
 
-  /** GET /pix/valor?chave= — step 2 (or back to 1 if the key is invalid). */
+  /** GET /pix/amount?key= — step 2 (or back to 1 if the key is invalid). */
   amountStep(c: Context<WebEnv>, query: PixStepQuery) {
     const page = pageProps(i18nOf(c).t.pix.title);
-    const pixKey = query.chave?.trim() ?? '';
+    const pixKey = query.key?.trim() ?? '';
     const recipient = this.tryPreview(c, pixKey);
     if (!recipient.ok) {
       c.status(HTTP_BAD_REQUEST);
@@ -62,22 +62,22 @@ export class PixWebController {
         pixKey={pixKey}
         recipient={recipient.value}
         balanceCents={c.get('session').account.balance.cents}
-        amount={query.valor}
-        description={query.descricao}
+        amount={query.amount}
+        description={query.description}
       />,
       page,
     );
   }
 
-  /** GET /pix/confirmar?chave=&valor=&descricao= — step 3 (or back to 2 with the error). */
+  /** GET /pix/confirm?key=&amount=&description= — step 3 (or back to 2 with the error). */
   confirmStep(c: Context<WebEnv>, query: PixStepQuery) {
     const { locale, t } = i18nOf(c);
     const page = pageProps(t.pix.title);
-    const pixKey = query.chave?.trim() ?? '';
+    const pixKey = query.key?.trim() ?? '';
     const recipient = this.tryPreview(c, pixKey);
     if (!recipient.ok) return c.redirect('/pix');
 
-    const amount = amountSchema(locale).safeParse(query.valor ?? '');
+    const amount = amountSchema(locale).safeParse(query.amount ?? '');
     if (!amount.success) {
       c.status(HTTP_BAD_REQUEST);
       return c.render(
@@ -85,8 +85,8 @@ export class PixWebController {
           pixKey={pixKey}
           recipient={recipient.value}
           balanceCents={c.get('session').account.balance.cents}
-          amount={query.valor}
-          description={query.descricao}
+          amount={query.amount}
+          description={query.description}
           error={firstErrorMessage(amount.error, t)}
         />,
         page,
@@ -97,8 +97,8 @@ export class PixWebController {
         pixKey={pixKey}
         recipient={recipient.value}
         amountCents={amount.data}
-        amount={query.valor ?? ''}
-        description={query.descricao?.trim() || t.pix.defaultDescription}
+        amount={query.amount ?? ''}
+        description={query.description?.trim() || t.pix.defaultDescription}
         idempotencyKey={randomUUID()}
       />,
       page,
@@ -109,30 +109,30 @@ export class PixWebController {
    * POST /pix — sends (the amount arrives in cents, from the confirmation's hidden field).
    * A business error (e.g., insufficient balance) goes back to the confirmation with the translated message.
    */
-  send(c: Context<WebEnv>, form: { chave: string; centavos: number; descricao?: string; idempotencyKey: string }) {
+  send(c: Context<WebEnv>, form: { key: string; cents: number; description?: string; idempotencyKey: string }) {
     const { account } = c.get('session');
     const { t, fmt } = i18nOf(c);
-    const description = form.descricao ?? t.pix.defaultDescription;
+    const description = form.description ?? t.pix.defaultDescription;
     try {
       const sent = this.pix.transfer({
         fromAccountId: account.id,
-        pixKey: form.chave,
-        amount: Money.fromCents(form.centavos),
+        pixKey: form.key,
+        amount: Money.fromCents(form.cents),
         description,
         idempotencyKey: form.idempotencyKey,
       });
-      return c.redirect(`/pix/comprovante/${sent.id}`);
+      return c.redirect(`/pix/receipt/${sent.id}`);
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
-      const recipient = this.tryPreview(c, form.chave);
+      const recipient = this.tryPreview(c, form.key);
       if (!recipient.ok) throw error;
       c.status(HTTP_UNPROCESSABLE);
       return c.render(
         <PixConfirmPage
-          pixKey={form.chave}
+          pixKey={form.key}
           recipient={recipient.value}
-          amountCents={form.centavos}
-          amount={fmt.amountInput(form.centavos)}
+          amountCents={form.cents}
+          amount={fmt.amountInput(form.cents)}
           description={description}
           idempotencyKey={randomUUID()}
           error={translateError(error, t)}
@@ -142,24 +142,24 @@ export class PixWebController {
     }
   }
 
-  /** GET /pix/comprovante/:id — only Pix sent by the account itself. */
+  /** GET /pix/receipt/:id — only Pix sent by the account itself. */
   receipt(c: Context<WebEnv>, transactionId: string) {
     const transaction = this.transactions.getById(transactionId);
     ensureOwnedBy(c.get('session').account.id, transaction.accountId, 'Comprovante', transactionId);
     return c.render(<PixReceiptPage transaction={transaction.toJSON()} />, pageProps(i18nOf(c).t.pix.receiptTitle));
   }
 
-  /** GET /pix/chaves — lists the account's keys. */
+  /** GET /pix/keys — lists the account's keys. */
   keys(c: Context<WebEnv>, ok?: string) {
     const { t } = i18nOf(c);
     return c.render(this.keysPage(c, { notice: noticeFor(t.pixKeys.notices, ok) }), pageProps(t.pixKeys.title));
   }
 
-  /** POST /pix/chaves — registers an email key. An error goes back to the field, with what was typed. */
+  /** POST /pix/keys — registers an email key. An error goes back to the field, with what was typed. */
   createKey(c: Context<WebEnv>, email: string) {
     try {
       this.pixKeys.register(c.get('session').account.id, { keyType: 'EMAIL', keyValue: email });
-      return c.redirect('/pix/chaves?ok=criada');
+      return c.redirect('/pix/keys?ok=created');
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       const { t } = i18nOf(c);
@@ -171,12 +171,12 @@ export class PixWebController {
     }
   }
 
-  /** POST /pix/chaves/:id/trocar — replaces the email (deletes and creates, atomically). */
+  /** POST /pix/keys/:id/replace — replaces the email (deletes and creates, atomically). */
   replaceKey(c: Context<WebEnv>, id: string, email: string) {
     this.ensureOwnEmailKey(c, id);
     try {
       this.pixKeys.replace(id, { keyType: 'EMAIL', keyValue: email });
-      return c.redirect('/pix/chaves?ok=trocada');
+      return c.redirect('/pix/keys?ok=replaced');
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       const { t } = i18nOf(c);
@@ -188,11 +188,11 @@ export class PixWebController {
     }
   }
 
-  /** POST /pix/chaves/:id/excluir */
+  /** POST /pix/keys/:id/delete */
   deleteKey(c: Context<WebEnv>, id: string) {
     this.ensureOwnEmailKey(c, id);
     this.pixKeys.remove(id);
-    return c.redirect('/pix/chaves?ok=excluida');
+    return c.redirect('/pix/keys?ok=deleted');
   }
 
   private keysPage(c: Context<WebEnv>, extra: { draftEmail?: string; createError?: string; error?: string; notice?: string }) {

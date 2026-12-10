@@ -30,7 +30,7 @@ async function signedInAs(customerKind: 'person' | 'merchant') {
   const merchantAccount = services.accounts.open(merchant.id);
   const browser = createBrowser(testApp.app);
   const customerId = customerKind === 'person' ? person.id : merchant.id;
-  await browser.post('/entrar', { customerId });
+  await browser.post('/sign-in', { customerId });
   return { ...testApp, browser, personAccount, merchantAccount };
 }
 
@@ -39,9 +39,9 @@ describe('Cards screen: blocking and unblocking', () => {
     const { browser, container, personAccount } = await signedInAs('person');
     const card = container.services.cards.issue({ accountId: personAccount.id, kind: 'DEBIT', isVirtual: true, brand: 'VISA' });
 
-    expect(await browser.post(`/cartoes/${card.id}/bloquear`)).toMatchObject({
+    expect(await browser.post(`/cards/${card.id}/block`)).toMatchObject({
       status: 302,
-      location: '/cartoes?ok=bloqueado',
+      location: '/cards?ok=blocked',
     });
     expect(container.services.cards.getById(card.id).status).toBe('BLOCKED');
   });
@@ -51,9 +51,9 @@ describe('Cards screen: blocking and unblocking', () => {
     const card = container.services.cards.issue({ accountId: personAccount.id, kind: 'DEBIT', isVirtual: true, brand: 'VISA' });
     container.services.cards.update(card.id, { status: 'BLOCKED' });
 
-    expect(await browser.post(`/cartoes/${card.id}/desbloquear`)).toMatchObject({
+    expect(await browser.post(`/cards/${card.id}/unblock`)).toMatchObject({
       status: 302,
-      location: '/cartoes?ok=desbloqueado',
+      location: '/cards?ok=unblocked',
     });
     expect(container.services.cards.getById(card.id).status).toBe('ACTIVE');
   });
@@ -62,16 +62,16 @@ describe('Cards screen: blocking and unblocking', () => {
 describe('Charges screen: quote and creation edge cases', () => {
   it('a quote with an invalid amount shows the error with a 400', async () => {
     const { browser } = await signedInAs('merchant');
-    const response = await browser.get('/cobrar?valor=-5&metodo=PIX&parcelas=1');
+    const response = await browser.get('/charges?amount=-5&method=PIX&installments=1');
     expect(response.status).toBe(400);
   });
 
   it('creating a charge without a description uses the default description', async () => {
     const { browser, container, merchantAccount } = await signedInAs('merchant');
 
-    const created = await browser.post('/cobrar', { centavos: '5000', metodo: 'PIX', parcelas: '1' });
+    const created = await browser.post('/charges', { cents: '5000', method: 'PIX', installments: '1' });
 
-    expect(created).toMatchObject({ status: 302, location: '/cobrar?ok=criada' });
+    expect(created).toMatchObject({ status: 302, location: '/charges?ok=created' });
     const [charge] = container.services.charges.list({ accountId: merchantAccount.id }, { page: 1, limit: 5 }).items;
     expect(charge?.toJSON().amountCents).toBe(5000);
     expect(charge?.toJSON().description).toEqual(expect.any(String));
@@ -85,7 +85,7 @@ describe('Statement screen: entries of the same day', () => {
     container.services.ledger.deposit(personAccount.id, Money.fromCents(1000), 'Depósito matinal', 'deposito-dia-1');
     container.services.ledger.deposit(personAccount.id, Money.fromCents(2000), 'Depósito vespertino', 'deposito-dia-2');
 
-    const response = await browser.get('/extrato');
+    const response = await browser.get('/statement');
     expect(response.status).toBe(200);
     expect(response.html).toContain('Depósito matinal');
     expect(response.html).toContain('Depósito vespertino');

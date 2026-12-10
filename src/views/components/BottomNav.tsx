@@ -12,10 +12,10 @@ export type NavKey = 'home' | 'statement' | 'pix' | 'charges' | 'cards';
 /** Address of each area (the label comes from the dictionary, by the same key). */
 const ITEMS: { key: NavKey; href: string }[] = [
   { key: 'home', href: '/' },
-  { key: 'statement', href: '/extrato' },
+  { key: 'statement', href: '/statement' },
   { key: 'pix', href: '/pix' },
-  { key: 'charges', href: '/cobrar' },
-  { key: 'cards', href: '/cartoes' },
+  { key: 'charges', href: '/charges' },
+  { key: 'cards', href: '/cards' },
 ];
 
 export interface BottomNavProps {

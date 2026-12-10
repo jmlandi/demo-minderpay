@@ -17,7 +17,7 @@ export function pageViewMiddleware(analytics: IAnalyticsTracker): MiddlewareHand
   return async (c, next) => {
     await next();
     if (c.req.method !== 'GET' || c.res.status !== HTTP_OK) return;
-    const screen = screenFor(c.req.path, c.req.query('aba'));
+    const screen = screenFor(c.req.path, c.req.query('tab'));
     if (!screen) return;
     // The route's session middleware has already run; public screens have no session.
     const accountId = (c as Context<WebEnv>).get('session')?.account.id;

@@ -132,7 +132,7 @@ export const en: Messages = {
     tabList: 'List',
     tabChat: 'Chat with the agent',
     filterAria: 'Filter transactions',
-    filters: { todas: 'All', entradas: 'Money in', saidas: 'Money out' },
+    filters: { all: 'All', CREDIT: 'Money in', DEBIT: 'Money out' },
     emptyTitle: 'No transactions',
     emptyDescription: 'There is nothing for this filter.',
     loadMore: 'Load more',
@@ -239,9 +239,9 @@ export const en: Messages = {
     readonly: 'Read-only in this version.',
     replaceFailed: (reason) => `We couldn't change the key: ${reason}`,
     notices: {
-      criada: 'Key added. You can now receive Pix with it.',
-      trocada: 'Key changed.',
-      excluida: 'Key deleted.',
+      created: 'Key added. You can now receive Pix with it.',
+      replaced: 'Key changed.',
+      deleted: 'Key deleted.',
     },
   },
   charges: {
@@ -265,10 +265,10 @@ export const en: Messages = {
     refund: 'Refund',
     defaultDescription: 'Sale',
     notices: {
-      criada: 'Charge created.',
-      paga: 'Payment approved: the net amount is already in your balance.',
-      cancelada: 'Charge canceled.',
-      reembolsada: 'Refund done: the amount went back to the buyer.',
+      created: 'Charge created.',
+      paid: 'Payment approved: the net amount is already in your balance.',
+      canceled: 'Charge canceled.',
+      refunded: 'Refund done: the amount went back to the buyer.',
     },
   },
   cards: {
@@ -286,9 +286,9 @@ export const en: Messages = {
     block: 'Block card',
     unblock: 'Unblock card',
     notices: {
-      emitido: 'Virtual card created. Ready to use.',
-      bloqueado: 'Card blocked. Purchases will be declined until you unblock it.',
-      desbloqueado: 'Card unblocked.',
+      issued: 'Virtual card created. Ready to use.',
+      blocked: 'Card blocked. Purchases will be declined until you unblock it.',
+      unblocked: 'Card unblocked.',
     },
   },
   forms: {

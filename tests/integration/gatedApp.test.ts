@@ -174,7 +174,7 @@ describe('gate: no session', () => {
 
   it('shows the domain hint after a refused sign-in', async () => {
     const gate = setup();
-    const html = await (await gate.get('/auth/login?erro=dominio')).text();
+    const html = await (await gate.get('/auth/login?error=domain')).text();
     expect(html).toContain('Use your @minders.io account.');
   });
 
@@ -238,9 +238,9 @@ describe('gate: sign-in flow', () => {
 
     const home = await gate.get('/', { headers: { cookie: `mp_auth=${sessionId}`, accept: 'text/html' } });
     expect(home.status).toBe(302);
-    expect(home.headers.get('location')).toBe('/entrar');
+    expect(home.headers.get('location')).toBe('/sign-in');
 
-    const login = await gate.get('/entrar', { headers: { cookie: `mp_auth=${sessionId}` } });
+    const login = await gate.get('/sign-in', { headers: { cookie: `mp_auth=${sessionId}` } });
     expect(login.status).toBe(200);
   });
 
@@ -279,14 +279,14 @@ describe('gate: sign-in flow', () => {
     const gate = setup();
     const { callback } = await signIn(gate, { hd: 'gmail.com', email: 'maria@gmail.com' });
     expect(callback.status).toBe(302);
-    expect(callback.headers.get('location')).toBe('/auth/login?erro=dominio');
+    expect(callback.headers.get('location')).toBe('/auth/login?error=domain');
     expect(cookieValue(callback, 'mp_auth')).toBeFalsy();
   });
 
   it('sends an unverified account back to the sign-in screen with the hint', async () => {
     const gate = setup();
     const { callback } = await signIn(gate, { email_verified: false });
-    expect(callback.headers.get('location')).toBe('/auth/login?erro=dominio');
+    expect(callback.headers.get('location')).toBe('/auth/login?error=domain');
   });
 
   it('answers 400 for other refusals, such as a wrong issuer', async () => {
@@ -308,7 +308,7 @@ describe('gate: sign-in flow', () => {
     const gate = setup();
     const { callback } = await signIn(gate);
     const sessionId = cookieValue(callback, 'mp_auth') ?? '';
-    await gate.get('/entrar', { headers: { cookie: `mp_auth=${sessionId}` } });
+    await gate.get('/sign-in', { headers: { cookie: `mp_auth=${sessionId}` } });
     await signIn(gate, { hd: 'gmail.com' });
     const lines = logged.map((args) => args.map(String).join(' '));
     expect(lines).toContain('[auth] sign-in ok');
@@ -361,18 +361,18 @@ describe('gate: logout and CSRF', () => {
   });
 });
 
-describe('gate: the /entrar sign-out form ends the Google session', () => {
+describe('gate: the /sign-in sign-out form ends the Google session', () => {
   it('shows the panel link and the "Sair da conta" form in web mode', async () => {
     const gate = setup({ webMode: true });
     const { callback } = await signIn(gate);
     const sessionId = cookieValue(callback, 'mp_auth') ?? '';
-    const html = await (await gate.get('/entrar', { headers: { cookie: `mp_auth=${sessionId}` } })).text();
+    const html = await (await gate.get('/sign-in', { headers: { cookie: `mp_auth=${sessionId}` } })).text();
     expect(html).toContain('href="/admin"');
     expect(html).toContain('<form method="post" action="/auth/logout">');
     expect(html).toContain('Sair da conta');
   });
 
-  it('posting that form really ends the session: old cookie, /, /admin, /entrar and the session store all refuse it', async () => {
+  it('posting that form really ends the session: old cookie, /, /admin, /sign-in and the session store all refuse it', async () => {
     const gate = setup({ webMode: true });
     const { callback } = await signIn(gate);
     const sessionId = cookieValue(callback, 'mp_auth') ?? '';
@@ -391,7 +391,7 @@ describe('gate: the /entrar sign-out form ends the Google session', () => {
     const cookie = { cookie: `mp_auth=${sessionId}` };
     expect((await gate.get('/', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
     expect((await gate.get('/admin', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
-    expect((await gate.get('/entrar', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
+    expect((await gate.get('/sign-in', { headers: { ...cookie, accept: 'text/html' } })).headers.get('location')).toBe('/auth/login');
     const api = await gate.get('/api/health', { headers: { ...cookie, accept: 'application/json' } });
     expect(api.status).toBe(401);
   });
@@ -402,10 +402,10 @@ describe('gate: cookies and workspace cap', () => {
     const gate = setup();
     const { callback } = await signIn(gate);
     const sessionId = cookieValue(callback, 'mp_auth') ?? '';
-    const page = await (await gate.get('/entrar', { headers: { cookie: `mp_auth=${sessionId}` } })).text();
+    const page = await (await gate.get('/sign-in', { headers: { cookie: `mp_auth=${sessionId}` } })).text();
     const customerId = /name="customerId" value="([0-9a-f-]{36})"/.exec(page)?.[1] ?? '';
     expect(customerId).not.toBe('');
-    const login = await gate.get('/entrar', {
+    const login = await gate.get('/sign-in', {
       method: 'POST',
       headers: {
         origin: WEB_URL,
@@ -429,10 +429,10 @@ describe('gate: cookies and workspace cap', () => {
     const { callback } = await signIn(gate);
     expect(callback.status).toBe(302);
     const firstSession = cookieValue(callback, 'mp_auth') ?? '';
-    expect((await gate.get('/entrar', { headers: { cookie: `mp_auth=${firstSession}` } })).status).toBe(200);
+    expect((await gate.get('/sign-in', { headers: { cookie: `mp_auth=${firstSession}` } })).status).toBe(200);
 
     const second = gate.sessions.create('bia@minders.io');
-    const refused = await gate.get('/entrar', { headers: { cookie: `mp_auth=${second}`, accept: 'text/html' } });
+    const refused = await gate.get('/sign-in', { headers: { cookie: `mp_auth=${second}`, accept: 'text/html' } });
     expect(refused.status).toBe(503);
     expect(await refused.text()).toContain('Too many people are testing right now. Try again later.');
   });

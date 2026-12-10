@@ -2,7 +2,7 @@
  * What it is: the app's fixed header (logo + screen title + PT | EN language + "Sign out").
  * Why it exists: visual identity on every screen; it has `view-transition-name`
  *   (in the CSS) to "stay still" while the content changes between pages.
- *   The language switch is a form (POST /idioma) with one button per language: it works without JavaScript
+ *   The language switch is a form (POST /language) with one button per language: it works without JavaScript
  *   and goes back to the same screen. It also shows on the sign-in screen.
  * Used by: AppLayout.
  */
@@ -42,13 +42,13 @@ export function Header({ title, signedIn }: HeaderProps) {
         <Logo />
       </a>
       {title ? <span class="m-header__title">{title}</span> : null}
-      <form class="m-header__locale" method="post" action="/idioma" aria-label={t.header.languageAria}>
-        <input type="hidden" name="voltar" value={currentPath()} />
+      <form class="m-header__locale" method="post" action="/language" aria-label={t.header.languageAria}>
+        <input type="hidden" name="back" value={currentPath()} />
         {LOCALES.map((option) => (
           <button
             class={`m-header__locale-button${option === locale ? ' m-header__locale-button--active' : ''}`}
             type="submit"
-            name="idioma"
+            name="locale"
             value={option}
             lang={option}
             aria-label={t.header.languageNames[option]}
@@ -60,7 +60,7 @@ export function Header({ title, signedIn }: HeaderProps) {
         ))}
       </form>
       {signedIn ? (
-        <form class="m-header__logout" method="post" action="/sair">
+        <form class="m-header__logout" method="post" action="/sign-out">
           <button class="m-header__logout-button" type="submit" data-track="header_sign_out">
             {t.header.logout}
           </button>

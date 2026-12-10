@@ -193,7 +193,7 @@ const PIX_TRANSFER = {
 describe('admin panel: access', () => {
   it('without a session, the panel sends the browser to the sign-in page', async () => {
     const g = gate();
-    for (const path of ['/admin', '/admin/chaves', '/admin/banco']) {
+    for (const path of ['/admin', '/admin/keys', '/admin/database']) {
       const response = await g.get(path);
       expect(response.status, path).toBe(302);
       expect(response.headers.get('location'), path).toBe('/auth/login');
@@ -203,7 +203,7 @@ describe('admin panel: access', () => {
   it('with a session, the three tabs answer and show the email only once', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    for (const path of ['/admin', '/admin/chaves', '/admin/banco']) {
+    for (const path of ['/admin', '/admin/keys', '/admin/database']) {
       const response = await g.get(path, { cookie });
       expect(response.status, path).toBe(200);
       const body = await html(response);
@@ -222,7 +222,7 @@ describe('admin panel: access', () => {
   it('a POST without the page origin is refused (CSRF)', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    const response = await g.post('/admin/chaves/apagar', {}, { cookie, origin: 'https://evil.example' });
+    const response = await g.post('/admin/keys/delete', {}, { cookie, origin: 'https://evil.example' });
     expect(response.status).toBe(403);
   });
 });
@@ -231,11 +231,11 @@ describe('admin panel: keys', () => {
   it('saves a key: the page shows only the mask and the raw key never appears in any response', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    const saved = await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    const saved = await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
     expect(saved.status).toBe(303);
-    expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
+    expect(saved.headers.get('location')).toBe('/admin/keys?ok=keys-saved');
 
-    const page = await html(await g.get('/admin/chaves', { cookie }));
+    const page = await html(await g.get('/admin/keys', { cookie }));
     expect(page).toContain('Current: ••••3456');
     expect(page).not.toContain(BRAZE_KEY);
     expect(page).toContain('value="" autocomplete="off"');
@@ -249,10 +249,10 @@ describe('admin panel: keys', () => {
     const g = gate();
     const cookie = await signIn(g);
     const accountId = await firstAccountId(g, cookie);
-    const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
+    const cleared = await g.post('/admin/keys/delete', {}, { cookie });
     expect(cleared.status).toBeLessThan(400);
-    const saved = await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
-    expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
+    const saved = await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
+    expect(saved.headers.get('location')).toBe('/admin/keys?ok=keys-saved');
 
     const response = await g.postJson('/api/agent/balance-summary', { accountId, period: '7d' }, cookie);
     expect(response.status).toBe(200);
@@ -263,17 +263,17 @@ describe('admin panel: keys', () => {
   it('an invalid Braze endpoint is refused, and the old keys are kept', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
 
     const refused = await g.post(
-      '/admin/chaves',
+      '/admin/keys',
       { brazeApiKey: 'nova-chave-zz', brazeEndpoint: 'https://evil.example.com' },
       { cookie },
     );
     expect(refused.status).toBe(303);
-    expect(refused.headers.get('location')).toBe('/admin/chaves?erro=chaves');
+    expect(refused.headers.get('location')).toBe('/admin/keys?error=keys');
 
-    const page = await html(await g.get('/admin/chaves?erro=chaves', { cookie }));
+    const page = await html(await g.get('/admin/keys?error=keys', { cookie }));
     expect(page).toContain('Current: ••••3456');
     expect(page).not.toContain('nova-chave-zz');
     expect(page).not.toContain(BRAZE_KEY);
@@ -282,10 +282,10 @@ describe('admin panel: keys', () => {
   it('an empty secret field keeps the current key', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
-    await g.post('/admin/chaves', { brazeApiKey: '', airbridgeAppName: 'demo_app' }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: '', airbridgeAppName: 'demo_app' }, { cookie });
 
-    const page = await html(await g.get('/admin/chaves', { cookie }));
+    const page = await html(await g.get('/admin/keys', { cookie }));
     expect(page).toContain('Current: ••••3456');
     expect(page).toContain('value="demo_app"');
   });
@@ -293,11 +293,11 @@ describe('admin panel: keys', () => {
   it('"Delete all keys" drops every key', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
 
-    const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
-    expect(cleared.headers.get('location')).toBe('/admin/chaves?ok=chaves-apagadas');
-    const page = await html(await g.get('/admin/chaves', { cookie }));
+    const cleared = await g.post('/admin/keys/delete', {}, { cookie });
+    expect(cleared.headers.get('location')).toBe('/admin/keys?ok=keys-deleted');
+    const page = await html(await g.get('/admin/keys', { cookie }));
     expect(page).toContain('No key saved');
   });
 });
@@ -306,7 +306,7 @@ describe('admin panel: database', () => {
   it('reset recreates the demo data, and keeps the keys', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
     const workspace = g.registry.open(EMAIL);
     // Orders reference customers; turn the check off only to empty the table for this test.
     workspace.db.pragma('foreign_keys = OFF');
@@ -314,8 +314,8 @@ describe('admin panel: database', () => {
     workspace.db.pragma('foreign_keys = ON');
     expect((workspace.db.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n).toBe(0);
 
-    const reset = await g.post('/admin/banco/reset', {}, { cookie });
-    expect(reset.headers.get('location')).toBe('/admin/banco?ok=banco-recriado');
+    const reset = await g.post('/admin/database/reset', {}, { cookie });
+    expect(reset.headers.get('location')).toBe('/admin/database?ok=database-reset');
     const after = g.registry.open(EMAIL);
     expect((after.db.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n).toBeGreaterThan(0);
     expect(g.hub.for(g.registry.keyFor(EMAIL)).keys().brazeApiKey).toBe(BRAZE_KEY);
@@ -333,8 +333,8 @@ describe('admin panel: database', () => {
     const key = g.registry.keyFor(EMAIL);
     expect(g.quotas.for(key).usage()).toEqual({ used: 1, limit: 1 });
 
-    const reset = await g.post('/admin/banco/reset', {}, { cookie });
-    expect(reset.headers.get('location')).toBe('/admin/banco?ok=banco-recriado');
+    const reset = await g.post('/admin/database/reset', {}, { cookie });
+    expect(reset.headers.get('location')).toBe('/admin/database?ok=database-reset');
 
     // The reset recreates the demo accounts (new ids). The allowance is the same object: no new calls for today.
     const afterAsk = await ask(await firstAccountId(g, cookie));
@@ -349,8 +349,8 @@ describe('admin panel: database', () => {
     g.registry.open(EMAIL);
     const key = g.registry.keyFor(EMAIL);
 
-    const refused = await g.post('/admin/banco/apagar', {}, { cookie });
-    expect(refused.headers.get('location')).toBe('/admin/banco?erro=confirmar');
+    const refused = await g.post('/admin/database/delete', {}, { cookie });
+    expect(refused.headers.get('location')).toBe('/admin/database?error=confirm');
     expect(existsSync(join(dir, `${key}.db`))).toBe(true);
   });
 
@@ -359,10 +359,10 @@ describe('admin panel: database', () => {
     const cookie = await signIn(g);
     const key = g.registry.keyFor(EMAIL);
     g.registry.open(EMAIL);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
 
-    const deleted = await g.post('/admin/banco/apagar', { confirmar: 'sim' }, { cookie });
-    expect(deleted.headers.get('location')).toBe('/admin/banco?ok=banco-apagado');
+    const deleted = await g.post('/admin/database/delete', { confirm: 'yes' }, { cookie });
+    expect(deleted.headers.get('location')).toBe('/admin/database?ok=database-deleted');
     expect(existsSync(join(dir, `${key}.db`))).toBe(false);
     expect(g.hub.for(key).keys().brazeApiKey).toBe('');
 
@@ -378,9 +378,9 @@ describe('admin panel: database', () => {
     const fourDaysAgo = (Date.now() - 4 * 24 * 60 * 60 * 1000) / 1000;
     utimesSync(join(dir, `${otherKey}.db`), fourDaysAgo, fourDaysAgo);
 
-    const cleaned = await g.post('/admin/banco/limpar', {}, { cookie });
-    expect(cleaned.headers.get('location')).toBe('/admin/banco?ok=limpos&n=1');
-    const page = await html(await g.get('/admin/banco?ok=limpos&n=1', { cookie }));
+    const cleaned = await g.post('/admin/database/cleanup', {}, { cookie });
+    expect(cleaned.headers.get('location')).toBe('/admin/database?ok=cleaned&n=1');
+    const page = await html(await g.get('/admin/database?ok=cleaned&n=1', { cookie }));
     expect(page).toContain('1 removed.');
     expect(existsSync(join(dir, `${otherKey}.db`))).toBe(false);
   });
@@ -389,7 +389,7 @@ describe('admin panel: database', () => {
 describe('admin panel: ao vivo and guia', () => {
   it('without a session, the live page, the stream and the guide send the browser to sign-in', async () => {
     const g = gate();
-    for (const path of ['/admin/ao-vivo', '/admin/ao-vivo/stream', '/admin/guia']) {
+    for (const path of ['/admin/live', '/admin/live/stream', '/admin/guide']) {
       const response = await g.get(path);
       expect(response.status, path).toBe(302);
       expect(response.headers.get('location'), path).toBe('/auth/login');
@@ -399,7 +399,7 @@ describe('admin panel: ao vivo and guia', () => {
   it('the live page marks its tab, loads the script with defer, and has no inline script or style', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    const body = await html(await g.get('/admin/ao-vivo', { cookie }));
+    const body = await html(await g.get('/admin/live', { cookie }));
     expect(body).toContain('aria-current="page">Live</a>');
     expect(body).toMatch(/<script src="\/static\/js\/live\.js"[^>]*defer/);
     expect(body).toContain('class="m-button m-button--ghost m-admin__live-pause"');
@@ -430,7 +430,7 @@ describe('admin panel: ao vivo and guia', () => {
     const cookie = await signIn(g);
     g.hub.for(g.registry.keyFor(EMAIL)).tracker.track('pix_sent', PIX_TRANSFER);
 
-    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    const response = await g.get('/admin/live/stream', { cookie });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/event-stream');
     expect(response.headers.get('cache-control')).toBe('no-cache');
@@ -460,7 +460,7 @@ describe('admin panel: ao vivo and guia', () => {
     workspace.tracker.track('pix_sent', PIX_TRANSFER);
     workspace.tracker.track('pix_sent', PIX_TRANSFER);
 
-    const response = await g.get('/admin/ao-vivo/stream', { cookie, lastEventId: '1' });
+    const response = await g.get('/admin/live/stream', { cookie, lastEventId: '1' });
     const { text } = await readSse(response, (sofar) => sofar.includes('\n\n'));
     expect(text).toContain('id: 2');
     expect(text).not.toContain('id: 1\n');
@@ -469,7 +469,7 @@ describe('admin panel: ao vivo and guia', () => {
   it('a stream with the sign-in gone ends at its next heartbeat, without waiting for the maximum time', async () => {
     const g = gate({ live: { heartbeatMs: 10, maxStreamMs: 60_000 } });
     const cookie = await signIn(g);
-    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    const response = await g.get('/admin/live/stream', { cookie });
     const signedOut = await g.post('/auth/logout', {}, { cookie });
     expect(signedOut.status).toBe(302);
 
@@ -482,7 +482,7 @@ describe('admin panel: ao vivo and guia', () => {
     const g = gate({ live: { heartbeatMs: 60_000, maxStreamMs: 60_000 } });
     const cookie = await signIn(g);
     const workspace = g.hub.for(g.registry.keyFor(EMAIL));
-    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    const response = await g.get('/admin/live/stream', { cookie });
     await g.post('/auth/logout', {}, { cookie });
 
     workspace.tracker.track('pix_sent', PIX_TRANSFER);
@@ -495,13 +495,13 @@ describe('admin panel: ao vivo and guia', () => {
     const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 60_000 } });
     const cookie = await signIn(g);
     for (let i = 0; i < 3; i += 1) {
-      const response = await g.head('/admin/ao-vivo/stream', { cookie });
+      const response = await g.head('/admin/live/stream', { cookie });
       expect(response.status).toBe(405);
       expect(response.headers.get('allow')).toBe('GET');
     }
 
     const opened: Response[] = [];
-    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/live/stream', { cookie }));
     expect(opened.every((response) => response.status === 200)).toBe(true);
     for (const response of opened) await response.body?.cancel();
   });
@@ -514,10 +514,10 @@ describe('admin panel: ao vivo and guia', () => {
     workspace.tracker.track('pix_sent', PIX_TRANSFER);
     // Never read. In-process the writes do not block, so this checks the max-time release, not a stuck write.
     const stuck: Response[] = [];
-    for (let i = 0; i < 3; i += 1) stuck.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    for (let i = 0; i < 3; i += 1) stuck.push(await g.get('/admin/live/stream', { cookie }));
     await new Promise((resolve) => setTimeout(resolve, 150));
 
-    const next = await g.get('/admin/ao-vivo/stream', { cookie });
+    const next = await g.get('/admin/live/stream', { cookie });
     expect(next.status).toBe(200);
     await next.body?.cancel();
     for (const response of stuck) await response.body?.cancel();
@@ -526,7 +526,7 @@ describe('admin panel: ao vivo and guia', () => {
   it('the stream ends at the maximum time', async () => {
     const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 30 } });
     const cookie = await signIn(g);
-    const { ended } = await readSse(await g.get('/admin/ao-vivo/stream', { cookie }), () => false, 2000);
+    const { ended } = await readSse(await g.get('/admin/live/stream', { cookie }), () => false, 2000);
     expect(ended).toBe(true);
   });
 
@@ -534,10 +534,10 @@ describe('admin panel: ao vivo and guia', () => {
     const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 60_000 } });
     const cookie = await signIn(g);
     const opened: Response[] = [];
-    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/live/stream', { cookie }));
     expect(opened.every((response) => response.status === 200)).toBe(true);
 
-    const refused = await g.get('/admin/ao-vivo/stream', { cookie });
+    const refused = await g.get('/admin/live/stream', { cookie });
     expect(refused.status).toBe(429);
     expect(await refused.text()).toBe('Too many open connections.');
     for (const response of opened) await response.body?.cancel();
@@ -546,8 +546,8 @@ describe('admin panel: ao vivo and guia', () => {
   it('the guide lists every tracked event with its destinations, and shows no secret or inline code', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
-    const body = await html(await g.get('/admin/guia', { cookie }));
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
+    const body = await html(await g.get('/admin/guide', { cookie }));
     expect(body).toContain('aria-current="page">Guide</a>');
     for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
     expect(body).toContain(`<td>${TRACKING_PLAN.pix_sent.description}</td>`);
@@ -618,7 +618,7 @@ describe('local test sign-in and sign-out', () => {
     const g = gate();
     const cookie = await signIn(g);
     const key = g.registry.keyFor(EMAIL);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
     const sessionId = cookie.slice('mp_auth='.length);
 
     const out = await g.post('/auth/logout', {}, { cookie });
@@ -638,8 +638,8 @@ describe('local test sign-in and sign-out', () => {
   it('the log lines never show the email or a key', async () => {
     const g = gate();
     const cookie = await signIn(g);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
-    await g.post('/admin/banco/limpar', {}, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
+    await g.post('/admin/database/cleanup', {}, { cookie });
     await g.post('/auth/logout', {}, { cookie });
     expect(logged.length).toBeGreaterThan(0);
     for (const line of logged) {
@@ -659,17 +659,17 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     g.registry.open(EMAIL);
     const paths = [
       '/admin',
-      '/admin/ao-vivo',
-      '/admin/chaves',
-      '/admin/banco',
-      '/admin/guia',
-      '/admin/chaves?ok=chaves-salvas',
-      '/admin/chaves?ok=chaves-apagadas',
-      '/admin/chaves?erro=chaves',
-      '/admin/banco?ok=banco-recriado',
-      '/admin/banco?ok=banco-apagado',
-      '/admin/banco?ok=limpos&n=2',
-      '/admin/banco?erro=confirmar',
+      '/admin/live',
+      '/admin/keys',
+      '/admin/database',
+      '/admin/guide',
+      '/admin/keys?ok=keys-saved',
+      '/admin/keys?ok=keys-deleted',
+      '/admin/keys?error=keys',
+      '/admin/database?ok=database-reset',
+      '/admin/database?ok=database-deleted',
+      '/admin/database?ok=cleaned&n=2',
+      '/admin/database?error=confirm',
     ];
     for (const path of paths) {
       const body = await html(await g.get(path, { cookie }));
@@ -681,7 +681,7 @@ describe('admin panel: English only, sidebar actions and intro', () => {
 
   it('the sign-in page and the full page are in English', async () => {
     const g = gate({ maxWorkspaces: 1 });
-    for (const path of ['/auth/login', '/auth/login?erro=dominio']) {
+    for (const path of ['/auth/login', '/auth/login?error=domain']) {
       const body = await html(await g.get(path));
       expect(body, path).toContain('<html lang="en">');
       expect(body, path).toContain('<title>Sign in | Minders Pay</title>');
@@ -713,9 +713,9 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     const cookie = await signIn(g);
     const empty = await html(await g.get('/admin', { cookie }));
     expect(empty).toMatch(/m-admin__pill--sem_chave">No key</);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
     expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--simulacao">Dry run</);
-    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY, sendForReal: 'on' }, { cookie });
     expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--ativo">Active</);
   });
 
@@ -757,8 +757,8 @@ describe('admin panel: English only, sidebar actions and intro', () => {
     expect(text).toContain(
       'This panel controls your own copy of the Minders Pay demo. 1) Paste your Amplitude, Braze or AirBridge keys in Keys. 2) Click Open demo and do something, like a Pix. 3) Watch the event arrive in Live.',
     );
-    expect(intro).toContain('<a href="/admin/chaves">Keys</a>');
-    expect(intro).toContain('<a href="/admin/ao-vivo">Live</a>');
+    expect(intro).toContain('<a href="/admin/keys">Keys</a>');
+    expect(intro).toContain('<a href="/admin/live">Live</a>');
     expect(body.indexOf('Your demo')).toBeLessThan(body.indexOf('m-admin__grid'));
   });
 });
@@ -805,9 +805,25 @@ describe('sign-in screen', () => {
 
   it('shows the refused notice above the button only after a refused sign-in', async () => {
     const g = gate({ domain: 'example.org' });
-    const refused = await html(await g.get('/auth/login?erro=dominio'));
+    const refused = await html(await g.get('/auth/login?error=domain'));
     expect(refused).toMatch(/<p class="m-auth__notice" role="alert">Use your @example\.org account\.<\/p>/);
     expect(refused.indexOf('m-auth__notice')).toBeLessThan(refused.indexOf('m-auth__button'));
     expect(await html(await g.get('/auth/login'))).not.toContain('m-auth__notice');
+  });
+});
+
+describe('the old Portuguese paths are gone', () => {
+  it('answer 404 with no redirect: a demo page, an admin page and a form post', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const answers = {
+      'GET demo': await g.get('/extrato', { cookie }), // old path
+      'GET admin': await g.get('/admin/ao-vivo', { cookie }), // old path
+      'POST demo': await g.post('/sair', {}, { cookie }), // old path
+    };
+    for (const [name, response] of Object.entries(answers)) {
+      expect(response.status, name).toBe(404);
+      expect(response.headers.get('location'), name).toBeNull();
+    }
   });
 });

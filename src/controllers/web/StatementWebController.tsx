@@ -18,9 +18,9 @@ import { type DirectionFilter, type StatementDay, StatementPage } from '../../vi
 
 const PAGE_SIZE = 30;
 const DIRECTION_BY_FILTER: Record<DirectionFilter, TransactionDirection | undefined> = {
-  todas: undefined,
-  entradas: 'CREDIT',
-  saidas: 'DEBIT',
+  all: undefined,
+  CREDIT: 'CREDIT',
+  DEBIT: 'DEBIT',
 };
 
 export class StatementWebController {
@@ -29,7 +29,7 @@ export class StatementWebController {
     private readonly chat: StatementChatAgent,
   ) {}
 
-  /** GET /extrato?direcao=todas|entradas|saidas&pagina=N (shows from page 1 to N). */
+  /** GET /statement?direction=all|CREDIT|DEBIT&page=N (shows from page 1 to N). */
   show(c: Context<WebEnv>, filter: DirectionFilter, page: number) {
     const { account } = c.get('session');
     const { t, fmt } = i18nOf(c);
@@ -40,13 +40,13 @@ export class StatementWebController {
       <StatementPage
         filter={filter}
         days={groupByDay(result.items.map((transaction) => transaction.toJSON()), fmt)}
-        nextPageHref={hasMore ? `/extrato?direcao=${filter}&pagina=${page + 1}` : undefined}
+        nextPageHref={hasMore ? `/statement?direction=${filter}&page=${page + 1}` : undefined}
       />,
       pageProps(t.statement.title),
     );
   }
 
-  /** GET /extrato?aba=conversar — the ready-made questions change with the customer type and the language. */
+  /** GET /statement?tab=chat — the ready-made questions change with the customer type and the language. */
   showChat(c: Context<WebEnv>) {
     const { customer, account } = c.get('session');
     const { t } = i18nOf(c);
@@ -57,16 +57,16 @@ export class StatementWebController {
     );
   }
 
-  /** POST /extrato/conversa — asks the agent and goes back to the conversation, scrolling to the answer. */
+  /** POST /statement/chat — asks the agent and goes back to the conversation, scrolling to the answer. */
   async ask(c: Context<WebEnv>, question: string) {
     await this.chat.ask(c.get('session').account.id, question, i18nOf(c).locale);
-    return c.redirect('/extrato?aba=conversar#ultima');
+    return c.redirect('/statement?tab=chat#latest');
   }
 
-  /** POST /extrato/conversa/nova */
+  /** POST /statement/chat/new */
   newConversation(c: Context<WebEnv>) {
     this.chat.startNewConversation(c.get('session').account.id);
-    return c.redirect('/extrato?aba=conversar');
+    return c.redirect('/statement?tab=chat');
   }
 }
 

@@ -5,6 +5,7 @@
  */
 import type { ClickId } from '../../analytics/trackingPlan.ts';
 import type { TransactionJson } from '../../domain/entities/Transaction.ts';
+import type { TransactionDirection } from '../../domain/enums.ts';
 import { Button } from '../components/Button.tsx';
 import { Chip } from '../components/Chip.tsx';
 import { EmptyState } from '../components/EmptyState.tsx';
@@ -12,7 +13,7 @@ import { Tabs } from '../components/Tabs.tsx';
 import { TransactionItem } from '../components/TransactionItem.tsx';
 import { useI18n } from '../useI18n.ts';
 
-export type DirectionFilter = 'todas' | 'entradas' | 'saidas';
+export type DirectionFilter = 'all' | TransactionDirection;
 
 /** Statement tabs: the list of entries or the conversation with the agent. */
 export function StatementTabs({ active }: { active: 'list' | 'chat' }) {
@@ -21,9 +22,9 @@ export function StatementTabs({ active }: { active: 'list' | 'chat' }) {
     <Tabs
       label={t.statement.tabsAria}
       items={[
-        { href: '/extrato', label: t.statement.tabList, active: active === 'list', track: 'statement_tab_list' },
+        { href: '/statement', label: t.statement.tabList, active: active === 'list', track: 'statement_tab_list' },
         {
-          href: '/extrato?aba=conversar',
+          href: '/statement?tab=chat',
           label: t.statement.tabChat,
           active: active === 'chat',
           track: 'statement_tab_chat',
@@ -47,9 +48,9 @@ export interface StatementPageProps {
 
 /** Filters (the label comes from the dictionary, by the same value). */
 const FILTERS: { value: DirectionFilter; tone: 'neutral' | 'mint' | 'coral'; track: ClickId }[] = [
-  { value: 'todas', tone: 'neutral', track: 'statement_filter_all' },
-  { value: 'entradas', tone: 'mint', track: 'statement_filter_in' },
-  { value: 'saidas', tone: 'coral', track: 'statement_filter_out' },
+  { value: 'all', tone: 'neutral', track: 'statement_filter_all' },
+  { value: 'CREDIT', tone: 'mint', track: 'statement_filter_in' },
+  { value: 'DEBIT', tone: 'coral', track: 'statement_filter_out' },
 ];
 
 /** Statement grouped by day. */
@@ -63,7 +64,7 @@ export function StatementPage({ filter, days, nextPageHref }: StatementPageProps
         {FILTERS.map((option) => (
           <Chip
             tone={option.tone}
-            href={`/extrato?direcao=${option.value}`}
+            href={`/statement?direction=${option.value}`}
             active={option.value === filter}
             track={option.track}
           >

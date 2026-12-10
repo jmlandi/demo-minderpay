@@ -115,7 +115,7 @@
   nameFilter.addEventListener('input', applyFilters);
   kindFilter.addEventListener('change', applyFilters);
 
-  var source = new EventSource('/admin/ao-vivo/stream');
+  var source = new EventSource('/admin/live/stream');
   source.addEventListener('entry', function (event) {
     var entry;
     try {

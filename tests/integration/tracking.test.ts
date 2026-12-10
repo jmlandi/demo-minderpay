@@ -32,7 +32,7 @@ function setup() {
     return { status: response.status, html: await response.text() };
   }
   const signIn = async () => {
-    await send('POST', '/entrar', { customerId: person.id });
+    await send('POST', '/sign-in', { customerId: person.id });
     testApp.analytics.events.length = 0;
   };
   return { ...testApp, send, signIn, person, account, merchantAccount };
@@ -41,14 +41,14 @@ function setup() {
 describe('page views', () => {
   it('records the sign-in screen without an account', async () => {
     const { send, analytics } = setup();
-    await send('GET', '/entrar');
+    await send('GET', '/sign-in');
     expect(analytics.events).toEqual([{ event: 'page_viewed', properties: { screen: 'sign_in', locale: 'pt-BR' } }]);
   });
 
   it('records each screen with the signed-in account', async () => {
     const { send, signIn, analytics, account } = setup();
     await signIn();
-    for (const path of ['/', '/extrato', '/extrato?aba=conversar', '/pix', '/pix/chaves', '/cobrar', '/cartoes']) {
+    for (const path of ['/', '/statement', '/statement?tab=chat', '/pix', '/pix/keys', '/charges', '/cards']) {
       await send('GET', path);
     }
 
@@ -67,7 +67,7 @@ describe('page views', () => {
   it('never sends the Pix key that is in the address', async () => {
     const { send, signIn, analytics } = setup();
     await signIn();
-    await send('GET', `/pix/valor?chave=${encodeURIComponent(RECIPIENT_EMAIL)}`);
+    await send('GET', `/pix/amount?key=${encodeURIComponent(RECIPIENT_EMAIL)}`);
 
     expect(analytics.events.map((e) => e.properties.screen)).toEqual(['pix_amount']);
     expect(JSON.stringify(analytics.events)).not.toContain('example.com');
@@ -122,9 +122,9 @@ describe('clicks', () => {
 describe('account and money events', () => {
   it('records sign-in, language change and sign-out', async () => {
     const { send, analytics, person, account } = setup();
-    await send('POST', '/entrar', { customerId: person.id });
-    await send('POST', '/idioma', { idioma: 'en' });
-    await send('POST', '/sair');
+    await send('POST', '/sign-in', { customerId: person.id });
+    await send('POST', '/language', { locale: 'en' });
+    await send('POST', '/sign-out');
 
     expect(analytics.events).toEqual([
       { event: 'signed_in', properties: { accountId: account.id } },

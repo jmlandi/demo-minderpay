@@ -26,7 +26,7 @@ export function PixTabs({ active }: { active: 'send' | 'keys' }) {
       label={t.pix.tabsAria}
       items={[
         { href: '/pix', label: t.pix.tabSend, active: active === 'send', track: 'pix_tab_send' },
-        { href: '/pix/chaves', label: t.pix.tabKeys, active: active === 'keys', track: 'pix_tab_keys' },
+        { href: '/pix/keys', label: t.pix.tabKeys, active: active === 'keys', track: 'pix_tab_keys' },
       ]}
     />
   );
@@ -73,9 +73,9 @@ export function PixKeyPage({ pixKey, error, demoRecipients = [] }: PixKeyPagePro
       <PixTabs active="send" />
       <Stepper steps={t.pix.steps} current={0} />
       <h1 class="m-page-title m-display">{t.pix.keyHeading}</h1>
-      <form class="m-form" method="get" action="/pix/valor">
+      <form class="m-form" method="get" action="/pix/amount">
         <Field
-          name="chave"
+          name="key"
           label={t.pix.keyLabel}
           value={pixKey}
           placeholder={t.pix.keyPlaceholder}
@@ -97,7 +97,7 @@ export function PixKeyPage({ pixKey, error, demoRecipients = [] }: PixKeyPagePro
               <li>
                 <a
                   class="m-demo-recipients__item"
-                  href={`/pix/valor?chave=${encodeURIComponent(recipient.keyValue)}`}
+                  href={`/pix/amount?key=${encodeURIComponent(recipient.keyValue)}`}
                   data-track="pix_demo_recipient"
                 >
                   <span class="m-recipient__avatar" aria-hidden="true">
@@ -137,10 +137,10 @@ export function PixAmountPage(props: PixAmountPageProps) {
       <Stepper steps={t.pix.steps} current={1} />
       <h1 class="m-page-title m-display">{t.pix.amountHeading}</h1>
       <RecipientSummary recipient={props.recipient} />
-      <form class="m-form" method="get" action="/pix/confirmar">
-        <input type="hidden" name="chave" value={props.pixKey} />
+      <form class="m-form" method="get" action="/pix/confirm">
+        <input type="hidden" name="key" value={props.pixKey} />
         <Field
-          name="valor"
+          name="amount"
           label={t.pix.amountLabel}
           value={props.amount}
           inputMode="decimal"
@@ -153,7 +153,7 @@ export function PixAmountPage(props: PixAmountPageProps) {
           {t.pix.available} <Money cents={props.balanceCents} />
         </p>
         <Field
-          name="descricao"
+          name="description"
           label={t.pix.messageLabel}
           value={props.description}
           maxLength={MAX_DESCRIPTION_LENGTH}
@@ -182,7 +182,7 @@ export interface PixConfirmPageProps {
 /** Step 3: confirm. The only step that moves money (POST). */
 export function PixConfirmPage(props: PixConfirmPageProps) {
   const { t } = useI18n();
-  const backHref = `/pix/valor?chave=${encodeURIComponent(props.pixKey)}&valor=${encodeURIComponent(props.amount)}`;
+  const backHref = `/pix/amount?key=${encodeURIComponent(props.pixKey)}&amount=${encodeURIComponent(props.amount)}`;
   return (
     <div class="m-stack">
       <Stepper steps={t.pix.steps} current={2} />
@@ -200,9 +200,9 @@ export function PixConfirmPage(props: PixConfirmPageProps) {
         </p>
       ) : null}
       <form class="m-form" method="post" action="/pix">
-        <input type="hidden" name="chave" value={props.pixKey} />
-        <input type="hidden" name="centavos" value={String(props.amountCents)} />
-        <input type="hidden" name="descricao" value={props.description} />
+        <input type="hidden" name="key" value={props.pixKey} />
+        <input type="hidden" name="cents" value={String(props.amountCents)} />
+        <input type="hidden" name="description" value={props.description} />
         <input type="hidden" name="idempotencyKey" value={props.idempotencyKey} />
         <Button variant="primary" block track="pix_confirm">
           {t.pix.send}

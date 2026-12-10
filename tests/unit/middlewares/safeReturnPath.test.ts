@@ -12,12 +12,12 @@ const sameSite = (path: string) => new URL(path, SITE).origin === SITE;
 describe('safeReturnPath', () => {
   it('keeps internal paths with their query, and drops the hash', () => {
     expect(safeReturnPath('/')).toBe('/');
-    expect(safeReturnPath('/extrato?aba=conversar')).toBe('/extrato?aba=conversar');
-    expect(safeReturnPath('/extrato?aba=conversar#topo')).toBe('/extrato?aba=conversar');
+    expect(safeReturnPath('/statement?tab=chat')).toBe('/statement?tab=chat');
+    expect(safeReturnPath('/statement?tab=chat#top')).toBe('/statement?tab=chat');
   });
 
   it('refuses other sites, protocol-relative paths and missing values', () => {
-    for (const unsafe of [undefined, '', 'extrato', 'https://attacker.example', '//attacker.example', '/\\attacker.example']) {
+    for (const unsafe of [undefined, '', 'statement', 'https://attacker.example', '//attacker.example', '/\\attacker.example']) {
       expect(safeReturnPath(unsafe), String(unsafe)).toBe('/');
     }
   });
@@ -32,7 +32,7 @@ describe('safeReturnPath', () => {
     for (const unsafe of ['/.//attacker.example', '/%2e//attacker.example', '//local//attacker.example']) {
       expect(safeReturnPath(unsafe), unsafe).toBe('/');
     }
-    expect(safeReturnPath('/./extrato?aba=pix')).toBe('/extrato?aba=pix');
+    expect(safeReturnPath('/./statement?tab=pix')).toBe('/statement?tab=pix');
   });
 
   it('keeps an encoded tab as plain text on this site', () => {

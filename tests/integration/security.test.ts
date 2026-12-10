@@ -30,7 +30,7 @@ describe('security settings on the real app', () => {
 
   it('every page carries the browser protections', async () => {
     const { app } = createTestApp();
-    const response = await app.request('/entrar', { headers: { host: 'localhost:3000' } });
+    const response = await app.request('/sign-in', { headers: { host: 'localhost:3000' } });
     expect(response.status).toBe(200);
     expect(response.headers.get('x-frame-options')).toBe('DENY');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
