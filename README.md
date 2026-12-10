@@ -138,4 +138,5 @@ Then read:
 ## Stack
 
 TypeScript (strict) · Hono + Hono JSX (server-side rendering) · Zod · SQLite (`better-sqlite3`, plain SQL) ·
-`@anthropic-ai/sdk` · Vitest · tsx.
+`@anthropic-ai/sdk` (Claude), `@amplitude/ai` and `@amplitude/analytics-node` (analytics) · Vitest · tsx.
+OpenAI, Braze and AirBridge are called with plain `fetch`, without an SDK.
