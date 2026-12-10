@@ -95,7 +95,7 @@ any vendor autocapture. With the default dry run, each event is printed in the t
 | `npm test` | Runs the tests (Vitest) |
 | `npm run test:coverage` | Runs the tests and measures coverage (report in `coverage/`); fails below the floors in `vitest.config.ts` |
 | `npm run db:reset` | Deletes the local database and recreates the tables |
-| `npm run db:seed` | Creates 2 customers with ~60 entries over 60 days each |
+| `npm run db:seed` | Creates 2 customers and 90 days of history: Marina (PF) opens Café Bom Grão (PJ) in month 1 and moves her money to it, so her account is busiest in month 1 and the café's in month 3 |
 | `npm run tracking-plan` | Regenerates `docs/TRACKING_PLAN.md` after a change to the events |
 
 ## Folder map
@@ -111,7 +111,7 @@ src/
   agents/        summary and statement chat agents (+ prompts in agents/prompts/)
   i18n/          screen languages (pt-BR and en dictionaries)
   analytics/     tracking plan and providers (Amplitude, Braze, AirBridge)
-  database/      connection, migrations, reset and seed
+  database/      connection, migrations, reset, seed and seedHistory (the 90-day story)
   container.ts   where all the pieces are wired together
 public/          styles/ (Minders identity) and js/track.js (click tracking)
 tests/           unit/ and integration/

@@ -72,7 +72,7 @@ src/
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
   analytics/         trackingPlan (every event), GovernedTracker (check + routing), one tracker per provider, agent telemetry, analyticsWiring (dry run or live)
-  database/          connection, migrations, reset and seed
+  database/          connection, migrations, reset, seed and seedHistory (the 90-day story)
 public/styles/       tokens.css, base.css, components.css, transitions.css
 public/js/track.js   click tracking (the app works without it)
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
