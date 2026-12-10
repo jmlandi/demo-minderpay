@@ -12,7 +12,9 @@ import { WorkspaceAnalytics, NO_VENDOR_KEYS, type VendorKeys } from '../../../sr
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const TRANSACTION_ID = '22222222-2222-4222-8222-222222222222';
 const PIX = { accountId: ACCOUNT_ID, transactionId: TRANSACTION_ID, amountCents: 1500, isInternal: false } as const;
-const SENT: VendorKeys = { ...NO_VENDOR_KEYS, brazeApiKey: 'braze-key-9012', sendForReal: true };
+/** Placeholder key: repeated characters, so no secret scanner reads it as a real credential. */
+const FAKE_BRAZE_KEY = '0'.repeat(16);
+const SENT: VendorKeys = { ...NO_VENDOR_KEYS, brazeApiKey: FAKE_BRAZE_KEY, sendForReal: true };
 
 /** Fake sender: nothing leaves the test. */
 const noSend = async () => ({ ok: true, status: 200 });
