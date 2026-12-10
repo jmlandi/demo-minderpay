@@ -30,7 +30,7 @@ export function loadEnv(): Env {
   }
   const result = envSchema.safeParse(process.env);
   if (!result.success) {
-    throw new Error(`Configuração inválida no .env:\n${z.prettifyError(result.error)}`);
+    throw new Error(`Invalid configuration in .env:\n${z.prettifyError(result.error)}`);
   }
   return result.data;
 }
