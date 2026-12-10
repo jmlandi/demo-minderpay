@@ -46,7 +46,7 @@ export function i18nOf(c: Context): I18n {
 
 /**
  * Where to go back to after switching language. Only accepts internal paths ("/extrato?aba=..."):
- * "//site.com", "https://..." or "/\\site" become "/" (avoids redirecting outside the app).
+ * "//site.com", "https://...", "/\\site" or "/.//site" become "/" (avoids redirecting outside the app).
  */
 export function safeReturnPath(raw: string | undefined): string {
   if (!raw || !raw.startsWith('/') || UNSAFE_RETURN_CHARS.test(raw)) return '/';
@@ -58,5 +58,7 @@ export function safeReturnPath(raw: string | undefined): string {
   }
   // A browser drops tabs and newlines inside a redirect target, and "/\\host" reads as "//host": the URL must stay on our origin.
   if (target.origin !== RETURN_ORIGIN) return '/';
-  return `${target.pathname}${target.search}`;
+  const path = `${target.pathname}${target.search}`;
+  // The origin check passes "/.//host" (the parser drops the "/."), but the redirect would read "//host" as another site.
+  return path.startsWith('//') ? '/' : path;
 }

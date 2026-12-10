@@ -11,7 +11,9 @@ import { renderTrackingPlan } from '../../../src/analytics/renderTrackingPlan.ts
 import { screenFor } from '../../../src/analytics/screens.ts';
 import { CLICK_IDS, TRACKING_PLAN } from '../../../src/analytics/trackingPlan.ts';
 
-const PIX = { accountId: 'acct-1', transactionId: 'tx-1', amountCents: 1500, isInternal: false };
+const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
+const TRANSACTION_ID = '22222222-2222-4222-8222-222222222222';
+const PIX = { accountId: ACCOUNT_ID, transactionId: TRANSACTION_ID, amountCents: 1500, isInternal: false };
 
 function recorder() {
   const seen: AnalyticsEvent[] = [];
@@ -60,6 +62,22 @@ describe('GovernedTracker', () => {
 
     expect(amplitude.seen).toEqual([]);
     expect(lines.join()).not.toMatch(/example\.com|529\.982/);
+  });
+
+  it('rejects an 11-digit CPF or a phone number sent as an id', () => {
+    const { tracker, amplitude, lines } = setup();
+    tracker.track('pix_sent', { ...PIX, accountId: '11144477735' });
+    tracker.track('pix_sent', { ...PIX, accountId: '11987654321' });
+
+    expect(amplitude.seen).toEqual([]);
+    expect(lines.join()).not.toMatch(/11144477735|11987654321/);
+  });
+
+  it('accepts a real UUID as an id', () => {
+    const { tracker, amplitude } = setup();
+    tracker.track('pix_sent', PIX);
+
+    expect(amplitude.seen).toEqual(['pix_sent']);
   });
 
   it('never throws, even for an unknown event (analytics must not break a payment)', () => {
