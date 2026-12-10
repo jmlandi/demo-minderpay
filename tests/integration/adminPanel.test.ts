@@ -14,7 +14,10 @@ import { SessionStore } from '../../src/auth/SessionStore.ts';
 import { DEFAULT_AGENT_CONFIG } from '../../src/agents/createLlmClient.ts';
 import { createQuoteSource } from '../../src/quotes/createQuoteSource.ts';
 import { AnalyticsHub } from '../../src/workspaces/AnalyticsHub.ts';
+import { WorkspaceAnalytics } from '../../src/workspaces/WorkspaceAnalytics.ts';
+import type { HttpPost } from '../../src/analytics/httpPost.ts';
 import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
+import { QuotaBook } from '../../src/agents/QuotaBook.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
 
 const ORIGIN = 'http://localhost:3000';
@@ -46,22 +49,32 @@ interface Gate {
   registry: WorkspaceRegistry;
   hub: AnalyticsHub;
   sessions: SessionStore;
+  quotas: QuotaBook;
+  postJson: (path: string, body: unknown, cookie: string) => Promise<Response>;
+  /** Every vendor request the open workspaces sent (a fake sender: nothing leaves the test). */
+  sent: Array<{ url: string; body: string }>;
 }
 
 /** The gated app in local test sign-in mode (no Google client). */
-function gate(): Gate {
+function gate(options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number } = {}): Gate {
   const sessions = new SessionStore();
-  const hub = new AnalyticsHub();
+  const sent: Array<{ url: string; body: string }> = [];
+  const sendVendor: HttpPost = async (url, request) => {
+    sent.push({ url, body: request.body });
+    return { ok: true, status: 200 };
+  };
+  const hub = new AnalyticsHub(() => new WorkspaceAnalytics({ post: sendVendor }));
+  const quotas = new QuotaBook(options.dailyLimit ?? 30);
   const registry = new WorkspaceRegistry({
     dir,
     secret: SECRET,
     createApp: (db, key) =>
       createWorkspaceApp(db, key, {
         allowedHosts: ALLOWED,
-        agent: { ...DEFAULT_AGENT_CONFIG, mode: 'mock' },
+        agent: { ...DEFAULT_AGENT_CONFIG, mode: options.agentMode ?? 'mock' },
         quoteSource: createQuoteSource('local'),
         hub,
-        dailyLimit: 30,
+        quotas,
       }),
     onDelete: (key) => hub.drop(key),
   });
@@ -99,7 +112,21 @@ function gate(): Gate {
     if (init.cookie) headers.cookie = init.cookie;
     return app.request(path, { method: 'POST', headers, body: new URLSearchParams(form).toString() });
   };
-  return { get, post, registry, hub, sessions };
+  const postJson = async (path: string, body: unknown, cookie: string) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: ORIGIN, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  return { get, post, postJson, registry, hub, sessions, quotas, sent };
+}
+
+/** Returns the id of the first demo account the signed-in user sees. */
+async function firstAccountId(g: Gate, cookie: string): Promise<string> {
+  const body = (await (await g.get('/api/accounts', { cookie, json: true })).json()) as { data: Array<{ id: string }> };
+  const id = body.data[0]?.id;
+  if (!id) throw new Error('the demo has no accounts');
+  return id;
 }
 
 /** Signs in with the local test sign-in and returns the session cookie. */
@@ -137,6 +164,15 @@ describe('admin panel: access', () => {
     }
   });
 
+  it('the sidebar has a sign-out form that posts to /auth/logout', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    expect(body).toMatch(/<form[^>]*method="post"[^>]*action="\/auth\/logout"[^>]*>/);
+    expect(body).toContain('Sair da conta');
+    expect(body).toContain('Abrir demo');
+  });
+
   it('a POST without the page origin is refused (CSRF)', async () => {
     const g = gate();
     const cookie = await signIn(g);
@@ -161,6 +197,21 @@ describe('admin panel: keys', () => {
     const overview = await html(await g.get('/admin', { cookie }));
     expect(overview).not.toContain(BRAZE_KEY);
     expect(overview).toContain('Enviar de verdade');
+  });
+
+  it('keys saved after a clear reach a workspace that was already open, with no reset in between', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const accountId = await firstAccountId(g, cookie);
+    const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
+    expect(cleared.status).toBeLessThan(400);
+    const saved = await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
+
+    const response = await g.postJson('/api/agent/balance-summary', { accountId, period: '7d' }, cookie);
+    expect(response.status).toBe(200);
+    const brazeEvents = g.sent.filter((request) => request.url.endsWith('/users/track'));
+    expect(brazeEvents.some((request) => request.body.includes('agent_summary_requested'))).toBe(true);
   });
 
   it('an invalid Braze endpoint is refused, and the old keys are kept', async () => {
@@ -222,6 +273,28 @@ describe('admin panel: database', () => {
     const after = g.registry.open(EMAIL);
     expect((after.db.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n).toBeGreaterThan(0);
     expect(g.hub.for(g.registry.keyFor(EMAIL)).keys().brazeApiKey).toBe(BRAZE_KEY);
+  });
+
+  it('the AI allowance spent before a reset is still spent after it', async () => {
+    const g = gate({ agentMode: 'llm', dailyLimit: 1 });
+    const cookie = await signIn(g);
+    const firstId = await firstAccountId(g, cookie);
+    const ask = (accountId: string) => g.postJson('/api/agent/balance-summary', { accountId, period: '7d' }, cookie);
+
+    // The first call takes the only allowance; the second is over the limit and falls back to the mock.
+    expect((await ask(firstId)).status).toBe(200);
+    expect((await ask(firstId)).status).toBe(200);
+    const key = g.registry.keyFor(EMAIL);
+    expect(g.quotas.for(key).usage()).toEqual({ used: 1, limit: 1 });
+
+    const reset = await g.post('/admin/banco/reset', {}, { cookie });
+    expect(reset.headers.get('location')).toBe('/admin/banco?ok=banco-recriado');
+
+    // The reset recreates the demo accounts (new ids). The allowance is the same object: no new calls for today.
+    const afterAsk = await ask(await firstAccountId(g, cookie));
+    expect(afterAsk.status).toBe(200);
+    expect(((await afterAsk.json()) as { data: { source: string } }).data.source).toBe('mock');
+    expect(g.quotas.for(key).usage()).toEqual({ used: 1, limit: 1 });
   });
 
   it('delete without the confirmation is refused and the file stays', async () => {
@@ -292,7 +365,7 @@ describe('local test sign-in and sign-out', () => {
           agent: { ...DEFAULT_AGENT_CONFIG, mode: 'mock' },
           quoteSource: createQuoteSource('local'),
           hub: new AnalyticsHub(),
-          dailyLimit: 30,
+          quotas: new QuotaBook(30),
         }),
     });
     const app = createGatedApp({

@@ -10,6 +10,7 @@ import { IN_MEMORY, openDatabase, type DatabaseConnection } from '../../../src/d
 import type { IQuoteSource } from '../../../src/quotes/IQuoteSource.ts';
 import { AnalyticsHub } from '../../../src/workspaces/AnalyticsHub.ts';
 import { createWorkspaceApp } from '../../../src/workspaces/workspaceApp.ts';
+import { QuotaBook } from '../../../src/agents/QuotaBook.ts';
 import type { WorkspaceApp } from '../../../src/workspaces/WorkspaceRegistry.ts';
 
 vi.mock('../../../src/agents/createLlmClient.ts', async (importOriginal) => {
@@ -34,7 +35,7 @@ function freshWorkspace(db: DatabaseConnection): WorkspaceApp {
     agent: AGENT,
     quoteSource: fakeQuoteSource(),
     hub: new AnalyticsHub(),
-    dailyLimit: 30,
+    quotas: new QuotaBook(30),
   });
 }
 

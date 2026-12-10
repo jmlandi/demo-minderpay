@@ -68,6 +68,11 @@ export const AdminLayout: FC<{ tab: AdminTab; email: string; message?: string; e
               <a class="m-admin__tab" href="/">
                 Abrir demo
               </a>
+              <form method="post" action="/auth/logout">
+                <button type="submit" class="m-admin__tab m-admin__tab--button">
+                  Sair da conta
+                </button>
+              </form>
             </nav>
           </aside>
           <main class="m-admin__main">

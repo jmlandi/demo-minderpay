@@ -60,6 +60,16 @@ describe('parseEnv: DEV_LOGIN_EMAIL', () => {
     expect(() => parseEnv({ ...DEV, PUBLIC_URL: 'http://127.0.0.1:3100' })).not.toThrow();
   });
 
+  it.each(['0.0.0.0', '192.168.0.10'])('refuses HOST %s: other computers could reach the test sign-in', (host) => {
+    const message = refusal({ ...DEV, HOST: host });
+    expect(message).toContain('HOST must be a loopback address when DEV_LOGIN_EMAIL is set');
+    expect(message).not.toContain(host);
+  });
+
+  it.each(['127.0.0.1', 'localhost', '::1', ' LOCALHOST '])('accepts the loopback HOST %s', (host) => {
+    expect(() => parseEnv({ ...DEV, HOST: host })).not.toThrow();
+  });
+
   it('counts as a sign-in for the PUBLIC_URL rule', () => {
     expect(() => parseEnv({ PUBLIC_URL: 'http://localhost:3000' })).toThrow(/PUBLIC_URL requires GOOGLE_CLIENT_ID or DEV_LOGIN_EMAIL/);
   });

@@ -135,10 +135,16 @@ function checkDevLogin(value: Env, ctx: z.RefinementCtx<Env>): void {
       message: 'PUBLIC_URL must be http://localhost or http://127.0.0.1 when DEV_LOGIN_EMAIL is set',
     });
   }
+  // HOST decides who can reach the port: 0.0.0.0 or a LAN address would let other computers sign in without a password.
+  if (!LOOPBACK_HOSTS.has(value.HOST.trim().toLowerCase())) {
+    ctx.addIssue({ code: 'custom', path: ['HOST'], message: 'HOST must be a loopback address when DEV_LOGIN_EMAIL is set' });
+  }
 }
 
 /** The host names of this computer, for the local test sign-in. */
 const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1']);
+/** The listen addresses that only this computer can reach. */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 /** The full rule set: the shape above, plus the rules that link settings. */
 const envSchema = envShape.superRefine((value, ctx) => {

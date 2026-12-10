@@ -22,6 +22,7 @@ import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
 import { AnalyticsHub } from './workspaces/AnalyticsHub.ts';
 import { createWorkspaceApp } from './workspaces/workspaceApp.ts';
+import { QuotaBook } from './agents/QuotaBook.ts';
 import { WorkspaceRegistry } from './workspaces/WorkspaceRegistry.ts';
 import { startSweeper } from './workspaces/WorkspaceSweeper.ts';
 
@@ -40,6 +41,8 @@ const agent = {
 const quoteSource = createQuoteSource(env.QUOTES_MODE);
 // Per-user analytics keys, in memory only. Shared by every workspace; dropped on sign-out, delete and sweep.
 const hub = new AnalyticsHub();
+// One AI allowance per workspace, kept across resets and deletes (a restart resets it).
+const quotas = new QuotaBook(env.AGENT_DAILY_LIMIT);
 
 // Per-user workspaces: off unless WORKSPACES_DIR is set. Web mode always sets it (the settings rule requires it).
 const workspaces =
@@ -55,7 +58,7 @@ const workspaces =
             agent,
             quoteSource,
             hub,
-            dailyLimit: env.AGENT_DAILY_LIMIT,
+            quotas,
             secureCookies,
             webMode,
           }),

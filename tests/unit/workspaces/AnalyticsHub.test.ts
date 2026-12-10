@@ -16,16 +16,17 @@ describe('AnalyticsHub', () => {
     expect(hub.for('a'.repeat(32))).not.toBe(hub.for('b'.repeat(32)));
   });
 
-  it('drop clears the keys and forgets the workspace, so the next use starts with none', () => {
+  it('drop clears the keys but keeps the same object, so a workspace that is already open sees keys saved later', () => {
     const hub = new AnalyticsHub();
     const key = 'c'.repeat(32);
     const first = hub.for(key);
     first.configure(KEYS);
     hub.drop(key);
     expect(first.keys().brazeApiKey).toBe('');
-    const second = hub.for(key);
-    expect(second).not.toBe(first);
-    expect(second.status().braze).toBe('sem_chave');
+    expect(hub.for(key)).toBe(first);
+    expect(first.status().braze).toBe('sem_chave');
+    first.configure(KEYS);
+    expect(hub.for(key).status().braze).toBe('ativo');
   });
 
   it('drop of an unknown key does nothing', () => {

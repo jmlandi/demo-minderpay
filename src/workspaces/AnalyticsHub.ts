@@ -1,12 +1,12 @@
 /**
  * What it is: the analytics of every open workspace, one per workspace key.
- * Why it exists: the vendor keys belong to a signed-in session. Dropping a workspace (logout, delete, sweep) forgets them.
+ * Why it exists: the vendor keys belong to a signed-in session. Dropping a workspace (logout, delete, sweep, clear) forgets its keys.
  * Used by: workspaceApp.ts (one per workspace), gatedApp.ts (logout), WorkspaceRegistry callers (delete and sweep via onDelete),
  *   server.ts (shutdown).
  */
 import { WorkspaceAnalytics } from './WorkspaceAnalytics.ts';
 
-/** Keeps one WorkspaceAnalytics per workspace key, in memory. */
+/** Keeps one WorkspaceAnalytics per workspace key, in memory (bounded by the number of users). */
 export class AnalyticsHub {
   private readonly byKey = new Map<string, WorkspaceAnalytics>();
 
@@ -21,12 +21,9 @@ export class AnalyticsHub {
     return created;
   }
 
-  /** Forgets a workspace's keys (clears them) and removes it from the hub. Unknown keys are ignored. */
+  /** Forgets a workspace's keys but keeps its object, so an open workspace still sees keys saved later. Unknown keys are ignored. */
   drop(key: string): void {
-    const analytics = this.byKey.get(key);
-    if (!analytics) return;
-    analytics.clear();
-    this.byKey.delete(key);
+    this.byKey.get(key)?.clear();
   }
 
   /** Flushes every workspace before the process stops. A failing vendor does not stop the others. */

@@ -15,6 +15,7 @@ import { createQuoteSource } from '../../src/quotes/createQuoteSource.ts';
 import { AnalyticsHub } from '../../src/workspaces/AnalyticsHub.ts';
 import { AdminService } from '../../src/admin/AdminService.ts';
 import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
+import { QuotaBook } from '../../src/agents/QuotaBook.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
 
 const CLIENT_ID = 'client-id.apps.googleusercontent.com';
@@ -91,7 +92,7 @@ function setup(options: { publicUrl?: string; secure?: boolean; maxWorkspaces?: 
         agent: AGENT,
         quoteSource: createQuoteSource('local'),
         hub,
-        dailyLimit: 30,
+        quotas: new QuotaBook(30),
         secureCookies: secure,
         webMode: options.webMode ?? false,
       }),

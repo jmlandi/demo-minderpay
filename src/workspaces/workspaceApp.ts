@@ -6,7 +6,7 @@
 import { createApp } from '../app.ts';
 import { SilentTracker } from '../analytics/SilentTracker.ts';
 import type { AgentConfig } from '../agents/createLlmClient.ts';
-import { DailyQuota } from '../agents/DailyQuota.ts';
+import type { QuotaBook } from '../agents/QuotaBook.ts';
 import { createContainer } from '../container.ts';
 import type { DatabaseConnection } from '../database/connection.ts';
 import { runMigrations } from '../database/migrate.ts';
@@ -22,8 +22,8 @@ export interface WorkspaceAppOptions {
   quoteSource: IQuoteSource;
   /** Per-user analytics keys live here (in memory only). */
   hub: AnalyticsHub;
-  /** AI calls one workspace may make per São Paulo day (AGENT_DAILY_LIMIT). */
-  dailyLimit: number;
+  /** One AI allowance per workspace key (AGENT_DAILY_LIMIT per São Paulo day), kept across resets and deletes. */
+  quotas: QuotaBook;
   /** true on the https web deployment: the workspace's own cookies get the Secure attribute too. */
   secureCookies?: boolean;
   /** true in web mode (Google or the local test sign-in): /entrar shows the panel link and sign-out. */
@@ -37,7 +37,7 @@ export interface WorkspaceAppOptions {
 export function createWorkspaceApp(
   db: DatabaseConnection,
   key: string,
-  { allowedHosts, agent, quoteSource, hub, dailyLimit, secureCookies = false, webMode = false }: WorkspaceAppOptions,
+  { allowedHosts, agent, quoteSource, hub, quotas, secureCookies = false, webMode = false }: WorkspaceAppOptions,
 ): WorkspaceApp {
   runMigrations(db);
   seedDemoData(db, { analytics: new SilentTracker() });
@@ -48,7 +48,7 @@ export function createWorkspaceApp(
     agent,
     quoteSource,
     telemetry: analytics.telemetry,
-    llmQuota: new DailyQuota(dailyLimit),
+    llmQuota: quotas.for(key),
   });
   container.services.quotes.warm();
   return createApp(container, { allowedHosts, secureCookies, webMode });
