@@ -4,6 +4,7 @@
  * Used by: pages and forms.
  */
 import type { Child } from 'hono/jsx';
+import type { ClickId } from '../../analytics/trackingPlan.ts';
 
 export interface ButtonProps {
   children?: Child;
@@ -16,20 +17,22 @@ export interface ButtonProps {
   block?: boolean;
   name?: string;
   value?: string;
+  /** Click id from the tracking plan; without it, the click is not recorded. */
+  track?: ClickId;
 }
 
 /** Default button/link. */
-export function Button({ children, variant = 'secondary', href, type = 'submit', block, name, value }: ButtonProps) {
+export function Button({ children, variant = 'secondary', href, type = 'submit', block, name, value, track }: ButtonProps) {
   const className = ['m-button', `m-button--${variant}`, block ? 'm-button--block' : ''].filter(Boolean).join(' ');
   if (href) {
     return (
-      <a class={className} href={href}>
+      <a class={className} href={href} data-track={track}>
         {children}
       </a>
     );
   }
   return (
-    <button class={className} type={type} name={name} value={value}>
+    <button class={className} type={type} name={name} value={value} data-track={track}>
       {children}
     </button>
   );

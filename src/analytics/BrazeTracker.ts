@@ -4,7 +4,7 @@
  *   Without a BRAZE_API_KEY it runs in dry run: the request body is printed and nothing is sent.
  * Used by: analyticsWiring.ts (product events only; agent telemetry stays in Amplitude).
  */
-import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsTracker } from './IAnalyticsTracker.ts';
+import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsDestination } from './IAnalyticsTracker.ts';
 import { fetchPost, type HttpPost } from './httpPost.ts';
 
 export interface BrazeOptions {
@@ -20,7 +20,7 @@ export interface BrazeOptions {
   debug?: boolean;
 }
 
-export class BrazeTracker implements IAnalyticsTracker {
+export class BrazeTracker implements IAnalyticsDestination {
   private readonly pending = new Set<Promise<void>>();
   private readonly post: HttpPost;
   private readonly log: (line: string) => void;

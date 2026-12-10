@@ -6,6 +6,7 @@
  * Used by: statement, charges, cards, agent and login pages.
  */
 import type { Child } from 'hono/jsx';
+import type { ClickId } from '../../analytics/trackingPlan.ts';
 
 export type ChipTone = 'neutral' | 'mint' | 'coral' | 'lavender' | 'cyan';
 
@@ -16,14 +17,16 @@ export interface ChipProps {
   href?: string;
   /** Marks the selected filter (filled). */
   active?: boolean;
+  /** Click id from the tracking plan (links only). */
+  track?: ClickId;
 }
 
 /** Status or filter chip. */
-export function Chip({ children, tone = 'neutral', href, active }: ChipProps) {
+export function Chip({ children, tone = 'neutral', href, active, track }: ChipProps) {
   const className = ['m-chip', `m-chip--${tone}`, active ? 'm-chip--active' : ''].filter(Boolean).join(' ');
   if (href) {
     return (
-      <a class={className} href={href} aria-current={active ? 'page' : undefined}>
+      <a class={className} href={href} aria-current={active ? 'page' : undefined} data-track={track}>
         {children}
       </a>
     );

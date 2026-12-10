@@ -14,6 +14,7 @@ import {
   agentQuerySchema,
   chargeCreateFormSchema,
   chatFormSchema,
+  clickFormSchema,
   idempotencyFormSchema,
   localeFormSchema,
   loginFormSchema,
@@ -24,17 +25,23 @@ import {
 
 export function createWebRoutes(controllers: WebControllers): Hono<WebEnv> {
   const web = new Hono<WebEnv>();
-  const { auth, session, home, statement, pix, charges, cards, agent } = controllers;
+  const { auth, maybeAuth, session, events, home, statement, pix, charges, cards, agent } = controllers;
   const withId = validate('param', idParamSchema);
   const withIdempotencyKey = validate('form', idempotencyFormSchema);
 
   // Public
   web.get('/entrar', (c) => session.showLogin(c));
   web.post('/entrar', validate('form', loginFormSchema), (c) => session.login(c, c.req.valid('form').customerId));
-  web.post('/sair', (c) => session.logout(c));
-  web.post('/idioma', validate('form', localeFormSchema), (c) => {
+  web.post('/sair', maybeAuth, (c) => session.logout(c));
+  web.post('/idioma', maybeAuth, validate('form', localeFormSchema), (c) => {
     const { idioma, voltar } = c.req.valid('form');
     return session.changeLocale(c, idioma, voltar);
+  });
+
+  // Clicks reported by public/js/track.js
+  web.post('/events/click', maybeAuth, validate('form', clickFormSchema), (c) => {
+    const { elementId, screen } = c.req.valid('form');
+    return events.click(c, elementId, screen);
   });
 
   // Home and statement

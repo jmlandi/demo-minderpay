@@ -8,6 +8,7 @@
  * Used by: routes/web.routes.ts and the web controllers.
  */
 import { z } from 'zod';
+import { CLICK_IDS, SCREENS } from '../analytics/trackingPlan.ts';
 import { CHARGE_METHODS, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '../domain/enums.ts';
 import { MAX_QUESTION_LENGTH } from './limits.ts';
 import type { Messages } from '../i18n/index.ts';
@@ -85,6 +86,9 @@ const optionalText = (max: number) =>
     .transform((value) => (value ? value : undefined));
 
 export const loginFormSchema = z.object({ customerId: z.uuid() });
+
+/** Click reported by public/js/track.js: only ids from the tracking plan are accepted. */
+export const clickFormSchema = z.object({ elementId: z.enum(CLICK_IDS), screen: z.enum(SCREENS) });
 
 /** Email key form. The email format is validated in the domain (PixKeyValue). */
 export const pixKeyEmailFormSchema = z.object({

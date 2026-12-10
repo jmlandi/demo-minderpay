@@ -53,7 +53,7 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
         {suggestions.map((suggestion) => (
           <form method="post" action="/extrato/conversa">
             <input type="hidden" name="pergunta" value={suggestion} />
-            <button class="m-chat__suggestion" type="submit">
+            <button class="m-chat__suggestion" type="submit" data-track="chat_suggestion">
               {suggestion}
             </button>
           </form>
@@ -75,26 +75,28 @@ export function StatementChatPage({ messages, suggestions }: StatementChatPagePr
             required
           />
         </div>
-        <Button variant="primary" block>
+        <Button variant="primary" block track="chat_ask">
           {t.chat.ask}
         </Button>
       </form>
 
       <div class="m-chat__footer">
         <div class="m-chip-row" role="group" aria-label={t.chat.summariesAria}>
-          <Chip tone="lavender" href="/resumo?periodo=7d">
+          <Chip tone="lavender" href="/resumo?periodo=7d" track="summary_period">
             {t.chat.summary7d}
           </Chip>
-          <Chip tone="lavender" href="/resumo?periodo=30d">
+          <Chip tone="lavender" href="/resumo?periodo=30d" track="summary_period">
             {t.chat.summary30d}
           </Chip>
-          <Chip tone="lavender" href="/resumo?periodo=month">
+          <Chip tone="lavender" href="/resumo?periodo=month" track="summary_period">
             {t.chat.summaryMonth}
           </Chip>
         </div>
         {messages.length > 0 ? (
           <form method="post" action="/extrato/conversa/nova">
-            <Button variant="ghost">{t.chat.newConversation}</Button>
+            <Button variant="ghost" track="chat_new_conversation">
+              {t.chat.newConversation}
+            </Button>
           </form>
         ) : null}
       </div>

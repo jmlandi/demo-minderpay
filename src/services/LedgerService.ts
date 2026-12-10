@@ -5,6 +5,7 @@
  *   It also handles idempotency (same key = same operation) and reversals.
  * Used by: PixService, CardService, ChargeService, the dev deposit and the seed.
  */
+import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import type { TransactionCategory, TransactionDirection, TransactionKind, TransactionType } from '../domain/enums.ts';
 import { BusinessRuleError, ConflictError, IdempotencyKeyReusedError, NotFoundError } from '../domain/errors.ts';
 import { Transaction } from '../domain/entities/Transaction.ts';
@@ -42,6 +43,7 @@ export class LedgerService {
     private readonly accounts: IAccountRepository,
     private readonly transactions: ITransactionRepository,
     private readonly unitOfWork: IUnitOfWork,
+    private readonly analytics?: IAnalyticsTracker,
   ) {}
 
   /**
@@ -83,7 +85,7 @@ export class LedgerService {
   deposit(accountId: string, amount: Money, description: string, idempotencyKey: string): Transaction {
     const existing = this.findIdempotent(idempotencyKey, { accountId, type: 'DEPOSIT', amountCents: amount.cents });
     if (existing) return existing;
-    return this.record({
+    const deposit = this.record({
       accountId,
       type: 'DEPOSIT',
       direction: 'CREDIT',
@@ -92,6 +94,8 @@ export class LedgerService {
       description,
       idempotencyKey,
     });
+    this.analytics?.track('deposit_made', { accountId, transactionId: deposit.id, amountCents: amount.cents });
+    return deposit;
   }
 
   /**
@@ -116,12 +120,18 @@ export class LedgerService {
       throw new BusinessRuleError('NOT_REVERSIBLE', 'Este tipo de transação não pode ser estornado diretamente.');
     }
 
-    return this.unitOfWork.run(() => {
-      const reversal = this.recordReversal(original, idempotencyKey);
+    const reversal = this.unitOfWork.run(() => {
+      const recorded = this.recordReversal(original, idempotencyKey);
       const linkedCredit = original.type === 'PIX_OUT' ? this.transactions.findRelated(original.id, 'PIX_IN') : null;
       if (linkedCredit) this.recordReversal(linkedCredit, null);
-      return reversal;
+      return recorded;
     });
+    this.analytics?.track('transaction_reversed', {
+      accountId: original.accountId,
+      transactionId: original.id,
+      amountCents: original.amount.cents,
+    });
+    return reversal;
   }
 
   private recordReversal(original: Transaction, idempotencyKey: string | null): Transaction {

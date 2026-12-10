@@ -23,9 +23,9 @@ export interface HomePageProps {
 
 /** Shortcuts: address + text key in the dictionary. */
 const SHORTCUTS = [
-  { href: '/pix', key: 'pix' },
-  { href: '/cobrar', key: 'charges' },
-  { href: '/cartoes', key: 'cards' },
+  { href: '/pix', key: 'pix', track: 'shortcut_pix' },
+  { href: '/cobrar', key: 'charges', track: 'shortcut_charges' },
+  { href: '/cartoes', key: 'cards', track: 'shortcut_cards' },
 ] as const;
 
 /** Home screen content. */
@@ -40,7 +40,7 @@ export function HomePage(props: HomePageProps) {
         <input class="m-balance__toggle" type="checkbox" id="hide-balance" />
         <div class="m-balance__head">
           <span class="m-balance__label">{t.home.balanceLabel}</span>
-          <label class="m-balance__toggle-label" for="hide-balance">
+          <label class="m-balance__toggle-label" for="hide-balance" data-track="home_balance_toggle">
             <span class="m-balance__toggle-hide">{t.home.hide}</span>
             <span class="m-balance__toggle-show">{t.home.show}</span>
           </label>
@@ -60,7 +60,7 @@ export function HomePage(props: HomePageProps) {
 
       <nav class="m-shortcuts" aria-label={t.home.shortcutsAria}>
         {SHORTCUTS.map((shortcut) => (
-          <a class="m-shortcuts__item" href={shortcut.href}>
+          <a class="m-shortcuts__item" href={shortcut.href} data-track={shortcut.track}>
             <span class="m-shortcuts__label">{t.home.shortcuts[shortcut.key].label}</span>
             <span class="m-shortcuts__hint">{t.home.shortcuts[shortcut.key].hint}</span>
           </a>
@@ -77,7 +77,7 @@ export function HomePage(props: HomePageProps) {
             ))}
           </ul>
         )}
-        <Button href="/extrato" variant="ghost">
+        <Button href="/extrato" variant="ghost" track="home_full_statement">
           {t.home.fullStatement}
         </Button>
       </Card>
@@ -86,7 +86,7 @@ export function HomePage(props: HomePageProps) {
       <Card variant="narrative" eyebrow={t.home.agentEyebrow}>
         <p class="m-agent-teaser__title">{t.home.agentTitle}</p>
         <p class="m-agent-teaser__text">{t.home.agentText}</p>
-        <Button href="/extrato?aba=conversar" variant="primary">
+        <Button href="/extrato?aba=conversar" variant="primary" track="home_agent_cta">
           {t.home.agentCta}
         </Button>
       </Card>

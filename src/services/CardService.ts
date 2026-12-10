@@ -86,6 +86,12 @@ export class CardService {
       limit: request.limitCents === undefined ? undefined : Money.fromCents(request.limitCents),
     });
     this.cards.insert(card);
+    this.analytics.track('card_issued', {
+      accountId: card.accountId,
+      cardId: card.id,
+      cardKind: card.kind,
+      isVirtual: card.isVirtual,
+    });
     return card;
   }
 
@@ -96,6 +102,14 @@ export class CardService {
     if (request.status === 'ACTIVE') card.activate();
     if (request.limitCents !== undefined) card.changeLimit(Money.fromCents(request.limitCents));
     this.cards.update(card);
+    if (request.status) this.trackStatus(card);
+    if (request.limitCents !== undefined) {
+      this.analytics.track('card_limit_changed', {
+        accountId: card.accountId,
+        cardId: card.id,
+        limitCents: request.limitCents,
+      });
+    }
     return card;
   }
 
@@ -104,6 +118,7 @@ export class CardService {
     const card = this.getById(id);
     card.cancel();
     this.cards.update(card);
+    this.trackStatus(card);
     return card;
   }
 
@@ -155,6 +170,7 @@ export class CardService {
     });
 
     this.analytics.track('card_purchase_made', {
+      accountId: card.accountId,
       cardId: card.id,
       cardKind: card.kind,
       amountCents: request.amount.cents,
@@ -162,6 +178,10 @@ export class CardService {
       category: request.category,
     });
     return purchase;
+  }
+
+  private trackStatus(card: Card): void {
+    this.analytics.track('card_status_changed', { accountId: card.accountId, cardId: card.id, status: card.status });
   }
 
   /** Debit: the purchase becomes a statement line and comes out of the balance. Returns the transaction id. */

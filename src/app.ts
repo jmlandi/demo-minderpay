@@ -8,10 +8,12 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { secureHeaders } from 'hono/secure-headers';
+import { renderedScreen } from './analytics/screens.ts';
 import type { Container } from './container.ts';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.tsx';
 import { hostGuard, LOOPBACK_HOSTS } from './middlewares/hostGuard.ts';
 import { localeMiddleware } from './middlewares/locale.ts';
+import { pageViewMiddleware } from './middlewares/pageView.ts';
 import { createApiRoutes } from './routes/api.routes.ts';
 import { createWebRoutes } from './routes/web.routes.ts';
 import { AppLayout } from './views/layouts/AppLayout.tsx';
@@ -52,7 +54,7 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
     }),
   );
 
-  // CSS and images: /static/styles/base.css → public/styles/base.css
+  // CSS, images and the click script: /static/styles/base.css → public/styles/base.css
   app.use(
     '/static/*',
     serveStatic({ root: './public', rewriteRequestPath: (path) => path.replace(STATIC_PREFIX, '') }),
@@ -61,8 +63,17 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   // Screen language (cookie mp_locale): available in c.get('i18n') and in the components' useI18n().
   app.use('*', localeMiddleware());
 
+  // Our own page view tracking (no vendor autocapture).
+  app.use('*', pageViewMiddleware(container.analytics));
+
   // Every web page uses the same layout; the page calls `c.render(<Content />, { title })`.
-  app.use('*', jsxRenderer(({ children, title, nav, signedIn }) => AppLayout({ title, nav, signedIn, children })));
+  app.use(
+    '*',
+    jsxRenderer(({ children, title, nav, signedIn }, c) => {
+      const screen = renderedScreen(c.req.method, c.req.path, c.req.query('aba'));
+      return AppLayout({ title, nav, signedIn, screen, children });
+    }),
+  );
 
   app.route('/api', createApiRoutes(container.api));
   app.route('/', createWebRoutes(container.web));
