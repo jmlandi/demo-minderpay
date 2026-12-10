@@ -11,7 +11,7 @@ import type { HttpPost, PostResponse } from '../../../src/analytics/httpPost.ts'
 
 const BRAZE_KEY = 'braze-secret-key-123';
 const AIRBRIDGE_TOKEN = 'airbridge-secret-token-456';
-const PIX_PROPERTIES = { accountId: 'acct-1', amountCents: 1500 };
+const PIX_PROPERTIES = { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500 };
 
 /** Answers every request with the given status. */
 function answering(status: number): HttpPost {
@@ -52,7 +52,7 @@ describe('debug mode of the vendor trackers', () => {
       log: (line) => lines.push(line),
       debug: true,
     });
-    tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    tracker.track('charge_paid', { accountId: '33333333-3333-4333-8333-333333333333', amountCents: 9900 });
     await tracker.flush();
 
     const entries = parseLines(lines);
