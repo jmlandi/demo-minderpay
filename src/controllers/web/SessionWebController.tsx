@@ -24,7 +24,7 @@ export class SessionWebController {
   ) {}
 
   /** GET /entrar — lists the customers (masked document). */
-  showLogin(c: Context) {
+  showLogin(c: Context, webMode = false) {
     const { items } = this.customers.list({ page: 1, limit: MAX_LOGIN_OPTIONS });
     const options = items.map((customer) => ({
       id: customer.id,
@@ -32,7 +32,7 @@ export class SessionWebController {
       type: customer.type,
       maskedDocument: customer.document.masked(),
     }));
-    return c.render(<LoginPage customers={options} />, { title: i18nOf(c).t.login.title });
+    return c.render(<LoginPage customers={options} webMode={webMode} />, { title: i18nOf(c).t.login.title });
   }
 
   /** POST /entrar — checks the customer exists, stores the cookie and goes to the welcome page. */

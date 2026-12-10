@@ -1,0 +1,167 @@
+/**
+ * What it is: one workspace's analytics. A stable tracker and telemetry object whose wiring can be swapped when the
+ *   user saves new vendor keys, plus the status and masked view of those keys.
+ * Why it exists: each user pastes their own keys in the admin panel. The keys live only in memory, and "send for real"
+ *   is off until the user turns it on. The rest of the app keeps the same objects, so nothing else has to change.
+ * Used by: AnalyticsHub.ts (one per workspace), workspaceApp.ts (the container gets the stable objects),
+ *   admin (saves, shows and clears the keys).
+ */
+import {
+  createAnalyticsWiring,
+  type AnalyticsWiring,
+} from '../analytics/analyticsWiring.ts';
+import type { IAgentTelemetry } from '../analytics/AgentTelemetry.ts';
+import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
+import type { HttpPost } from '../analytics/httpPost.ts';
+
+/** The vendor settings one user has pasted. Secrets stay in memory only. */
+export interface VendorKeys {
+  amplitudeApiKey: string;
+  amplitudeAiApiKey: string;
+  amplitudeServerZone: 'US' | 'EU';
+  brazeApiKey: string;
+  brazeEndpoint: string;
+  airbridgeApiToken: string;
+  airbridgeAppName: string;
+  airbridgePackageName: string;
+  /** false (default) = simulation: the requests are built, nothing is sent. */
+  sendForReal: boolean;
+}
+
+/** Braze's default REST endpoint (the same default as BRAZE_REST_ENDPOINT). */
+export const DEFAULT_BRAZE_ENDPOINT = 'https://rest.iad-01.braze.com';
+/** AirBridge package of the demo app (the same default as AIRBRIDGE_PACKAGE_NAME). */
+export const DEFAULT_AIRBRIDGE_PACKAGE = 'com.minders.pay.demo';
+
+/** No keys, simulation only. */
+export const NO_VENDOR_KEYS: VendorKeys = {
+  amplitudeApiKey: '',
+  amplitudeAiApiKey: '',
+  amplitudeServerZone: 'US',
+  brazeApiKey: '',
+  brazeEndpoint: DEFAULT_BRAZE_ENDPOINT,
+  airbridgeApiToken: '',
+  airbridgeAppName: '',
+  airbridgePackageName: DEFAULT_AIRBRIDGE_PACKAGE,
+  sendForReal: false,
+};
+
+/** What the screen shows for a vendor: no key, simulation, or sending for real. */
+export type VendorStatus = 'sem_chave' | 'simulacao' | 'ativo';
+
+/** Status of each vendor for the admin screen. */
+export interface VendorStatuses {
+  amplitude: VendorStatus;
+  braze: VendorStatus;
+  airbridge: VendorStatus;
+}
+
+/** Secret fields as the screen may show them. */
+export interface MaskedKeys {
+  amplitudeApiKey: string;
+  amplitudeAiApiKey: string;
+  brazeApiKey: string;
+  airbridgeApiToken: string;
+}
+
+const MASK = '••••';
+const MIN_LENGTH_TO_SHOW_TAIL = 8;
+const TAIL_LENGTH = 4;
+
+/** Shows only the last 4 characters of a long secret; a short one is hidden completely; empty stays empty. */
+export function maskSecret(value: string): string {
+  if (value === '') return '';
+  if (value.length < MIN_LENGTH_TO_SHOW_TAIL) return MASK;
+  return `${MASK}${value.slice(-TAIL_LENGTH)}`;
+}
+
+/** Status of one vendor: no key at all, a key in simulation, or a key that sends for real. */
+function statusOf(hasKey: boolean, sendForReal: boolean): VendorStatus {
+  if (!hasKey) return 'sem_chave';
+  return sendForReal ? 'ativo' : 'simulacao';
+}
+
+export interface WorkspaceAnalyticsOptions {
+  /** Sends the vendor requests; tests pass a fake. Defaults to fetch. */
+  post?: HttpPost;
+  /** Where dry-run lines go. Default: nowhere, so workspace events never reach the server console. */
+  log?: (line: string) => void;
+}
+
+/** One workspace's analytics: a stable tracker and telemetry whose wiring is replaced when the keys change. */
+export class WorkspaceAnalytics {
+  readonly tracker: IAnalyticsTracker;
+  readonly telemetry: IAgentTelemetry;
+  private wiring: AnalyticsWiring;
+  private vendorKeys: VendorKeys = NO_VENDOR_KEYS;
+
+  constructor(private readonly options: WorkspaceAnalyticsOptions = {}) {
+    this.wiring = this.build(NO_VENDOR_KEYS);
+    // The container keeps these two objects; the wiring behind them changes with the keys.
+    this.tracker = { track: (event, properties) => this.wiring.tracker.track(event, properties) };
+    this.telemetry = { recordTurn: (turn) => this.wiring.telemetry.recordTurn(turn) };
+  }
+
+  /** Replaces the wiring with one built from these keys, then flushes the old one (its errors are ignored). */
+  configure(keys: VendorKeys): void {
+    const previous = this.wiring;
+    this.vendorKeys = keys;
+    this.wiring = this.build(keys);
+    previous.shutdown().catch(() => undefined);
+  }
+
+  /** Back to no keys and simulation. */
+  clear(): void {
+    this.configure(NO_VENDOR_KEYS);
+  }
+
+  /** The keys in use now (secrets included: the caller must not show them). */
+  keys(): VendorKeys {
+    return this.vendorKeys;
+  }
+
+  /** Status of each vendor. */
+  status(): VendorStatuses {
+    const keys = this.vendorKeys;
+    return {
+      amplitude: statusOf(keys.amplitudeApiKey !== '' || keys.amplitudeAiApiKey !== '', keys.sendForReal),
+      braze: statusOf(keys.brazeApiKey !== '', keys.sendForReal),
+      airbridge: statusOf(keys.airbridgeApiToken !== '', keys.sendForReal),
+    };
+  }
+
+  /** The secret fields, masked for the screen. */
+  maskedKeys(): MaskedKeys {
+    const keys = this.vendorKeys;
+    return {
+      amplitudeApiKey: maskSecret(keys.amplitudeApiKey),
+      amplitudeAiApiKey: maskSecret(keys.amplitudeAiApiKey),
+      brazeApiKey: maskSecret(keys.brazeApiKey),
+      airbridgeApiToken: maskSecret(keys.airbridgeApiToken),
+    };
+  }
+
+  /** Flushes what is queued in the current wiring. */
+  shutdown(): Promise<void> {
+    return this.wiring.shutdown();
+  }
+
+  private build(keys: VendorKeys): AnalyticsWiring {
+    return createAnalyticsWiring({
+      dryRun: !keys.sendForReal,
+      amplitude: {
+        apiKey: keys.amplitudeApiKey,
+        aiApiKey: keys.amplitudeAiApiKey,
+        serverZone: keys.amplitudeServerZone,
+      },
+      braze: { apiKey: keys.brazeApiKey, endpoint: keys.brazeEndpoint },
+      airbridge: {
+        apiToken: keys.airbridgeApiToken,
+        appName: keys.airbridgeAppName,
+        packageName: keys.airbridgePackageName,
+      },
+      post: this.options.post,
+      log: this.options.log ?? (() => undefined),
+    });
+  }
+}

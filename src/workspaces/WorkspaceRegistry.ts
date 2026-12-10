@@ -20,9 +20,10 @@ export interface WorkspaceApp {
   fetch(request: Request): Response | Promise<Response>;
 }
 
-/** One user's workspace: its key and the app that serves it. */
+/** One user's workspace: its key, its open database and the app that serves it. */
 export interface Workspace {
   key: string;
+  db: DatabaseConnection;
   app: WorkspaceApp;
 }
 
@@ -38,8 +39,10 @@ export interface WorkspaceRegistryOptions {
   dir: string;
   /** HMAC secret for the keys. Never logged. */
   secret: string;
-  /** Builds the app for a freshly opened database (migrates, seeds, wires the routes). */
-  createApp: (db: DatabaseConnection) => WorkspaceApp;
+  /** Builds the app for a freshly opened database (migrates, seeds, wires the routes). Gets the key too. */
+  createApp: (db: DatabaseConnection, key: string) => WorkspaceApp;
+  /** Called when a workspace is deleted for good (delete, or the idle sweep), not on reset. Used to drop per-user keys. */
+  onDelete?: (key: string) => void;
   /** Clock in milliseconds. Tests pass a fake one. */
   now?: () => number;
   /** Most workspace files allowed at once. Opening a NEW one past this throws WorkspaceLimitError. Default: no cap. */
@@ -115,6 +118,7 @@ export class WorkspaceRegistry {
   /** Deletes a workspace by its key. Throws for a key with the wrong shape, before any path is built. */
   deleteByKey(key: string): void {
     this.close(key);
+    this.options.onDelete?.(key);
     deleteDatabaseFiles(this.pathFor(key));
   }
 
@@ -150,8 +154,8 @@ export class WorkspaceRegistry {
     const db = openDatabase(path);
     chmodSync(path, OWNER_ONLY_FILE_MODE);
     try {
-      const app = this.options.createApp(db);
-      const entry: OpenEntry = { db, workspace: { key, app }, lastTouchMs: Number.NEGATIVE_INFINITY };
+      const app = this.options.createApp(db, key);
+      const entry: OpenEntry = { db, workspace: { key, db, app }, lastTouchMs: Number.NEGATIVE_INFINITY };
       this.entries.set(key, entry);
       return entry;
     } catch (error) {

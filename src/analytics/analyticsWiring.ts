@@ -92,7 +92,7 @@ export function createAnalyticsWiring({
   const airbridgeTracker = new AirBridgeTracker({ ...airbridge, apiToken: live ? airbridge.apiToken : '', post, log, debug });
   const amplitudeTracker: IAnalyticsDestination = amplitudeLive
     ? new AmplitudeTracker(amplitudeClient)
-    : new ConsoleTracker();
+    : new ConsoleTracker(log);
 
   return {
     // Every event is checked against the tracking plan, then routed by DESTINATION_ROUTES (trackingPlan.ts).

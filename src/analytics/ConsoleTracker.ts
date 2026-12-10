@@ -6,8 +6,11 @@
 import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsDestination } from './IAnalyticsTracker.ts';
 
 export class ConsoleTracker implements IAnalyticsDestination {
+  /** `log` receives each line; a workspace passes a no-op so its dry-run events stay off the server console. */
+  constructor(private readonly log: (line: string) => void = console.log) {}
+
   /** Records the event in a structured format (one JSON line = easy to filter with grep/jq). */
   track(event: AnalyticsEvent, properties: AnalyticsProperties): void {
-    console.log(JSON.stringify({ type: 'analytics', event, properties, timestamp: new Date().toISOString() }));
+    this.log(JSON.stringify({ type: 'analytics', event, properties, timestamp: new Date().toISOString() }));
   }
 }

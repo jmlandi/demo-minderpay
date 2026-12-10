@@ -12,8 +12,10 @@ import {
   createLlmClient,
   DEFAULT_AGENT_CONFIG,
 } from './agents/createLlmClient.ts';
+import type { DailyQuota } from './agents/DailyQuota.ts';
 import type { IChatLlmClient } from './agents/IChatLlmClient.ts';
 import { MockChatLlmClient } from './agents/MockChatLlmClient.ts';
+import { QuotaChatLlmClient, QuotaLlmClient } from './agents/QuotaLlmClient.ts';
 import { StatementChatAgent } from './agents/StatementChatAgent.ts';
 import type { ILlmClient } from './agents/ILlmClient.ts';
 import { MockLlmClient } from './agents/MockLlmClient.ts';
@@ -76,6 +78,8 @@ export interface ContainerOptions {
   telemetry?: IAgentTelemetry;
   /** Quote source for the welcome page. Defaults to the local list, so tests and the seed never use the network. */
   quoteSource?: IQuoteSource;
+  /** Daily cap on AI calls for this workspace. Applies only when agent.mode is 'llm'. */
+  llmQuota?: DailyQuota;
 }
 
 export type Container = ReturnType<typeof createContainer>;
@@ -91,7 +95,9 @@ export function createContainer({
   chatLlmClient,
   telemetry = new NoopAgentTelemetry(),
   quoteSource = new LocalQuoteSource(),
+  llmQuota,
 }: ContainerOptions) {
+  const capped = llmQuota !== undefined && agent.mode === 'llm';
   // 1) Repositories: the only classes that speak SQL.
   const customerRepository = new SqliteCustomerRepository(db);
   const accountRepository = new SqliteAccountRepository(db);
@@ -138,16 +144,18 @@ export function createContainer({
 
   // Agent: numbers from BalanceInsightsService; text from the LLM, with the mock as backup.
   const insightsService = new BalanceInsightsService(accountRepository, transactionRepository, chargeRepository);
+  const summaryLlm = capped && llmQuota ? new QuotaLlmClient(llmClient, llmQuota) : llmClient;
   const balanceSummaryAgent = new BalanceSummaryAgent(
     insightsService,
-    llmClient,
+    summaryLlm,
     new MockLlmClient(),
     analytics,
     undefined,
     telemetry,
   );
   // The statement client keeps each conversation's provider in the chat repository.
-  const chatLlm = chatLlmClient ?? createChatLlmClient(agent, chatRepository);
+  const chatBase = chatLlmClient ?? createChatLlmClient(agent, chatRepository);
+  const chatLlm = capped && llmQuota ? new QuotaChatLlmClient(chatBase, llmQuota) : chatBase;
   const statementChatAgent = new StatementChatAgent(
     insightsService,
     chatRepository,

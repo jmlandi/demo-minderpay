@@ -2,13 +2,14 @@
  * What it is: entry point — reads .env, prepares the database and starts the HTTP server.
  * Why it exists: it's the file `npm run dev` runs.
  *   Hono on Node: https://hono.dev/docs/getting-started/nodejs
- *   Two modes: local (no GOOGLE_CLIENT_ID: the app as before, one database) and web (GOOGLE_CLIENT_ID set: Google sign-in,
- *   one workspace per user, DATABASE_PATH is not opened).
+ *   Two modes: local (no sign-in setting: the app as before, one database) and web (GOOGLE_CLIENT_ID or DEV_LOGIN_EMAIL set:
+ *   sign-in, one workspace per user, the admin panel at /admin, DATABASE_PATH is not opened).
  * Used by: you, from the terminal.
  */
 import { serve } from '@hono/node-server';
 import type { Hono } from 'hono';
 import { createApp } from './app.ts';
+import { AdminService } from './admin/AdminService.ts';
 import { createAnalyticsWiring } from './analytics/analyticsWiring.ts';
 import { GoogleOidcClient } from './auth/GoogleOidcClient.ts';
 import { createGatedApp } from './auth/gatedApp.ts';
@@ -19,12 +20,15 @@ import { createContainer } from './container.ts';
 import { createQuoteSource } from './quotes/createQuoteSource.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
+import { AnalyticsHub } from './workspaces/AnalyticsHub.ts';
 import { createWorkspaceApp } from './workspaces/workspaceApp.ts';
+import { QuotaBook } from './agents/QuotaBook.ts';
 import { WorkspaceRegistry } from './workspaces/WorkspaceRegistry.ts';
 import { startSweeper } from './workspaces/WorkspaceSweeper.ts';
 
 const env = loadEnv();
-const webMode = env.GOOGLE_CLIENT_ID !== '';
+// Web mode: Google sign-in, or the local test sign-in (DEV_LOGIN_EMAIL, loopback only, never with Google).
+const webMode = env.GOOGLE_CLIENT_ID !== '' || env.DEV_LOGIN_EMAIL !== '';
 const allowedHosts = allowedHostsFor(env.HOST, env.PUBLIC_URL);
 // True on the https deployment: the cookies then carry the Secure attribute.
 const secureCookies = isHttpsUrl(env.PUBLIC_URL);
@@ -35,6 +39,10 @@ const agent = {
   openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
 };
 const quoteSource = createQuoteSource(env.QUOTES_MODE);
+// Per-user analytics keys, in memory only. Shared by every workspace; dropped on sign-out, delete and sweep.
+const hub = new AnalyticsHub();
+// One AI allowance per workspace, kept across resets and deletes (a restart resets it).
+const quotas = new QuotaBook(env.AGENT_DAILY_LIMIT);
 
 // Per-user workspaces: off unless WORKSPACES_DIR is set. Web mode always sets it (the settings rule requires it).
 const workspaces =
@@ -44,7 +52,17 @@ const workspaces =
         dir: env.WORKSPACES_DIR,
         secret: env.WORKSPACE_SECRET,
         maxWorkspaces: env.MAX_WORKSPACES,
-        createApp: (db) => createWorkspaceApp(db, { allowedHosts, agent, quoteSource, secureCookies }),
+        createApp: (db, key) =>
+          createWorkspaceApp(db, key, {
+            allowedHosts,
+            agent,
+            quoteSource,
+            hub,
+            quotas,
+            secureCookies,
+            webMode,
+          }),
+        onDelete: (key) => hub.drop(key),
       });
 const sweeper = workspaces ? startSweeper(workspaces) : null;
 
@@ -53,20 +71,28 @@ let db: ReturnType<typeof openDatabase> | null = null;
 let analytics: ReturnType<typeof createAnalyticsWiring> | null = null;
 
 if (webMode) {
-  // Web mode: Google sign-in in front of one workspace per user. The main database is not opened.
-  if (!workspaces) throw new Error('WORKSPACES_DIR is required when GOOGLE_CLIENT_ID is set');
-  const oidc = new GoogleOidcClient({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    publicUrl: env.PUBLIC_URL,
-    allowedDomain: env.ALLOWED_EMAIL_DOMAIN,
-    fetch: globalThis.fetch,
-    now: () => Date.now(),
-  });
+  // Web mode: sign-in in front of one workspace per user. The main database is not opened.
+  if (!workspaces) throw new Error('WORKSPACES_DIR is required in web mode');
+  // With GOOGLE_CLIENT_ID the Google client is built; without it the local test sign-in is used.
+  const oidc =
+    env.GOOGLE_CLIENT_ID === ''
+      ? undefined
+      : new GoogleOidcClient({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          publicUrl: env.PUBLIC_URL,
+          allowedDomain: env.ALLOWED_EMAIL_DOMAIN,
+          fetch: globalThis.fetch,
+          now: () => Date.now(),
+        });
   app = createGatedApp({
     registry: workspaces,
     sessions: new SessionStore(),
     oidc,
+    devLoginEmail: env.DEV_LOGIN_EMAIL,
+    admin: new AdminService({ registry: workspaces, hub }),
+    dailyLimit: env.AGENT_DAILY_LIMIT,
+    onSignOut: (email) => hub.drop(workspaces.keyFor(email)),
     allowedHosts,
     secureCookies,
     domain: env.ALLOWED_EMAIL_DOMAIN,
@@ -118,10 +144,9 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     sweeper?.stop();
     workspaces?.closeAll();
     db?.close();
-    if (analytics) {
-      analytics.shutdown().finally(() => process.exit(0));
-    } else {
-      process.exit(0);
-    }
+    const flushed = analytics ? analytics.shutdown() : Promise.resolve();
+    flushed
+      .then(() => hub.shutdownAll())
+      .finally(() => process.exit(0));
   });
 }

@@ -101,6 +101,8 @@ export const en: Messages = {
     emptyAfter: 'and reload the page.',
     individual: 'Individual',
     merchant: 'Merchant',
+    panel: 'Panel',
+    signOutAccount: 'Sign out of account',
   },
   home: {
     title: 'Home',

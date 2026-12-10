@@ -29,14 +29,29 @@ const AuthShell: FC<{ title: string; children?: Child }> = ({ title, children })
   </>
 );
 
-/** The sign-in screen: one button. `refusedByDomain` shows the reason after a sign-in with another domain. */
-export const SignInPage: FC<{ domain: string; refusedByDomain: boolean }> = ({ domain, refusedByDomain }) => (
+/**
+ * The sign-in screen: one button. `refusedByDomain` shows the reason after a sign-in with another domain.
+ * `devLogin` (local test mode) swaps the Google button for the test sign-in button (POST /auth/dev).
+ */
+export const SignInPage: FC<{ domain: string; refusedByDomain: boolean; devLogin?: boolean }> = ({
+  domain,
+  refusedByDomain,
+  devLogin = false,
+}) => (
   <AuthShell title="Entrar | Minders Pay">
     <h1 class="m-page-title">Minders Pay</h1>
     {refusedByDomain ? <p class="m-notice">Use sua conta @{domain}</p> : null}
-    <a class="m-button m-button--primary m-button--block" href="/auth/start">
-      Entrar com Google
-    </a>
+    {devLogin ? (
+      <form method="post" action="/auth/dev">
+        <button class="m-button m-button--primary m-button--block" type="submit">
+          Entrar (modo teste local)
+        </button>
+      </form>
+    ) : (
+      <a class="m-button m-button--primary m-button--block" href="/auth/start">
+        Entrar com Google
+      </a>
+    )}
   </AuthShell>
 );
 

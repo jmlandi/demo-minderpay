@@ -1,0 +1,430 @@
+/**
+ * What it is: integration tests of the admin panel (/admin) and the local test sign-in, through the real gated app.
+ * Why it exists: the analyst's keys and workspace must never leak into a page, a log line or another user's data,
+ *   and the panel must act only on the signed-in user's workspace.
+ */
+import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdminService } from '../../src/admin/AdminService.ts';
+import { GoogleOidcClient } from '../../src/auth/GoogleOidcClient.ts';
+import { createGatedApp } from '../../src/auth/gatedApp.ts';
+import { SessionStore } from '../../src/auth/SessionStore.ts';
+import { DEFAULT_AGENT_CONFIG } from '../../src/agents/createLlmClient.ts';
+import { createQuoteSource } from '../../src/quotes/createQuoteSource.ts';
+import { AnalyticsHub } from '../../src/workspaces/AnalyticsHub.ts';
+import { WorkspaceAnalytics } from '../../src/workspaces/WorkspaceAnalytics.ts';
+import type { HttpPost } from '../../src/analytics/httpPost.ts';
+import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
+import { QuotaBook } from '../../src/agents/QuotaBook.ts';
+import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
+
+const ORIGIN = 'http://localhost:3000';
+const EMAIL = 'analista@minders.io';
+const OTHER = 'outra@minders.io';
+const SECRET = 'workspace-secret-for-tests-0123456789abcdef';
+const BRAZE_KEY = 'braze-key-abcdef-3456';
+const ALLOWED = ['localhost'];
+
+let dir: string;
+let logged: string[];
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'mp-admin-'));
+  logged = [];
+  vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+    logged.push(args.map(String).join(' '));
+  });
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+interface Gate {
+  get: (path: string, init?: { cookie?: string; json?: boolean }) => Promise<Response>;
+  post: (path: string, form?: Record<string, string>, init?: { cookie?: string; origin?: string | null }) => Promise<Response>;
+  registry: WorkspaceRegistry;
+  hub: AnalyticsHub;
+  sessions: SessionStore;
+  quotas: QuotaBook;
+  postJson: (path: string, body: unknown, cookie: string) => Promise<Response>;
+  /** Every vendor request the open workspaces sent (a fake sender: nothing leaves the test). */
+  sent: Array<{ url: string; body: string }>;
+}
+
+/** The gated app in local test sign-in mode (no Google client). */
+function gate(options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number } = {}): Gate {
+  const sessions = new SessionStore();
+  const sent: Array<{ url: string; body: string }> = [];
+  const sendVendor: HttpPost = async (url, request) => {
+    sent.push({ url, body: request.body });
+    return { ok: true, status: 200 };
+  };
+  const hub = new AnalyticsHub(() => new WorkspaceAnalytics({ post: sendVendor }));
+  const quotas = new QuotaBook(options.dailyLimit ?? 30);
+  const registry = new WorkspaceRegistry({
+    dir,
+    secret: SECRET,
+    createApp: (db, key) =>
+      createWorkspaceApp(db, key, {
+        allowedHosts: ALLOWED,
+        agent: { ...DEFAULT_AGENT_CONFIG, mode: options.agentMode ?? 'mock' },
+        quoteSource: createQuoteSource('local'),
+        hub,
+        quotas,
+      }),
+    onDelete: (key) => hub.drop(key),
+  });
+  const admin = new AdminService({ registry, hub });
+  const app = createGatedApp({
+    registry,
+    sessions,
+    devLoginEmail: EMAIL,
+    admin,
+    dailyLimit: 30,
+    onSignOut: (email) => hub.drop(registry.keyFor(email)),
+    allowedHosts: ALLOWED,
+    secureCookies: false,
+    domain: 'minders.io',
+    publicUrl: ORIGIN,
+  });
+  const get = async (path: string, init: { cookie?: string; json?: boolean } = {}) =>
+    app.request(path, {
+      headers: {
+        host: 'localhost:3000',
+        ...(init.cookie ? { cookie: init.cookie } : {}),
+        ...(init.json ? { accept: 'application/json' } : { accept: 'text/html' }),
+      },
+    });
+  const post = async (
+    path: string,
+    form: Record<string, string> = {},
+    init: { cookie?: string; origin?: string | null } = {},
+  ) => {
+    const headers: Record<string, string> = {
+      host: 'localhost:3000',
+      'content-type': 'application/x-www-form-urlencoded',
+    };
+    if (init.origin !== null) headers.origin = init.origin ?? ORIGIN;
+    if (init.cookie) headers.cookie = init.cookie;
+    return app.request(path, { method: 'POST', headers, body: new URLSearchParams(form).toString() });
+  };
+  const postJson = async (path: string, body: unknown, cookie: string) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: ORIGIN, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  return { get, post, postJson, registry, hub, sessions, quotas, sent };
+}
+
+/** Returns the id of the first demo account the signed-in user sees. */
+async function firstAccountId(g: Gate, cookie: string): Promise<string> {
+  const body = (await (await g.get('/api/accounts', { cookie, json: true })).json()) as { data: Array<{ id: string }> };
+  const id = body.data[0]?.id;
+  if (!id) throw new Error('the demo has no accounts');
+  return id;
+}
+
+/** Signs in with the local test sign-in and returns the session cookie. */
+async function signIn(g: Gate): Promise<string> {
+  const response = await g.post('/auth/dev');
+  expect(response.status).toBe(302);
+  expect(response.headers.get('location')).toBe('/admin');
+  const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  expect(cookie.startsWith('mp_auth=')).toBe(true);
+  return cookie;
+}
+
+async function html(response: Response): Promise<string> {
+  return response.text();
+}
+
+describe('admin panel: access', () => {
+  it('without a session, the panel sends the browser to the sign-in page', async () => {
+    const g = gate();
+    for (const path of ['/admin', '/admin/chaves', '/admin/banco']) {
+      const response = await g.get(path);
+      expect(response.status, path).toBe(302);
+      expect(response.headers.get('location'), path).toBe('/auth/login');
+    }
+  });
+
+  it('with a session, the three tabs answer and show the email only in the header', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    for (const path of ['/admin', '/admin/chaves', '/admin/banco']) {
+      const response = await g.get(path, { cookie });
+      expect(response.status, path).toBe(200);
+      const body = await html(response);
+      expect(body.split(EMAIL).length - 1, path).toBe(1);
+    }
+  });
+
+  it('the sidebar has a sign-out form that posts to /auth/logout', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    expect(body).toMatch(/<form[^>]*method="post"[^>]*action="\/auth\/logout"[^>]*>/);
+    expect(body).toContain('Sair da conta');
+    expect(body).toContain('Abrir demo');
+  });
+
+  it('a POST without the page origin is refused (CSRF)', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const response = await g.post('/admin/chaves/apagar', {}, { cookie, origin: 'https://evil.example' });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('admin panel: keys', () => {
+  it('saves a key: the page shows only the mask and the raw key never appears in any response', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const saved = await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    expect(saved.status).toBe(303);
+    expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
+
+    const page = await html(await g.get('/admin/chaves', { cookie }));
+    expect(page).toContain('Atual: ••••3456');
+    expect(page).not.toContain(BRAZE_KEY);
+    expect(page).toContain('value="" autocomplete="off"');
+
+    const overview = await html(await g.get('/admin', { cookie }));
+    expect(overview).not.toContain(BRAZE_KEY);
+    expect(overview).toContain('Enviar de verdade');
+  });
+
+  it('keys saved after a clear reach a workspace that was already open, with no reset in between', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const accountId = await firstAccountId(g, cookie);
+    const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
+    expect(cleared.status).toBeLessThan(400);
+    const saved = await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
+
+    const response = await g.postJson('/api/agent/balance-summary', { accountId, period: '7d' }, cookie);
+    expect(response.status).toBe(200);
+    const brazeEvents = g.sent.filter((request) => request.url.endsWith('/users/track'));
+    expect(brazeEvents.some((request) => request.body.includes('agent_summary_requested'))).toBe(true);
+  });
+
+  it('an invalid Braze endpoint is refused, and the old keys are kept', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+
+    const refused = await g.post(
+      '/admin/chaves',
+      { brazeApiKey: 'nova-chave-zz', brazeEndpoint: 'https://evil.example.com' },
+      { cookie },
+    );
+    expect(refused.status).toBe(303);
+    expect(refused.headers.get('location')).toBe('/admin/chaves?erro=chaves');
+
+    const page = await html(await g.get('/admin/chaves?erro=chaves', { cookie }));
+    expect(page).toContain('Atual: ••••3456');
+    expect(page).not.toContain('nova-chave-zz');
+    expect(page).not.toContain(BRAZE_KEY);
+  });
+
+  it('an empty secret field keeps the current key', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    await g.post('/admin/chaves', { brazeApiKey: '', airbridgeAppName: 'demo_app' }, { cookie });
+
+    const page = await html(await g.get('/admin/chaves', { cookie }));
+    expect(page).toContain('Atual: ••••3456');
+    expect(page).toContain('value="demo_app"');
+  });
+
+  it('"Apagar todas as chaves" drops every key', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+
+    const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
+    expect(cleared.headers.get('location')).toBe('/admin/chaves?ok=chaves-apagadas');
+    const page = await html(await g.get('/admin/chaves', { cookie }));
+    expect(page).toContain('Nenhuma chave salva');
+  });
+});
+
+describe('admin panel: database', () => {
+  it('reset recreates the demo data, and keeps the keys', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    const workspace = g.registry.open(EMAIL);
+    // Orders reference customers; turn the check off only to empty the table for this test.
+    workspace.db.pragma('foreign_keys = OFF');
+    workspace.db.prepare('DELETE FROM customers').run();
+    workspace.db.pragma('foreign_keys = ON');
+    expect((workspace.db.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n).toBe(0);
+
+    const reset = await g.post('/admin/banco/reset', {}, { cookie });
+    expect(reset.headers.get('location')).toBe('/admin/banco?ok=banco-recriado');
+    const after = g.registry.open(EMAIL);
+    expect((after.db.prepare('SELECT COUNT(*) AS n FROM customers').get() as { n: number }).n).toBeGreaterThan(0);
+    expect(g.hub.for(g.registry.keyFor(EMAIL)).keys().brazeApiKey).toBe(BRAZE_KEY);
+  });
+
+  it('the AI allowance spent before a reset is still spent after it', async () => {
+    const g = gate({ agentMode: 'llm', dailyLimit: 1 });
+    const cookie = await signIn(g);
+    const firstId = await firstAccountId(g, cookie);
+    const ask = (accountId: string) => g.postJson('/api/agent/balance-summary', { accountId, period: '7d' }, cookie);
+
+    // The first call takes the only allowance; the second is over the limit and falls back to the mock.
+    expect((await ask(firstId)).status).toBe(200);
+    expect((await ask(firstId)).status).toBe(200);
+    const key = g.registry.keyFor(EMAIL);
+    expect(g.quotas.for(key).usage()).toEqual({ used: 1, limit: 1 });
+
+    const reset = await g.post('/admin/banco/reset', {}, { cookie });
+    expect(reset.headers.get('location')).toBe('/admin/banco?ok=banco-recriado');
+
+    // The reset recreates the demo accounts (new ids). The allowance is the same object: no new calls for today.
+    const afterAsk = await ask(await firstAccountId(g, cookie));
+    expect(afterAsk.status).toBe(200);
+    expect(((await afterAsk.json()) as { data: { source: string } }).data.source).toBe('mock');
+    expect(g.quotas.for(key).usage()).toEqual({ used: 1, limit: 1 });
+  });
+
+  it('delete without the confirmation is refused and the file stays', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    g.registry.open(EMAIL);
+    const key = g.registry.keyFor(EMAIL);
+
+    const refused = await g.post('/admin/banco/apagar', {}, { cookie });
+    expect(refused.headers.get('location')).toBe('/admin/banco?erro=confirmar');
+    expect(existsSync(join(dir, `${key}.db`))).toBe(true);
+  });
+
+  it('delete with the confirmation removes the file and the keys; the next visit creates a fresh demo', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const key = g.registry.keyFor(EMAIL);
+    g.registry.open(EMAIL);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+
+    const deleted = await g.post('/admin/banco/apagar', { confirmar: 'sim' }, { cookie });
+    expect(deleted.headers.get('location')).toBe('/admin/banco?ok=banco-apagado');
+    expect(existsSync(join(dir, `${key}.db`))).toBe(false);
+    expect(g.hub.for(key).keys().brazeApiKey).toBe('');
+
+    await g.get('/', { cookie });
+    expect(existsSync(join(dir, `${key}.db`))).toBe(true);
+  });
+
+  it('"Limpar bancos parados agora" reports how many idle workspaces were removed', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    g.registry.open(OTHER);
+    const otherKey = g.registry.keyFor(OTHER);
+    const fourDaysAgo = (Date.now() - 4 * 24 * 60 * 60 * 1000) / 1000;
+    utimesSync(join(dir, `${otherKey}.db`), fourDaysAgo, fourDaysAgo);
+
+    const cleaned = await g.post('/admin/banco/limpar', {}, { cookie });
+    expect(cleaned.headers.get('location')).toBe('/admin/banco?ok=limpos&n=1');
+    const page = await html(await g.get('/admin/banco?ok=limpos&n=1', { cookie }));
+    expect(page).toContain('1 removidos.');
+    expect(existsSync(join(dir, `${otherKey}.db`))).toBe(false);
+  });
+});
+
+describe('local test sign-in and sign-out', () => {
+  it('the sign-in page shows the test button, not the Google link', async () => {
+    const g = gate();
+    const page = await html(await g.get('/auth/login'));
+    expect(page).toContain('Entrar (modo teste local)');
+    expect(page).not.toContain('/auth/start');
+  });
+
+  it('the Google routes answer 404 in test mode', async () => {
+    const g = gate();
+    expect((await g.get('/auth/start')).status).toBe(404);
+    expect((await g.get('/auth/callback?state=x&code=y')).status).toBe(404);
+  });
+
+  it('with Google on, the test sign-in route answers 404', async () => {
+    const sessions = new SessionStore();
+    const registry = new WorkspaceRegistry({
+      dir,
+      secret: SECRET,
+      createApp: (db, key) =>
+        createWorkspaceApp(db, key, {
+          allowedHosts: ALLOWED,
+          agent: { ...DEFAULT_AGENT_CONFIG, mode: 'mock' },
+          quoteSource: createQuoteSource('local'),
+          hub: new AnalyticsHub(),
+          quotas: new QuotaBook(30),
+        }),
+    });
+    const app = createGatedApp({
+      registry,
+      sessions,
+      oidc: new GoogleOidcClient({
+        clientId: 'client-id.apps.googleusercontent.com',
+        clientSecret: 'client-secret-for-tests',
+        publicUrl: ORIGIN,
+        allowedDomain: 'minders.io',
+        fetch: vi.fn(),
+        now: () => Date.now(),
+      }),
+      devLoginEmail: EMAIL,
+      admin: new AdminService({ registry, hub: new AnalyticsHub() }),
+      dailyLimit: 30,
+      allowedHosts: ALLOWED,
+      secureCookies: false,
+      domain: 'minders.io',
+      publicUrl: ORIGIN,
+    });
+    const response = await app.request('/auth/dev', {
+      method: 'POST',
+      headers: { host: 'localhost:3000', origin: ORIGIN },
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it('sign-out drops the keys, ends the session, and the panel and the workspace ask for sign-in again', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const key = g.registry.keyFor(EMAIL);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    const sessionId = cookie.slice('mp_auth='.length);
+
+    const out = await g.post('/auth/logout', {}, { cookie });
+    expect(out.status).toBe(302);
+    expect(out.headers.get('location')).toBe('/auth/login');
+    expect(out.headers.get('set-cookie') ?? '').toContain('mp_auth=;');
+    expect(g.sessions.get(sessionId)).toBeNull();
+    expect(g.hub.for(key).keys().brazeApiKey).toBe('');
+
+    const panel = await g.get('/admin', { cookie });
+    expect(panel.status).toBe(302);
+    expect(panel.headers.get('location')).toBe('/auth/login');
+    const workspace = await g.get('/', { cookie, json: true });
+    expect(workspace.status).toBe(401);
+  });
+
+  it('the log lines never show the email or a key', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    await g.post('/admin/banco/limpar', {}, { cookie });
+    await g.post('/auth/logout', {}, { cookie });
+    expect(logged.length).toBeGreaterThan(0);
+    for (const line of logged) {
+      expect(line).not.toContain(EMAIL);
+      expect(line).not.toContain(BRAZE_KEY);
+    }
+  });
+});

@@ -15,16 +15,26 @@ export interface LoginOption {
 
 export interface LoginPageProps {
   customers: LoginOption[];
+  /** Web mode: show the panel link and the sign-out form (POST /auth/logout). */
+  webMode?: boolean;
 }
 
 /** List of customers, each with a "Sign in" button. */
-export function LoginPage({ customers }: LoginPageProps) {
+export function LoginPage({ customers, webMode = false }: LoginPageProps) {
   const { t } = useI18n();
   return (
     <section class="m-login">
       <p class="m-eyebrow">{t.login.eyebrow}</p>
       <h1 class="m-display m-login__title">{t.login.heading}</h1>
       <p class="m-text-muted">{t.login.intro}</p>
+      {webMode ? (
+        <p class="m-login__account">
+          <a href="/admin">{t.login.panel}</a>
+          <form method="post" action="/auth/logout">
+            <button type="submit">{t.login.signOutAccount}</button>
+          </form>
+        </p>
+      ) : null}
       {customers.length === 0 ? (
         <p class="m-login__empty">
           {t.login.emptyBefore} <code>npm run db:seed</code> {t.login.emptyAfter}
