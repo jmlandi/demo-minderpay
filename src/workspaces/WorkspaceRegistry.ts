@@ -8,7 +8,7 @@
  *   - "Last used" is the file's modification time. Opening a workspace touches it, at most once a minute.
  *   - The first open creates the database, applies the migrations and seeds the demo data (the app's createApp callback does that).
  */
-import { chmodSync, mkdirSync, readdirSync, statSync, utimesSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseConnection } from '../database/connection.ts';
 import { openDatabase } from '../database/connection.ts';
@@ -42,6 +42,16 @@ export interface WorkspaceRegistryOptions {
   createApp: (db: DatabaseConnection) => WorkspaceApp;
   /** Clock in milliseconds. Tests pass a fake one. */
   now?: () => number;
+  /** Most workspace files allowed at once. Opening a NEW one past this throws WorkspaceLimitError. Default: no cap. */
+  maxWorkspaces?: number;
+}
+
+/** Thrown when a new user's workspace would go past the cap (MAX_WORKSPACES). Carries no email. */
+export class WorkspaceLimitError extends Error {
+  constructor() {
+    super('Workspace limit reached');
+    this.name = 'WorkspaceLimitError';
+  }
 }
 
 /** Writes the last-used time at most once per this many milliseconds per workspace. */
@@ -61,12 +71,14 @@ interface OpenEntry {
 export class WorkspaceRegistry {
   private readonly entries = new Map<string, OpenEntry>();
   private readonly now: () => number;
+  private readonly maxWorkspaces: number;
 
   constructor(private readonly options: WorkspaceRegistryOptions) {
     // Only the owner may enter the folder. `mode` is ignored for a folder that already exists, so chmod too.
     mkdirSync(options.dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE });
     chmodSync(options.dir, OWNER_ONLY_DIR_MODE);
     this.now = options.now ?? (() => Date.now());
+    this.maxWorkspaces = options.maxWorkspaces ?? Number.POSITIVE_INFINITY;
   }
 
   /** The workspace key for an email. */
@@ -131,6 +143,10 @@ export class WorkspaceRegistry {
 
   private attach(key: string): OpenEntry {
     const path = this.pathFor(key);
+    // Only a NEW file counts against the cap: an existing user is never refused.
+    if (!existsSync(path) && this.list().length >= this.maxWorkspaces) {
+      throw new WorkspaceLimitError();
+    }
     const db = openDatabase(path);
     chmodSync(path, OWNER_ONLY_FILE_MODE);
     try {

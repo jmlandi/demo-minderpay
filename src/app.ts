@@ -7,13 +7,14 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { jsxRenderer } from 'hono/jsx-renderer';
-import { secureHeaders } from 'hono/secure-headers';
 import { renderedScreen } from './analytics/screens.ts';
 import type { Container } from './container.ts';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.tsx';
 import { hostGuard, LOOPBACK_HOSTS } from './middlewares/hostGuard.ts';
 import { localeMiddleware } from './middlewares/locale.ts';
 import { pageViewMiddleware } from './middlewares/pageView.ts';
+import { secureCookiesMiddleware } from './middlewares/secureCookies.ts';
+import { securityHeaders } from './middlewares/securityHeaders.ts';
 import { createApiRoutes } from './routes/api.routes.ts';
 import { createWebRoutes } from './routes/web.routes.ts';
 import { AppLayout } from './views/layouts/AppLayout.tsx';
@@ -24,6 +25,8 @@ const STATIC_PREFIX = /^\/static/;
 export interface AppOptions {
   /** Host names the app answers to (see hostGuard). Defaults to the loopback names. */
   allowedHosts?: readonly string[];
+  /** true = our cookies carry the Secure attribute (the https web deployment). Default false (local mode). */
+  secureCookies?: boolean;
 }
 
 /** Builds and returns the app ready to receive requests. */
@@ -34,25 +37,10 @@ export function createApp(container: Container, options: AppOptions = {}): Hono 
   app.use('*', hostGuard(options.allowedHosts ?? LOOPBACK_HOSTS));
 
   // Browser protections on every page and API response (decision 141).
-  app.use(
-    '*',
-    secureHeaders({
-      contentSecurityPolicy: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", 'https://fonts.googleapis.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:'],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-        formAction: ["'self'"],
-        frameAncestors: ["'none'"],
-      },
-      xFrameOptions: 'DENY',
-      xContentTypeOptions: 'nosniff',
-      referrerPolicy: 'no-referrer',
-    }),
-  );
+  app.use('*', securityHeaders());
+
+  // Cookies get the Secure attribute only on the https web deployment (see secureCookies.ts).
+  app.use('*', secureCookiesMiddleware(options.secureCookies ?? false));
 
   // CSS, images and the click script: /static/styles/base.css → public/styles/base.css
   app.use(

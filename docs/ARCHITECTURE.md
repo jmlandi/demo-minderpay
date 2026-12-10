@@ -67,13 +67,14 @@ src/
   controllers/       api/ (JSON) and web/ (pages)
   routes/            api.routes.ts and web.routes.ts
   validators/        Zod schemas for the API and for the screens' forms
-  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language), pageView (analytics) and hostGuard (allowed Host names; `app.ts` also sets the security headers)
+  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language), pageView (analytics), hostGuard (allowed Host names), securityHeaders (CSP and headers) and secureCookies (Secure flag on https)
+  auth/              web-mode sign-in: GoogleOidcClient (Google code flow with PKCE, checks the token claims), SessionStore (in-memory sessions), authRoutes (/auth/*), gatedApp (the web-mode app: gate, then the user's workspace), AuthPage (sign-in and full pages)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
   analytics/         trackingPlan (every event), GovernedTracker (check + routing), one tracker per provider, agent telemetry, analyticsWiring (dry run or live)
   database/          connection, migrations, reset, seed (CLI), seedDemo (the demo data), seedHistory (the 90-day story), files (delete a database and its side files)
-  workspaces/        per-user databases (engine only): WorkspaceRegistry, WorkspaceSweeper, dispatcher, workspaceKey (HMAC file names), workspaceApp (setup of one workspace)
+  workspaces/        per-user databases: WorkspaceRegistry, WorkspaceSweeper, dispatcher (sends a request to the signed-in user's workspace), workspaceKey (HMAC file names), workspaceApp (setup of one workspace)
 public/styles/       tokens.css, base.css, components.css, transitions.css
 public/js/track.js   click tracking (the app works without it)
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
@@ -216,7 +217,16 @@ the AI client on SIGINT and SIGTERM through `analytics.shutdown()`.
 
 ## Per-user workspaces (engine only)
 
-With `WORKSPACES_DIR` set, each user gets their own SQLite file. The file name is the first 32 hex characters of an HMAC-SHA256 of the trimmed, lowercased email, keyed with `WORKSPACE_SECRET` (`workspaces/workspaceKey.ts`), so the name shows nothing about the person. `WorkspaceRegistry` opens each file once and keeps the connection; the first open runs the migrations and seeds the demo data (`workspaceApp.ts`). The file's modification time is its last-used time. `WorkspaceSweeper.ts` runs at start and then hourly, and deletes workspaces idle for more than 3 days, or more than 1 day when more than 5 exist. `dispatcher.ts` sends a request to the signed-in user's workspace and answers 401 without a user; it is built and tested but not mounted until the sign-in change. With the folder unset, nothing changes.
+With `WORKSPACES_DIR` set, each user gets their own SQLite file. The file name is the first 32 hex characters of an HMAC-SHA256 of the trimmed, lowercased email, keyed with `WORKSPACE_SECRET` (`workspaces/workspaceKey.ts`), so the name shows nothing about the person. `WorkspaceRegistry` opens each file once and keeps the connection; the first open runs the migrations and seeds the demo data (`workspaceApp.ts`). The file's modification time is its last-used time. `WorkspaceSweeper.ts` runs at start and then hourly, and deletes workspaces idle for more than 3 days, or more than 1 day when more than 5 exist. `dispatcher.tsx` sends a request to the signed-in user's workspace and answers 401 without a user (a browser page gets a 302 to `/auth/login`), or 503 with the "demo is full" page when `MAX_WORKSPACES` is reached. With the folder unset, nothing changes.
+
+### Google sign-in (web mode)
+
+With `GOOGLE_CLIENT_ID` set, `server.ts` builds `gatedApp.ts` instead of the main app and does not open `DATABASE_PATH`. Order of a request: host check, security headers, cookie flag, CSRF check (origin must be `PUBLIC_URL`), static files, `/auth/*`, then the dispatcher, which needs a session.
+
+- `GET /auth/start` makes a state, nonce and PKCE verifier (kept in `SessionStore` for 10 minutes, one use) and redirects to Google.
+- `GET /auth/callback` checks the state against the cookie and the stored value, exchanges the code (with the verifier), and checks the claims in `GoogleOidcClient.ts`: issuer, audience, expiry (60 s tolerance), nonce, `email_verified`, `hd` and the email's domain.
+- A session lasts 12 hours and is held in memory (at most 500). A restart signs everyone out.
+- The ID token is not checked by signature, because it comes straight from Google's token endpoint over TLS (OIDC Core 3.1.3.7).
 
 ## Prepared for product phase 2 (not implemented)
 

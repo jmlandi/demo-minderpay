@@ -18,6 +18,8 @@ export interface WorkspaceAppOptions {
   allowedHosts: string[];
   agent: AgentConfig;
   quoteSource: IQuoteSource;
+  /** true on the https web deployment: the workspace's own cookies get the Secure attribute too. */
+  secureCookies?: boolean;
 }
 
 /**
@@ -26,10 +28,10 @@ export interface WorkspaceAppOptions {
  */
 export function createWorkspaceApp(
   db: DatabaseConnection,
-  { allowedHosts, agent, quoteSource }: WorkspaceAppOptions,
+  { allowedHosts, agent, quoteSource, secureCookies = false }: WorkspaceAppOptions,
 ): WorkspaceApp {
   runMigrations(db);
   seedDemoData(db, { analytics: new SilentTracker() });
   const container = createContainer({ db, analytics: new SilentTracker(), agent, quoteSource });
-  return createApp(container, { allowedHosts });
+  return createApp(container, { allowedHosts, secureCookies });
 }

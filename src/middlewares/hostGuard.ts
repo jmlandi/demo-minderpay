@@ -23,11 +23,16 @@ export function hostNameOf(hostHeader: string | undefined): string | null {
   }
 }
 
-/** Names the app accepts: the loopback names plus the `HOST` setting (IPv6 gets its brackets). */
-export function allowedHostsFor(configuredHost: string): string[] {
+/**
+ * Names the app accepts: the loopback names, the `HOST` setting (IPv6 gets its brackets), and the host name of
+ * PUBLIC_URL when it is set (the web deployment's address).
+ */
+export function allowedHostsFor(configuredHost: string, publicUrl = ''): string[] {
   const host = configuredHost.trim().toLowerCase();
   const bracketed = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
-  return [...LOOPBACK_HOSTS, bracketed];
+  const names = [...LOOPBACK_HOSTS, bracketed];
+  if (publicUrl !== '') names.push(new URL(publicUrl).hostname.toLowerCase());
+  return names;
 }
 
 /** Answers 403 when the `Host` header is missing or not in the list. */
