@@ -3,6 +3,8 @@
 A demo payments app, organized in layers. The core idea: **each layer has a single responsibility**, and
 whoever reads the code can follow a request end to end.
 
+> Rules for anyone changing the code: [AGENTS.md](../AGENTS.md).
+
 ## Request flow
 
 ```
