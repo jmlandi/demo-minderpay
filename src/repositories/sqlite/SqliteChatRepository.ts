@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '../../database/connection.ts';
 import { ChatMessage, type ChatRole, type ChatSource } from '../../domain/entities/ChatMessage.ts';
+import type { LlmProvider } from '../../domain/llmProvider.ts';
 import type { IChatRepository } from '../interfaces/IChatRepository.ts';
 
 interface ChatMessageRow {
@@ -66,6 +67,19 @@ export class SqliteChatRepository implements IChatRepository {
       .prepare('SELECT COUNT(*) FROM agent_messages WHERE conversation_id = ?')
       .pluck()
       .get(conversationId) as number;
+  }
+
+  /** Provider that answered the conversation, or null if no answer came yet. */
+  conversationProvider(conversationId: string): LlmProvider | null {
+    const row = this.db
+      .prepare('SELECT provider FROM agent_conversations WHERE id = ?')
+      .get(conversationId) as { provider: LlmProvider | null } | undefined;
+    return row?.provider ?? null;
+  }
+
+  /** Saves the conversation's provider. */
+  setConversationProvider(conversationId: string, provider: LlmProvider): void {
+    this.db.prepare('UPDATE agent_conversations SET provider = ? WHERE id = ?').run(provider, conversationId);
   }
 
   /** Stores a message. */

@@ -67,7 +67,7 @@ src/
   middlewares/       errorHandler (error → HTTP), session (demo sign-in) and locale (language)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
-  agents/            agents (summary and statement chat) + LLM clients + prompts
+  agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
   analytics/         IAnalyticsTracker (ConsoleTracker, AmplitudeTracker, BrazeTracker, AirBridgeTracker, CompositeTracker), IAgentTelemetry (AmplitudeAgentTelemetry), analyticsWiring (dry run or live)
   database/          connection, migrations, reset and seed
 public/styles/       tokens.css, base.css, components.css, transitions.css
@@ -117,6 +117,21 @@ StatementChatAgent   (Statement's "Chat" tab and POST /api/agent/statement-chat)
 ```
 
 The tool use loop is the same in both agents (`src/agents/anthropicToolLoop.ts`).
+
+### Choosing the LLM (Claude or OpenAI)
+
+```
+keys in .env         LlmRouter (llmRouter.ts)               client
+ANTHROPIC only  ──►  always anthropic                 ──►  AnthropicLlmClient / AnthropicChatLlmClient
+OPENAI only    ──►  always openai                    ──►  OpenAiLlmClient / OpenAiChatLlmClient
+both           ──►  draw: random() < OPENAI_SHARE    ──►  one of the above
+no key         ──►  mock (MockLlmClient / MockChatLlmClient)
+```
+
+- Summary (`RoutedLlmClient`): a new draw on every call.
+- Statement chat (`RoutedChatLlmClient`): the draw is saved on the conversation (`agent_conversations.provider`) and reused.
+- `OPENAI_SHARE` (0.5) is a constant: change it in `llmRouter.ts` and restart the app.
+- OpenAI calls go through `openAiChat.ts` (`fetch`, no SDK) with the same tool guardrails as Claude.
 The prompt lives in `src/agents/prompts/statement-chat.md`.
 Claude tool use: https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview
 

@@ -16,9 +16,15 @@ const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
 runMigrations(db);
 
-// Each vendor is a dry run while its key is empty: events are built and printed, nothing is sent.
+// DRY_RUN=true (default): nothing is sent. DRY_RUN=false: each vendor with a key sends for real.
 const analytics = createAnalyticsWiring({
-  amplitude: { apiKey: env.AMPLITUDE_API_KEY, serverZone: env.AMPLITUDE_SERVER_ZONE },
+  dryRun: env.DRY_RUN,
+  debug: env.ANALYTICS_DEBUG,
+  amplitude: {
+    apiKey: env.AMPLITUDE_API_KEY,
+    aiApiKey: env.AMPLITUDE_AI_API_KEY,
+    serverZone: env.AMPLITUDE_SERVER_ZONE,
+  },
   braze: { apiKey: env.BRAZE_API_KEY, endpoint: env.BRAZE_REST_ENDPOINT },
   airbridge: {
     apiToken: env.AIRBRIDGE_API_TOKEN,
@@ -31,7 +37,11 @@ const container = createContainer({
   db,
   analytics: analytics.tracker,
   telemetry: analytics.telemetry,
-  agent: { mode: env.AGENT_MODE, apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
+  agent: {
+    mode: env.AGENT_MODE,
+    anthropic: { apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
+    openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
+  },
 });
 const app = createApp(container);
 

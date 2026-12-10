@@ -60,7 +60,7 @@ describe('AnthropicChatLlmClient', () => {
       { stop_reason: 'end_turn', content: [text('Você gastou R$ 42,40 com Uber.')] },
     ]);
     const llm = new AnthropicChatLlmClient(client, 'claude-haiku-5-5', 'system');
-    expect(await llm.reply({ question: 'quanto gastei com uber?', history: [], toolbox, locale: 'pt-BR' })).toBe('Você gastou R$ 42,40 com Uber.');
+    expect(await llm.reply({ conversationId: 'c1', question: 'quanto gastei com uber?', history: [], toolbox, locale: 'pt-BR' })).toBe('Você gastou R$ 42,40 com Uber.');
 
     const result = JSON.parse(String(resultsOf(requests[1])[0]?.content));
     expect(result).toMatchObject({ count: 2, total: 'R$ 42,40' });
@@ -72,7 +72,7 @@ describe('AnthropicChatLlmClient', () => {
       { stop_reason: 'tool_use', content: [toolUse('t1', 'search_transactions', { period: 'ano-todo', limit: 999 })] },
       { stop_reason: 'end_turn', content: [text('Não consegui buscar.')] },
     ]);
-    await new AnthropicChatLlmClient(client, 'model', 'system').reply({ question: 'x', history: [], toolbox, locale: 'pt-BR' });
+    await new AnthropicChatLlmClient(client, 'model', 'system').reply({ conversationId: 'c1', question: 'x', history: [], toolbox, locale: 'pt-BR' });
     expect(resultsOf(requests[1])[0]).toMatchObject({ is_error: true });
   });
 
@@ -80,6 +80,7 @@ describe('AnthropicChatLlmClient', () => {
     const { toolbox, person, personAccount } = setup();
     const { client, requests } = fakeAnthropic([{ stop_reason: 'end_turn', content: [text('Ok.')] }]);
     await new AnthropicChatLlmClient(client, 'model', 'system').reply({
+      conversationId: 'c1',
       question: 'e na semana?',
       history: [
         { role: 'assistant', content: 'resposta solta que não pode abrir a conversa' },
@@ -105,7 +106,7 @@ describe('AnthropicChatLlmClient in English', () => {
       { stop_reason: 'tool_use', content: [toolUse('t1', 'search_transactions', { text: 'uber', direction: 'DEBIT' })] },
       { stop_reason: 'end_turn', content: [text('You spent R$42.40 on Uber.')] },
     ]);
-    await new AnthropicChatLlmClient(client, 'model', 'system').reply({ question: 'uber?', history: [], toolbox, locale: 'en' });
+    await new AnthropicChatLlmClient(client, 'model', 'system').reply({ conversationId: 'c1', question: 'uber?', history: [], toolbox, locale: 'en' });
 
     expect(String(requests[0]?.system)).toContain('Response language: English');
     expect(JSON.parse(String(resultsOf(requests[1])[0]?.content))).toMatchObject({ count: 2, total: 'R$42.40' });

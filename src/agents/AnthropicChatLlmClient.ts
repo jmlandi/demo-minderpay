@@ -2,12 +2,13 @@
  * What it is: client that answers questions about the statement using Claude with tool use.
  * Why it exists: the model understands free-form questions ("did I spend more on groceries or restaurants?")
  *   and fetches the numbers from the read-only tools. The loop lives in anthropicToolLoop.ts.
- * Used by: StatementChatAgent (when AGENT_MODE=llm and there is an ANTHROPIC_API_KEY).
+ * Used by: RoutedChatLlmClient (when the conversation's provider is Anthropic).
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { runToolLoop } from './anthropicToolLoop.ts';
+import { startingWithUser } from './llmInputs.ts';
 import { withLanguage } from './language.ts';
-import type { ChatRequest, ChatTurn, IChatLlmClient } from './IChatLlmClient.ts';
+import type { ChatRequest, IChatLlmClient } from './IChatLlmClient.ts';
 import { runStatementTool, STATEMENT_TOOL_DEFINITIONS } from './statementTools.ts';
 
 export class AnthropicChatLlmClient implements IChatLlmClient {
@@ -29,16 +30,12 @@ export class AnthropicChatLlmClient implements IChatLlmClient {
       model: this.model,
       system: withLanguage(this.systemPrompt, locale),
       tools: STATEMENT_TOOL_DEFINITIONS,
-      messages: [...toMessages(history), { role: 'user', content: question }],
+      messages: [
+        ...startingWithUser(history).map((turn) => ({ role: turn.role, content: turn.content }) as Anthropic.MessageParam),
+        { role: 'user', content: question },
+      ],
       runTool: (name, input) => runStatementTool(toolbox, name, input, locale),
       recorder,
     });
   }
-}
-
-/** The API requires the conversation to start with the user: we drop "loose" answers at the beginning. */
-function toMessages(history: ChatTurn[]): Anthropic.MessageParam[] {
-  const firstUser = history.findIndex((turn) => turn.role === 'user');
-  if (firstUser === -1) return [];
-  return history.slice(firstUser).map((turn) => ({ role: turn.role, content: turn.content }));
 }

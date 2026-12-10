@@ -42,11 +42,16 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 |---|---|---|---|
 | `PORT` | `3000` | Positive integer | HTTP port of the local server. Change it to run two instances side by side. |
 | `DATABASE_PATH` | `./data/app.db` | Any file path | SQLite database file. Created automatically (folder included) the first time it's opened. |
-| `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use Claude with tool use. |
-| `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it, the app warns on the console and stays in `mock`. |
-| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Model used by both agents (balance summary and statement chat) when `AGENT_MODE=llm`. |
-| `AMPLITUDE_API_KEY` | *(empty)* | Your Amplitude project API key | Empty = dry run: analytics events and agent telemetry are built and printed, nothing is sent. With a key, they go to Amplitude. |
+| `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
+| `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Any Claude model id | Claude model used by both agents when `AGENT_MODE=llm`. |
+| `OPENAI_API_KEY` | *(empty)* | Your OpenAI API key | Only used with `AGENT_MODE=llm`. Alone, it selects OpenAI. With both keys, each balance summary and each new statement chat draws a provider at random (50/50). |
+| `OPENAI_MODEL` | `gpt-4.1-mini` | Any OpenAI chat model id | OpenAI model used by both agents when `AGENT_MODE=llm`. |
+| `DRY_RUN` | `true` | `true` \| `false` | `true`: no vendor sends anything, even with keys (requests are built and printed). `false`: each vendor with a key sends for real. A vendor with an empty key stays in dry run. |
+| `AMPLITUDE_API_KEY` | *(empty)* | Your Amplitude project API key | Empty = that vendor stays in dry run. With a key and `DRY_RUN=false`, analytics events go to Amplitude. |
 | `AMPLITUDE_SERVER_ZONE` | `US` | `US` \| `EU` | Data region of your Amplitude project. It must match the project, or events are rejected. |
+| `AMPLITUDE_AI_API_KEY` | *(empty)* | Your Amplitude AI key (Agent Analytics) | A different key from `AMPLITUDE_API_KEY`. Empty = agent telemetry is printed, not sent. With a key, agent events go to Amplitude. |
+| `ANALYTICS_DEBUG` | `false` | `true` \| `false` | Debug mode for all three vendors. `true`: the Amplitude SDK logs at verbose level, and Braze and AirBridge log each request body and response status. Keys are never logged. |
 | `BRAZE_API_KEY` | *(empty)* | Braze REST API key with `users.track` | Empty = dry run: each product event's Braze request is printed, nothing is sent. With a key, events go to Braze as custom events (`external_id` = account id). |
 | `BRAZE_REST_ENDPOINT` | `https://rest.iad-01.braze.com` | Your instance's REST endpoint | Must be the REST endpoint of your Braze instance (the dashboard URL does not work). |
 | `AIRBRIDGE_API_TOKEN` | *(empty)* | AirBridge API token | Empty = dry run: the request is printed, nothing is sent. With a token, product events go to AirBridge as in-app events. |
@@ -59,9 +64,12 @@ Common setups:
 |---|---|
 | Demo without cost (default) | *(no `.env` needed)* or `AGENT_MODE=mock` |
 | Agents with Claude | `AGENT_MODE=llm` + `ANTHROPIC_API_KEY=your-key` |
+| Agents with OpenAI | `AGENT_MODE=llm` + `OPENAI_API_KEY=your-key` |
+| Claude and OpenAI, 50/50 | `AGENT_MODE=llm` + both keys |
 | Another port / database | `PORT=3100` + `DATABASE_PATH=./data/other.db` |
 
-With `AGENT_MODE=llm`, if a call to Claude fails or takes longer than 20 s, the agent automatically falls back to template mode.
+With `AGENT_MODE=llm`, if a call to the LLM fails or takes longer than 20 s, the agent automatically falls back to template mode.
+With both keys, the 50% rate is a constant in code (`OPENAI_SHARE` in `src/agents/llmRouter.ts`): change it there and restart the app. A statement chat keeps the provider it started with for the rest of the conversation.
 `.env` is in `.gitignore`: never commit your API key.
 
 ## Scripts
