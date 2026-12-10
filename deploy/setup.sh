@@ -76,7 +76,8 @@ if ! id -u minderpay >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin minderpay
 fi
 install -d -m 0750 -o minderpay -g minderpay "$DATA_DIR"
-install -d -m 0700 -o minderpay -g minderpay "$WORKSPACES_DIR"
+# Created as the app user, so root never follows a path the app user could have swapped for a symlink.
+sudo -u minderpay mkdir -p -m 0700 "$WORKSPACES_DIR"
 install -d -m 0750 -o root -g minderpay "$ENV_DIR"
 
 # 7. Settings file: created from the example only once. Then the secret is filled in, never printed.
@@ -100,12 +101,8 @@ fi
 chown root:minderpay "$ENV_FILE"
 chmod 0640 "$ENV_FILE"
 
-# 8. Code: owned by the service user, then installed and built as that user.
-chown -R minderpay:minderpay "$APP_DIR"
-sudo_app() { sudo -u minderpay env HOME="$DATA_DIR" "$@"; }
-(cd "$APP_DIR" && sudo_app npm ci)
-(cd "$APP_DIR" && sudo_app npm run build)
-(cd "$APP_DIR" && sudo_app npm prune --omit=dev)
+# 8. Code: /opt/minderpay stays root-owned. A separate build user builds a scratch copy; root installs only dist/ and node_modules/.
+bash "$APP_DIR/deploy/build.sh"
 
 # 9. Service and web server definitions.
 install -m 0644 "$APP_DIR/deploy/minderpay.service" /etc/systemd/system/minderpay.service
