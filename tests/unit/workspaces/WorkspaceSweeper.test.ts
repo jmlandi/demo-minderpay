@@ -55,6 +55,23 @@ describe('sweepWorkspaces: crowded folder', () => {
     expect(result).toEqual({ checked: 6, removed: 1 });
   });
 
+  it('counts only the workspaces left after the 3-day rule', () => {
+    // Seven workspaces: three idle over 3 days go; four idle 2 days stay, which is not more than 5 left.
+    const expired = IDLE_DELETE_MS + MINUTE;
+    const fake = fakeRegistry([expired, expired, expired, 2 * DAY, 2 * DAY, 2 * DAY, 2 * DAY]);
+    const result = sweepWorkspaces(fake.registry, NOW);
+    expect(fake.deleted).toEqual(fake.infos.slice(0, 3).map((workspace) => workspace.key));
+    expect(result).toEqual({ checked: 7, removed: 3 });
+  });
+
+  it('does not apply the 1-day rule when exactly 5 remain after the 3-day rule', () => {
+    // Six workspaces: one idle over 3 days goes, leaving 5; the 2-day-idle one stays.
+    const fake = fakeRegistry([IDLE_DELETE_MS + MINUTE, 2 * DAY, 1000, 2000, 3000, 4000]);
+    const result = sweepWorkspaces(fake.registry, NOW);
+    expect(fake.deleted).toEqual([fake.infos[0]?.key]);
+    expect(result).toEqual({ checked: 6, removed: 1 });
+  });
+
   it('does not apply the 1-day rule when there are exactly 5', () => {
     expect(CROWDED_COUNT).toBe(5);
     const fake = fakeRegistry([2 * DAY, 1000, 2000, 3000, 4000]);
@@ -86,6 +103,15 @@ describe('startSweeper', () => {
     sweeper.stop();
     vi.advanceTimersByTime(5000);
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs nothing when a sweep removes nothing', () => {
+    const fake = fakeRegistry([1000]);
+    const log = vi.fn();
+    const sweeper = startSweeper(fake.registry, { intervalMs: 1000, now: () => NOW, log });
+    vi.advanceTimersByTime(1000);
+    sweeper.stop();
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('logs the error name, not the message, when a sweep fails', () => {

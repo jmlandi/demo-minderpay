@@ -5,8 +5,8 @@
  *
  * Rules (checked on each sweep):
  *   1. A workspace idle for more than IDLE_DELETE_MS (3 days) is deleted.
- *   2. If more than CROWDED_COUNT (5) workspaces exist, any workspace idle for more than CROWDED_IDLE_MS (1 day) is deleted too.
- *   The count in rule 2 is taken before rule 1 runs.
+ *   2. If more than CROWDED_COUNT (5) workspaces remain after rule 1, any remaining workspace idle for more than
+ *      CROWDED_IDLE_MS (1 day) is deleted too.
  * Logs only counts, never keys or emails.
  */
 import type { WorkspaceRegistry } from './WorkspaceRegistry.ts';
@@ -35,13 +35,14 @@ export function sweepWorkspaces(
   nowMs: number,
 ): SweepResult {
   const all = registry.list();
-  const idleMs = (lastUsedMs: number) => nowMs - lastUsedMs;
-  const crowded = all.length > CROWDED_COUNT;
+  const idleMs = (workspace: { lastUsedMs: number }) => nowMs - workspace.lastUsedMs;
 
-  const toRemove = all.filter((workspace) => {
-    if (idleMs(workspace.lastUsedMs) > IDLE_DELETE_MS) return true;
-    return crowded && idleMs(workspace.lastUsedMs) > CROWDED_IDLE_MS;
-  });
+  const expired = all.filter((workspace) => idleMs(workspace) > IDLE_DELETE_MS);
+  const remaining = all.filter((workspace) => !expired.includes(workspace));
+  const crowded = remaining.length > CROWDED_COUNT;
+  const shortIdle = crowded ? remaining.filter((workspace) => idleMs(workspace) > CROWDED_IDLE_MS) : [];
+  const toRemove = [...expired, ...shortIdle];
+
   for (const workspace of toRemove) {
     registry.deleteByKey(workspace.key);
   }
@@ -63,7 +64,9 @@ export function startSweeper(
   const run = () => {
     try {
       const result = sweepWorkspaces(registry, now());
-      log(`[workspaces] sweep: checked ${result.checked}, removed ${result.removed}`);
+      if (result.removed > 0) {
+        log(`[workspaces] sweep: checked ${result.checked}, removed ${result.removed}`);
+      }
     } catch (error) {
       log(`[workspaces] sweep failed: ${error instanceof Error ? error.name : 'error'}`);
     }
