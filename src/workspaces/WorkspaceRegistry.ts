@@ -8,7 +8,7 @@
  *   - "Last used" is the file's modification time. Opening a workspace touches it, at most once a minute.
  *   - The first open creates the database, applies the migrations and seeds the demo data (the app's createApp callback does that).
  */
-import { mkdirSync, readdirSync, statSync, utimesSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseConnection } from '../database/connection.ts';
 import { openDatabase } from '../database/connection.ts';
@@ -46,6 +46,10 @@ export interface WorkspaceRegistryOptions {
 
 /** Writes the last-used time at most once per this many milliseconds per workspace. */
 export const TOUCH_INTERVAL_MS = 60_000;
+/** Folder permissions: read, write and enter for the owner only. */
+const OWNER_ONLY_DIR_MODE = 0o700;
+/** Database file permissions: read and write for the owner only. */
+const OWNER_ONLY_FILE_MODE = 0o600;
 
 interface OpenEntry {
   db: DatabaseConnection;
@@ -59,7 +63,9 @@ export class WorkspaceRegistry {
   private readonly now: () => number;
 
   constructor(private readonly options: WorkspaceRegistryOptions) {
-    mkdirSync(options.dir, { recursive: true });
+    // Only the owner may enter the folder. `mode` is ignored for a folder that already exists, so chmod too.
+    mkdirSync(options.dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE });
+    chmodSync(options.dir, OWNER_ONLY_DIR_MODE);
     this.now = options.now ?? (() => Date.now());
   }
 
@@ -124,7 +130,9 @@ export class WorkspaceRegistry {
   }
 
   private attach(key: string): OpenEntry {
-    const db = openDatabase(this.pathFor(key));
+    const path = this.pathFor(key);
+    const db = openDatabase(path);
+    chmodSync(path, OWNER_ONLY_FILE_MODE);
     try {
       const app = this.options.createApp(db);
       const entry: OpenEntry = { db, workspace: { key, app }, lastTouchMs: Number.NEGATIVE_INFINITY };

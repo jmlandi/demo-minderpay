@@ -3,7 +3,7 @@
  * Why it exists: each user needs their own database file, opened once, reset on demand, and removed completely on delete.
  * Used by: `npm test`.
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,6 +56,15 @@ describe('WorkspaceRegistry: keys and files', () => {
     // The open database also has its -wal and -shm side files; every name starts with the key.
     expect(readdirSync(dir).every((name) => name.startsWith(`${key}.db`))).toBe(true);
     expect(readdirSync(dir).join('')).not.toMatch(/@|example/);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps the folder and the database file private to the owner', () => {
+    // The folder starts readable by others, so the test shows that the registry tightens it.
+    chmodSync(dir, 0o755);
+    const reg = registry();
+    const { key } = reg.open(ANA);
+    expect(statSync(dir).mode & 0o777).toBe(0o700);
+    expect(statSync(join(dir, `${key}.db`)).mode & 0o777).toBe(0o600);
   });
 
   it('creates the database on the first open and runs createApp once', () => {
