@@ -1,10 +1,9 @@
 /*
- * What it is: styles of the welcome screen (the 5-second moment after "Sign in as…").
+ * What it is: styles of the welcome screen (the 2-second moment after "Sign in as…").
  * Why it exists: one dark screen with a quote and its author, built only from CSS animations (no client JavaScript,
  *   because the CSP blocks inline scripts and inline style attributes).
- * Timeline (total 5s; every step uses var(--m-ease) and fill-mode both):
- *   quote fades in 0-960ms; author fades in 640-1600ms; hold; the whole page fades out 3600-4800ms (opacity only);
- *   200ms of black; the meta refresh at 5s goes home.
+ * Timeline (total 2s; every step uses var(--m-ease) and fill-mode both):
+ *   quote fades in 0-800ms; author fades in 400-1200ms; the meta refresh at 2s goes home (the default page transition).
  * Rules: the base state of every element is visible, so reduced-motion users still see the quote
  *   (transitions.css turns animations off).
  * Used by: views/layouts/AppLayout.tsx (linked on every page, active only on the immersive welcome page).
@@ -27,12 +26,11 @@
   min-height: 100dvh;
   padding: var(--m-space-6) var(--m-space-5);
   color: var(--m-white);
-  animation: m-welcome-out 1200ms var(--m-ease) 3600ms both;
 }
 
 .m-welcome__quote {
   margin: 0;
-  animation: m-welcome-in 960ms var(--m-ease) 0ms both;
+  animation: m-welcome-in 800ms var(--m-ease) 0ms both;
 }
 
 .m-welcome__quote blockquote { margin: 0; }
@@ -42,27 +40,25 @@
   margin: 0 auto;
   font-family: var(--m-font-text);
   font-weight: 300;
-  font-size: 17px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--m-white);
 }
 
+/* Curly quotation marks around the quote, added here so the markup stays the plain quote text. */
+.m-welcome__quote p::before { content: '\201C'; }
+.m-welcome__quote p::after { content: '\201D'; }
+
 .m-welcome__quote figcaption {
   margin-top: var(--m-space-4);
-  font-family: var(--m-font-mono);
-  font-weight: 400;
-  font-size: 13px;
+  font-family: var(--m-font-text);
+  font-weight: 100;
+  font-size: 11px;
   color: color-mix(in srgb, var(--m-white) 60%, transparent);
-  animation: m-welcome-in 960ms var(--m-ease) 640ms both;
+  animation: m-welcome-in 800ms var(--m-ease) 400ms both;
 }
 
 @keyframes m-welcome-in {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: none; }
-}
-
-/* Opacity only: a transform or filter on .m-welcome would change how it is positioned. */
-@keyframes m-welcome-out {
-  from { opacity: 1; }
-  to   { opacity: 0; }
 }

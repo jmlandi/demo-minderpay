@@ -1,6 +1,6 @@
 /**
  * What it is: integration tests of the welcome page (after "Sign in as…"), through the real app and SQLite.
- * Why it exists: the redirect, the 5-second refresh, the quote and its author, and the access rule must all hold together.
+ * Why it exists: the redirect, the 2-second refresh, the quote and its author, and the access rule must all hold together.
  * Used by: `npm test`.
  */
 import { describe, expect, it } from 'vitest';
@@ -42,7 +42,7 @@ describe('welcome page', () => {
     expect(location).toBe('/boas-vindas');
   });
 
-  it('shows one local quote and its author, then a 5-second refresh to home', async () => {
+  it('shows one local quote and its author, then a 2-second refresh to home', async () => {
     const { app, customer } = setup();
     const { cookie } = await signIn(app, customer.id);
 
@@ -51,7 +51,7 @@ describe('welcome page', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(html).toContain('content="5;url=/"');
+    expect(html).toContain('content="2;url=/"');
     expect(html).toContain('m-html--immersive');
     expect(html).not.toContain('m-bottom-nav');
     expect(html).not.toContain('class="m-header');

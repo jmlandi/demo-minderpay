@@ -1,6 +1,6 @@
 /**
  * What it is: web controller of the welcome page (GET /boas-vindas).
- * Why it exists: picks a quote and renders the welcome screen, which then sends the browser home after 5 seconds.
+ * Why it exists: picks a quote and renders the welcome screen, which then sends the browser home after 2 seconds.
  *   The page is never cached, so each sign-in gets a fresh quote.
  * Used by: routes/web.routes.ts.
  */
@@ -9,8 +9,8 @@ import type { WebEnv } from '../../middlewares/session.ts';
 import type { QuoteService } from '../../services/QuoteService.ts';
 import { WelcomePage } from '../../views/pages/WelcomePage.tsx';
 
-/** Total time on the welcome page: the quote and author fade in and out, then the meta refresh goes home. */
-const WELCOME_SECONDS = 5;
+/** Total time on the welcome page: the quote and author fade in, then the meta refresh goes home. */
+const WELCOME_SECONDS = 2;
 
 export class WelcomeWebController {
   constructor(private readonly quotes: QuoteService) {}
