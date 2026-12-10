@@ -12,3 +12,5 @@ de5a8194953ceb2ac74e831ea055b2df4695c33e:tests/unit/admin/keySchemas.test.ts:gen
 de5a8194953ceb2ac74e831ea055b2df4695c33e:tests/unit/workspaces/AnalyticsHub.test.ts:generic-api-key:10
 de5a8194953ceb2ac74e831ea055b2df4695c33e:tests/integration/adminPanel.test.ts:generic-api-key:24
 de5a8194953ceb2ac74e831ea055b2df4695c33e:tests/unit/workspaces/WorkspaceAnalytics.test.ts:generic-api-key:14
+# Fake Braze key in the live feed test (`braze-key-9012`, now a placeholder in the next commit): it checks the feed shows no keys.
+405998dc447e3cdd7b998535d085142339571989:tests/unit/workspaces/WorkspaceAnalytics.live.test.ts:generic-api-key:15
