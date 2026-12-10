@@ -6,6 +6,7 @@
  * Used by: app.ts, via the `jsxRenderer` middleware (pages call `c.render(<Page />, props)`).
  */
 import type { Child } from 'hono/jsx';
+import type { Screen } from '../../analytics/trackingPlan.ts';
 import { BottomNav, type NavKey } from '../components/BottomNav.tsx';
 import { Header } from '../components/Header.tsx';
 import { useI18n } from '../useI18n.ts';
@@ -23,11 +24,13 @@ export interface PageProps {
 }
 
 export interface AppLayoutProps extends PageProps {
+  /** Screen name for analytics; app.ts works it out from the path. */
+  screen: Screen;
   children?: Child;
 }
 
 /** Builds the full page around the content. */
-export function AppLayout({ title, nav, signedIn, children }: AppLayoutProps) {
+export function AppLayout({ title, nav, signedIn, screen, children }: AppLayoutProps) {
   const { locale, t } = useI18n();
   const pageTitle = title ? `${title} · ${t.meta.appName}` : t.meta.appName;
   return (
@@ -43,8 +46,9 @@ export function AppLayout({ title, nav, signedIn, children }: AppLayoutProps) {
         {STYLESHEETS.map((name) => (
           <link rel="stylesheet" href={`/static/styles/${name}.css`} />
         ))}
+        <script src="/static/js/track.js" defer></script>
       </head>
-      <body class="m-body">
+      <body class="m-body" data-screen={screen}>
         <div class={`m-app${nav ? ' m-app--with-nav' : ''}`}>
           <Header title={title} signedIn={signedIn} />
           <main class="m-main">{children}</main>

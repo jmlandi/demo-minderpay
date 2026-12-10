@@ -91,7 +91,7 @@ describe('PixService', () => {
   it('fires pix_sent and pix_received without personal data', () => {
     const { services, personAccount, merchantAccount, tracker } = fundedWorld();
     tracker.events.length = 0; // ignores the setup's pix_key_created
-    services.pix.transfer({
+    const sent = services.pix.transfer({
       fromAccountId: personAccount.id,
       pixKey: 'loja@example.com',
       amount: Money.fromCents(500),
@@ -99,7 +99,10 @@ describe('PixService', () => {
       idempotencyKey: 'pix-key-0005',
     });
     expect(tracker.events).toEqual([
-      { event: 'pix_sent', properties: { accountId: personAccount.id, amountCents: 500, isInternal: true } },
+      {
+        event: 'pix_sent',
+        properties: { accountId: personAccount.id, transactionId: sent.id, amountCents: 500, isInternal: true },
+      },
       { event: 'pix_received', properties: { accountId: merchantAccount.id, amountCents: 500 } },
     ]);
   });

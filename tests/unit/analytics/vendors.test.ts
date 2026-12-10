@@ -8,7 +8,7 @@ import { AirBridgeTracker } from '../../../src/analytics/AirBridgeTracker.ts';
 import { BrazeTracker } from '../../../src/analytics/BrazeTracker.ts';
 import { CompositeTracker } from '../../../src/analytics/CompositeTracker.ts';
 import { createAnalyticsWiring } from '../../../src/analytics/analyticsWiring.ts';
-import type { IAnalyticsTracker } from '../../../src/analytics/IAnalyticsTracker.ts';
+import type { IAnalyticsDestination } from '../../../src/analytics/IAnalyticsTracker.ts';
 import type { HttpPost, PostRequest, PostResponse } from '../../../src/analytics/httpPost.ts';
 
 interface SentRequest {
@@ -27,7 +27,15 @@ function fakePost(status = 200, failWith?: Error) {
   return { sent, post };
 }
 
-const PIX_PROPERTIES = { accountId: 'acct-1', amountCents: 1500 };
+const PIX_PROPERTIES = { accountId: 'acct-1', transactionId: 'tx-1', amountCents: 1500, isInternal: false };
+const CHARGE_PROPERTIES = {
+  accountId: 'acct-9',
+  chargeId: 'charge-1',
+  method: 'PIX' as const,
+  installments: 1,
+  amountCents: 9900,
+  feeCents: 99,
+};
 
 describe('BrazeTracker', () => {
   it('posts a custom event to /users/track with the bearer key and the account as external_id', async () => {
@@ -127,12 +135,12 @@ describe('CompositeTracker', () => {
   it('sends the event to every tracker, even when one of them throws', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const seen: string[] = [];
-    const broken: IAnalyticsTracker = {
+    const broken: IAnalyticsDestination = {
       track: () => {
         throw new Error('down');
       },
     };
-    const working: IAnalyticsTracker = { track: (event) => void seen.push(event) };
+    const working: IAnalyticsDestination = { track: (event) => void seen.push(event) };
     new CompositeTracker([broken, working]).track('pix_sent', PIX_PROPERTIES);
 
     expect(seen).toEqual(['pix_sent']);
@@ -170,7 +178,7 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { sent, post } = fakePost();
     const wiring = createAnalyticsWiring(wiringOptions({ brazeKey: 'braze-key', airbridgeToken: 'ab-token', post }));
-    wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    wiring.tracker.track('charge_paid', CHARGE_PROPERTIES);
     await wiring.shutdown();
 
     expect(sent).toHaveLength(0);
@@ -182,7 +190,7 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     const wiring = createAnalyticsWiring(
       wiringOptions({ brazeKey: 'braze-key', airbridgeToken: 'ab-token', dryRun: false, post }),
     );
-    wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    wiring.tracker.track('charge_paid', CHARGE_PROPERTIES);
     await wiring.shutdown();
 
     expect(sent.map((s) => s.url).sort()).toEqual([
@@ -198,7 +206,7 @@ describe('createAnalyticsWiring (dry run by default)', () => {
     const wiring = createAnalyticsWiring(
       wiringOptions({ brazeKey: 'braze-key', dryRun: false, post, log: (l) => lines.push(l) }),
     );
-    wiring.tracker.track('charge_paid', { accountId: 'acct-9', amountCents: 9900 });
+    wiring.tracker.track('charge_paid', CHARGE_PROPERTIES);
     await wiring.shutdown();
 
     expect(sent.map((s) => s.url)).toEqual(['https://rest.iad-01.braze.com/users/track']);

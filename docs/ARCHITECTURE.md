@@ -3,6 +3,8 @@
 A demo payments app, organized in layers. The core idea: **each layer has a single responsibility**, and
 whoever reads the code can follow a request end to end.
 
+> Rules for anyone changing the code: [AGENTS.md](../AGENTS.md).
+
 ## Request flow
 
 ```
@@ -64,13 +66,14 @@ src/
   controllers/       api/ (JSON) and web/ (pages)
   routes/            api.routes.ts and web.routes.ts
   validators/        Zod schemas for the API and for the screens' forms
-  middlewares/       errorHandler (error → HTTP), session (demo sign-in) and locale (language)
+  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language) and pageView (analytics)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
-  analytics/         IAnalyticsTracker (ConsoleTracker, AmplitudeTracker, BrazeTracker, AirBridgeTracker, CompositeTracker), IAgentTelemetry (AmplitudeAgentTelemetry), analyticsWiring (dry run or live)
+  analytics/         trackingPlan (every event), GovernedTracker (check + routing), one tracker per provider, agent telemetry, analyticsWiring (dry run or live)
   database/          connection, migrations, reset and seed
 public/styles/       tokens.css, base.css, components.css, transitions.css
+public/js/track.js   click tracking (the app works without it)
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
 ```
 
@@ -162,14 +165,34 @@ mp_locale cookie ──▶ localeMiddleware ──▶ c.get('i18n') = { locale, 
 
 ## Analytics
 
-Services fire `object_action` events (`account_created`, `pix_sent`, `charge_paid`...) via `IAnalyticsTracker`.
-Without `AMPLITUDE_API_KEY` they go to the console (`ConsoleTracker`, dry run); with a key they go to Amplitude
-(`AmplitudeTracker`, user id = account id). The same events also go to **Braze** (`BrazeTracker`, custom event on
-`/users/track`, `external_id` = account id) and **AirBridge** (`AirBridgeTracker`, in-app event, `externalUserID` = account id).
-Each of them is dry run when its key is empty (`BRAZE_API_KEY`, `AIRBRIDGE_API_TOKEN`) and prints the request without sending it.
-`CompositeTracker` fans each event out to all of them; a failing vendor is logged by error type and does not stop the others.
-`server.ts` builds all of it through `analyticsWiring.ts`. Properties never carry CPF, email, name or phone.
-Braze and AirBridge get product events only, not agent telemetry (that stays in Amplitude).
+The full list of events is in [TRACKING_PLAN.md](TRACKING_PLAN.md), generated from `src/analytics/trackingPlan.ts`.
+No vendor autocapture and no vendor script in the browser: the app records every event itself.
+
+```mermaid
+flowchart LR
+  A[Services: money and account actions] --> G
+  B[pageView middleware: screens] --> G
+  C[public/js/track.js: clicks] -->|POST /events/click| G
+  G[GovernedTracker: checks the tracking plan] -->|all categories| AM[Amplitude]
+  G -->|business categories| BR[Braze]
+  G -->|business categories| AB[AirBridge]
+```
+
+- **One plan.** Each event has a category, a description and a strict Zod schema. The TypeScript types of
+  `IAnalyticsTracker.track` come from it, so a wrong property fails `npm run typecheck`.
+- **One gate.** `GovernedTracker` validates each event at runtime. A bad one is logged as `analytics_rejected`
+  (field names only) and dropped. It never throws, so analytics can't break a payment.
+- **One routing table.** `DESTINATION_ROUTES` says which categories each provider gets. Amplitude gets all;
+  Braze and AirBridge get no page views or clicks.
+- **One class per provider** (`IAnalyticsDestination`): `AmplitudeTracker` (user id = account id),
+  `BrazeTracker` (custom event on `/users/track`, `external_id` = account id) and `AirBridgeTracker`
+  (in-app event, `externalUserID` = account id). `CompositeTracker` fans out; one failing provider does not stop the others.
+- **Dry run.** Without `AMPLITUDE_API_KEY` events are printed (`ConsoleTracker`). Braze and AirBridge print the
+  request while their key is empty. `server.ts` builds all of it through `analyticsWiring.ts`.
+- **Events after the data is saved.** Services track after the database commit, and a repeated request
+  (same Idempotency-Key) records nothing.
+- **Privacy.** Ids, amounts and closed lists only. Page views send a screen name, never the URL.
+- Agent telemetry stays in Amplitude only.
 
 Each agent turn is also reported through `IAgentTelemetry` (separate from the product events): model calls with tokens and
 latency, tool calls, and the fallback reason. `AmplitudeAgentTelemetry` turns it into Amplitude's `[Agent]` events

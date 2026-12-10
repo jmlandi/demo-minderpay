@@ -29,7 +29,9 @@ export function CardsPage({ cards, notice }: CardsPageProps) {
       {cards.length === 0 ? (
         <EmptyState title={t.cards.emptyTitle} description={t.cards.emptyDescription}>
           <form method="post" action="/cartoes">
-            <Button variant="primary">{t.cards.request}</Button>
+            <Button variant="primary" track="card_request">
+              {t.cards.request}
+            </Button>
           </form>
         </EmptyState>
       ) : (
@@ -70,7 +72,11 @@ function CardRow({ card }: { card: CardJson }) {
       </div>
       {card.status === 'CANCELED' ? null : (
         <form method="post" action={`/cartoes/${card.id}/${isBlocked ? 'desbloquear' : 'bloquear'}`}>
-          <Button variant={isBlocked ? 'primary' : 'secondary'} block>
+          <Button
+            variant={isBlocked ? 'primary' : 'secondary'}
+            track={isBlocked ? 'card_unblock' : 'card_block'}
+            block
+          >
             {isBlocked ? t.cards.unblock : t.cards.block}
           </Button>
         </form>

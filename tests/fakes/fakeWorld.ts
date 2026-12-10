@@ -38,7 +38,7 @@ export function createFakeWorld(now?: Date) {
   const unitOfWork = new ImmediateUnitOfWork();
   const tracker = new FakeTracker();
 
-  const ledger = new LedgerService(accounts, transactions, unitOfWork);
+  const ledger = new LedgerService(accounts, transactions, unitOfWork, tracker);
   const transactionService = new TransactionService(transactions, accounts);
   const pixKeyService = new PixKeyService(pixKeys, accounts, customers, unitOfWork, tracker);
   const pix = new PixService(accounts, customers, pixKeys, ledger, unitOfWork, tracker);

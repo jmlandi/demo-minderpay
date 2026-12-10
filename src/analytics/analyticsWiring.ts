@@ -13,9 +13,9 @@ import { AirBridgeTracker } from './AirBridgeTracker.ts';
 import { AmplitudeTracker } from './AmplitudeTracker.ts';
 import type { IAgentTelemetry } from './AgentTelemetry.ts';
 import { BrazeTracker } from './BrazeTracker.ts';
-import { CompositeTracker } from './CompositeTracker.ts';
 import { ConsoleTracker } from './ConsoleTracker.ts';
-import type { IAnalyticsTracker } from './IAnalyticsTracker.ts';
+import { GovernedTracker } from './GovernedTracker.ts';
+import type { IAnalyticsDestination, IAnalyticsTracker } from './IAnalyticsTracker.ts';
 import type { HttpPost } from './httpPost.ts';
 
 export interface AnalyticsOptions {
@@ -39,7 +39,7 @@ export interface AnalyticsOptions {
 }
 
 export interface AnalyticsWiring {
-  /** Product events (pix_sent, charge_paid...) to every configured vendor. */
+  /** Product events (pix_sent, page_viewed...), checked against the tracking plan and routed to each vendor. */
   tracker: IAnalyticsTracker;
   /** Agent turns (tool calls, model calls, fallbacks). Amplitude only. */
   telemetry: IAgentTelemetry;
@@ -90,12 +90,16 @@ export function createAnalyticsWiring({
   // An empty key makes the tracker a dry run, so DRY_RUN=true hides the keys from it.
   const brazeTracker = new BrazeTracker({ ...braze, apiKey: live ? braze.apiKey : '', post, log, debug });
   const airbridgeTracker = new AirBridgeTracker({ ...airbridge, apiToken: live ? airbridge.apiToken : '', post, log, debug });
-  const amplitudeTracker: IAnalyticsTracker = amplitudeLive
+  const amplitudeTracker: IAnalyticsDestination = amplitudeLive
     ? new AmplitudeTracker(amplitudeClient)
     : new ConsoleTracker();
 
   return {
-    tracker: new CompositeTracker([amplitudeTracker, brazeTracker, airbridgeTracker]),
+    // Every event is checked against the tracking plan, then routed by DESTINATION_ROUTES (trackingPlan.ts).
+    tracker: new GovernedTracker(
+      { amplitude: amplitudeTracker, braze: brazeTracker, airbridge: airbridgeTracker },
+      log,
+    ),
     // Dry run when the AI key is empty: the SDK prints the agent events instead of sending them.
     // The provider and model of each turn come from the turn itself, so Claude and OpenAI are labelled correctly.
     telemetry: new AmplitudeAgentTelemetry(ai),

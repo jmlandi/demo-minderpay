@@ -8,7 +8,7 @@ import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
 import type { Account } from '../domain/entities/Account.ts';
 import type { Transaction } from '../domain/entities/Transaction.ts';
 import type { PixKeyType } from '../domain/enums.ts';
-import { BusinessRuleError, NotFoundError } from '../domain/errors.ts';
+import { BusinessRuleError, DomainError, NotFoundError } from '../domain/errors.ts';
 import type { Money } from '../domain/value-objects/Money.ts';
 import { PixKeyValue } from '../domain/value-objects/PixKeyValue.ts';
 import type { IAccountRepository } from '../repositories/interfaces/IAccountRepository.ts';
@@ -68,6 +68,22 @@ export class PixService {
     });
     if (replay) return replay;
 
+    try {
+      return this.send(input);
+    } catch (error) {
+      if (error instanceof DomainError) {
+        this.analytics.track('pix_failed', {
+          accountId: input.fromAccountId,
+          amountCents: input.amount.cents,
+          reason: error.code,
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** The transfer itself, once we know it is not a repeated request. */
+  private send(input: PixTransferInput): Transaction {
     const source = this.accounts.findById(input.fromAccountId);
     if (!source) throw new NotFoundError('Conta', input.fromAccountId);
 
@@ -83,6 +99,7 @@ export class PixService {
     // Events only after everything was stored successfully.
     this.analytics.track('pix_sent', {
       accountId: source.id,
+      transactionId: sent.id,
       amountCents: input.amount.cents,
       isInternal: destination !== null,
     });

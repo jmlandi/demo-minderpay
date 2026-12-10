@@ -3,6 +3,7 @@
  * Why it exists: it's where the user checks each movement. The filters are links (works without JS).
  * Used by: StatementWebController.
  */
+import type { ClickId } from '../../analytics/trackingPlan.ts';
 import type { TransactionJson } from '../../domain/entities/Transaction.ts';
 import { Button } from '../components/Button.tsx';
 import { Chip } from '../components/Chip.tsx';
@@ -20,8 +21,13 @@ export function StatementTabs({ active }: { active: 'list' | 'chat' }) {
     <Tabs
       label={t.statement.tabsAria}
       items={[
-        { href: '/extrato', label: t.statement.tabList, active: active === 'list' },
-        { href: '/extrato?aba=conversar', label: t.statement.tabChat, active: active === 'chat' },
+        { href: '/extrato', label: t.statement.tabList, active: active === 'list', track: 'statement_tab_list' },
+        {
+          href: '/extrato?aba=conversar',
+          label: t.statement.tabChat,
+          active: active === 'chat',
+          track: 'statement_tab_chat',
+        },
       ]}
     />
   );
@@ -40,10 +46,10 @@ export interface StatementPageProps {
 }
 
 /** Filters (the label comes from the dictionary, by the same value). */
-const FILTERS: { value: DirectionFilter; tone: 'neutral' | 'mint' | 'coral' }[] = [
-  { value: 'todas', tone: 'neutral' },
-  { value: 'entradas', tone: 'mint' },
-  { value: 'saidas', tone: 'coral' },
+const FILTERS: { value: DirectionFilter; tone: 'neutral' | 'mint' | 'coral'; track: ClickId }[] = [
+  { value: 'todas', tone: 'neutral', track: 'statement_filter_all' },
+  { value: 'entradas', tone: 'mint', track: 'statement_filter_in' },
+  { value: 'saidas', tone: 'coral', track: 'statement_filter_out' },
 ];
 
 /** Statement grouped by day. */
@@ -55,7 +61,12 @@ export function StatementPage({ filter, days, nextPageHref }: StatementPageProps
       <h1 class="m-page-title m-display">{t.statement.title}</h1>
       <div class="m-chip-row" role="group" aria-label={t.statement.filterAria}>
         {FILTERS.map((option) => (
-          <Chip tone={option.tone} href={`/extrato?direcao=${option.value}`} active={option.value === filter}>
+          <Chip
+            tone={option.tone}
+            href={`/extrato?direcao=${option.value}`}
+            active={option.value === filter}
+            track={option.track}
+          >
             {t.statement.filters[option.value]}
           </Chip>
         ))}
@@ -77,7 +88,7 @@ export function StatementPage({ filter, days, nextPageHref }: StatementPageProps
       )}
 
       {nextPageHref ? (
-        <Button href={nextPageHref} variant="secondary" block>
+        <Button href={nextPageHref} variant="secondary" block track="statement_load_more">
           {t.statement.loadMore}
         </Button>
       ) : null}
