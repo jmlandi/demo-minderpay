@@ -6,14 +6,16 @@
 import { describe, expect, it } from 'vitest';
 import { DummyJsonQuoteSource } from '../../../src/quotes/DummyJsonQuoteSource.ts';
 
-/** A fake fetch that answers with the given body and status, and records each URL it was asked for. */
+/** A fake fetch that answers with the given body and status, and records each URL and request init it was asked with. */
 function fakeFetch(body: unknown, status = 200) {
   const urls: string[] = [];
-  const fetchFn = (async (input: string | URL | Request) => {
+  const inits: RequestInit[] = [];
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     urls.push(String(input));
+    inits.push(init ?? {});
     return new Response(JSON.stringify(body), { status });
   }) as typeof fetch;
-  return { fetchFn, urls };
+  return { fetchFn, urls, inits };
 }
 
 describe('DummyJsonQuoteSource', () => {
@@ -25,6 +27,12 @@ describe('DummyJsonQuoteSource', () => {
     const quotes = await new DummyJsonQuoteSource(fetchFn).fetchQuotes();
     expect(quotes).toEqual([{ text: 'Keep it simple.', author: 'Someone' }]);
     expect(urls).toEqual(['https://dummyjson.com/quotes?limit=0']);
+  });
+
+  it('does not follow redirects, so the request cannot move to another host', async () => {
+    const { fetchFn, inits } = fakeFetch({ quotes: [{ id: 1, quote: 'Kept', author: 'Ok' }] });
+    await new DummyJsonQuoteSource(fetchFn).fetchQuotes();
+    expect(inits[0]?.redirect).toBe('error');
   });
 
   it('drops a quote of 141 characters, but keeps one of 140', async () => {

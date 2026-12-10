@@ -11,7 +11,8 @@
 .m-html--immersive,
 .m-body--immersive { background: var(--m-black); }
 .m-body--immersive .m-app { background: var(--m-black); }
-.m-body--immersive .m-main { display: flex; flex-direction: column; padding: 0; }
+/* The main column's enter animation uses a transform, which would make it the box the fixed progress bar sits in (a 440px strip). The welcome page has its own entrance, so this one is switched off. */
+.m-body--immersive .m-main { display: flex; flex-direction: column; padding: 0; animation: none; }
 
 /* Timeline (total 3s): prompt 0-400ms, hello 200ms, quote 300ms, author 900ms, exit 2600-3000ms. */
 .m-welcome {
@@ -20,6 +21,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: center;
+  text-align: center;
   gap: var(--m-space-4);
   min-height: 100dvh;
   padding: var(--m-space-6) var(--m-space-5);
@@ -89,7 +92,7 @@
   height: 280px;
   margin: -140px 0 0 -140px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--m-lavender) 0%, var(--m-cyan) 45%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--m-lavender) 70%, transparent) 0%, color-mix(in srgb, var(--m-cyan) 40%, transparent) 45%, transparent 70%);
   filter: blur(60px);
   opacity: 0.5;
   pointer-events: none;
@@ -146,7 +149,8 @@
   50% { opacity: 0; }
 }
 
+/* Opacity only: a transform or filter here would make .m-welcome the box the fixed progress bar sits in. */
 @keyframes m-welcome-out {
-  from { opacity: 1; transform: scale(1); filter: blur(0); }
-  to   { opacity: 0; transform: scale(0.98); filter: blur(6px); }
+  from { opacity: 1; }
+  to   { opacity: 0; }
 }

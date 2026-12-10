@@ -26,8 +26,10 @@ export class DummyJsonQuoteSource implements IQuoteSource {
 
   /** Fetches the API, keeps the quotes that fit the page, and throws when none is usable. */
   async fetchQuotes(): Promise<Quote[]> {
+    // `redirect: 'error'`: a redirect from the API fails the request instead of being followed to another host.
     const response = await this.fetchFn(QUOTES_URL, {
       headers: { accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new Error(`Quote API answered ${response.status}`);
