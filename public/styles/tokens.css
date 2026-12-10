@@ -12,6 +12,7 @@
   --m-pink-dark: #9D174D;     --m-coral-dark: #B45309;
   --m-font-display: 'Max Fett', 'Archivo Black', sans-serif;
   --m-font-mono: 'Space Mono', 'SF Mono', Menlo, monospace;
+  --m-font-text: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --m-radius-card: 18px; --m-radius-pill: 999px;
 
   /* Derived (gray tones from the brand's black/white, no new colors) */
