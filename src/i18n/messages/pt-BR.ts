@@ -115,6 +115,11 @@ export const ptBR = {
     individual: 'Pessoa física',
     merchant: 'Lojista',
   },
+  welcome: {
+    prompt: '> aquecendo seu cérebro financeiro',
+    hello: (name: string) => `Olá, ${name}.`,
+    skip: 'Pular →',
+  },
   home: {
     title: 'Início',
     greeting: (name: string) => `Oi, ${name}`,

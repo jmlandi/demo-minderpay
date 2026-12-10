@@ -58,6 +58,7 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | `AIRBRIDGE_API_TOKEN` | *(empty)* | AirBridge API token | Empty = dry run: the request is printed, nothing is sent. With a token, product events go to AirBridge as in-app events. |
 | `AIRBRIDGE_APP_NAME` | *(empty)* | Your AirBridge app name | Required with a token: it is part of the endpoint URL. |
 | `AIRBRIDGE_PACKAGE_NAME` | `com.minders.pay.demo` | Package name | The demo app's package name that AirBridge attributes events to. |
+| `QUOTES_MODE` | `live` | `live` \| `local` | Quote on the welcome page after sign-in. `live`: one quote from the public DummyJSON API (cached 6 hours, with a 800 ms wait and the local quotes as fallback). `local`: the six built-in quotes, no network. |
 
 Common setups:
 

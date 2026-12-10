@@ -13,7 +13,7 @@ import { useI18n } from '../useI18n.ts';
 
 const GOOGLE_FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap';
-const STYLESHEETS = ['tokens', 'base', 'components', 'transitions'];
+const STYLESHEETS = ['tokens', 'base', 'components', 'transitions', 'welcome'];
 
 /** What each page tells the layout. */
 export interface PageProps {
@@ -21,6 +21,10 @@ export interface PageProps {
   /** Active item of the bottom bar; without `nav`, the bar doesn't show (e.g., sign-in screen). */
   nav?: NavKey;
   signedIn?: boolean;
+  /** Full-screen dark page with no header and no bottom bar (the welcome page). */
+  immersive?: boolean;
+  /** Sends the browser to `path` after `seconds` (a meta refresh). */
+  refreshTo?: { seconds: number; path: string };
 }
 
 export interface AppLayoutProps extends PageProps {
@@ -30,15 +34,16 @@ export interface AppLayoutProps extends PageProps {
 }
 
 /** Builds the full page around the content. */
-export function AppLayout({ title, nav, signedIn, screen, children }: AppLayoutProps) {
+export function AppLayout({ title, nav, signedIn, immersive, refreshTo, screen, children }: AppLayoutProps) {
   const { locale, t } = useI18n();
   const pageTitle = title ? `${title} · ${t.meta.appName}` : t.meta.appName;
   return (
-    <html lang={locale}>
+    <html lang={locale} class={immersive ? 'm-html--immersive' : undefined}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light" />
+        <meta name="color-scheme" content={immersive ? 'dark' : 'light'} />
+        {refreshTo ? <meta http-equiv="refresh" content={`${refreshTo.seconds};url=${refreshTo.path}`} /> : null}
         <title>{pageTitle}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
@@ -48,11 +53,11 @@ export function AppLayout({ title, nav, signedIn, screen, children }: AppLayoutP
         ))}
         <script src="/static/js/track.js" defer></script>
       </head>
-      <body class="m-body" data-screen={screen}>
-        <div class={`m-app${nav ? ' m-app--with-nav' : ''}`}>
-          <Header title={title} signedIn={signedIn} />
+      <body class={immersive ? 'm-body m-body--immersive' : 'm-body'} data-screen={screen}>
+        <div class={`m-app${nav && !immersive ? ' m-app--with-nav' : ''}`}>
+          {immersive ? null : <Header title={title} signedIn={signedIn} />}
           <main class="m-main">{children}</main>
-          {nav ? <BottomNav active={nav} /> : null}
+          {nav && !immersive ? <BottomNav active={nav} /> : null}
         </div>
       </body>
     </html>

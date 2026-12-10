@@ -102,6 +102,11 @@ export const en: Messages = {
     individual: 'Individual',
     merchant: 'Merchant',
   },
+  welcome: {
+    prompt: '> warming up your money brain',
+    hello: (name: string) => `Hi, ${name}.`,
+    skip: 'Skip →',
+  },
   home: {
     title: 'Home',
     greeting: (name) => `Hi, ${name}`,
