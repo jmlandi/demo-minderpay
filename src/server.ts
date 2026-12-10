@@ -13,6 +13,9 @@ import { createContainer } from './container.ts';
 import { createQuoteSource } from './quotes/createQuoteSource.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
+import { createWorkspaceApp } from './workspaces/workspaceApp.ts';
+import { WorkspaceRegistry } from './workspaces/WorkspaceRegistry.ts';
+import { startSweeper } from './workspaces/WorkspaceSweeper.ts';
 
 const env = loadEnv();
 const db = openDatabase(env.DATABASE_PATH);
@@ -34,20 +37,34 @@ const analytics = createAnalyticsWiring({
     packageName: env.AIRBRIDGE_PACKAGE_NAME,
   },
 });
+// Built once and shared by the main app and every workspace, so both behave the same.
+const agent = {
+  mode: env.AGENT_MODE,
+  anthropic: { apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
+  openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
+};
+const quoteSource = createQuoteSource(env.QUOTES_MODE);
 const container = createContainer({
   db,
   analytics: analytics.tracker,
   telemetry: analytics.telemetry,
-  quoteSource: createQuoteSource(env.QUOTES_MODE),
-  agent: {
-    mode: env.AGENT_MODE,
-    anthropic: { apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL },
-    openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
-  },
+  quoteSource,
+  agent,
 });
 const app = createApp(container, { allowedHosts: allowedHostsFor(env.HOST) });
 // Loads the welcome page quotes in the background, so the first sign-in does not wait for the API.
 container.services.quotes.warm();
+
+// Per-user workspaces: off unless WORKSPACES_DIR is set. They are built here but not mounted yet (the sign-in comes in a later change).
+const workspaces =
+  env.WORKSPACES_DIR === ''
+    ? null
+    : new WorkspaceRegistry({
+        dir: env.WORKSPACES_DIR,
+        secret: env.WORKSPACE_SECRET,
+        createApp: (db) => createWorkspaceApp(db, { allowedHosts: allowedHostsFor(env.HOST), agent, quoteSource }),
+      });
+const sweeper = workspaces ? startSweeper(workspaces) : null;
 
 const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
   // IPv6 addresses need brackets in a URL.
@@ -59,6 +76,8 @@ const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     server.close();
+    sweeper?.stop();
+    workspaces?.closeAll();
     analytics.shutdown().finally(() => process.exit(0));
   });
 }

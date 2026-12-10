@@ -3,16 +3,13 @@
  * Why it exists: get back to a clean state during the demo or development.
  * Used by: you, from the terminal.
  */
-import { rmSync } from 'node:fs';
 import { loadEnv } from '../config/env.ts';
 import { openDatabase } from './connection.ts';
+import { deleteDatabaseFiles } from './files.ts';
 import { runMigrations } from './migrate.ts';
 
 const env = loadEnv();
-// SQLite in WAL mode creates auxiliary files (-wal and -shm); we delete them all.
-for (const suffix of ['', '-wal', '-shm']) {
-  rmSync(`${env.DATABASE_PATH}${suffix}`, { force: true });
-}
+deleteDatabaseFiles(env.DATABASE_PATH);
 const db = openDatabase(env.DATABASE_PATH);
 const applied = runMigrations(db);
 db.close();

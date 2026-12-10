@@ -9,11 +9,18 @@ import { z } from 'zod';
 
 const ENV_FILE = '.env';
 
-const envSchema = z.object({
+/** Minimum length of WORKSPACE_SECRET when per-user workspaces are on. */
+export const WORKSPACE_SECRET_MIN_LENGTH = 32;
+
+const envShape = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   /** Network address to listen on. The default is this computer only: the API has no sign-in. `0.0.0.0` opens it to the network. */
   HOST: z.string().min(1).default('127.0.0.1'),
   DATABASE_PATH: z.string().min(1).default('./data/app.db'),
+  /** Folder with one database per user (per-user workspaces). Empty = off: the app uses DATABASE_PATH only. */
+  WORKSPACES_DIR: z.string().default(''),
+  /** HMAC secret that turns an email into a workspace file name. Required (32+ characters) when WORKSPACES_DIR is set. */
+  WORKSPACE_SECRET: z.string().default(''),
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   /** OpenAI API key. With it (and/or ANTHROPIC_API_KEY) and AGENT_MODE=llm, the agents can use OpenAI. */
@@ -42,6 +49,18 @@ const envSchema = z.object({
   AIRBRIDGE_PACKAGE_NAME: z.string().default('com.minders.pay.demo'),
   /** live = quotes from the DummyJSON API on the welcome page | local = the six built-in quotes (no network). */
   QUOTES_MODE: z.enum(['live', 'local']).default('live'),
+});
+
+/** The full rule set: the shape above, plus the one rule that links two settings. */
+const envSchema = envShape.superRefine((value, ctx) => {
+  // The message names the setting only, never its value.
+  if (value.WORKSPACES_DIR !== '' && value.WORKSPACE_SECRET.length < WORKSPACE_SECRET_MIN_LENGTH) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['WORKSPACE_SECRET'],
+      message: `WORKSPACE_SECRET must have at least ${WORKSPACE_SECRET_MIN_LENGTH} characters when WORKSPACES_DIR is set`,
+    });
+  }
 });
 
 /** Type with the settings already validated and converted (e.g., PORT becomes a number). */
