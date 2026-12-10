@@ -20,6 +20,7 @@ import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
 import { QuotaBook } from '../../src/agents/QuotaBook.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
 import { TRACKING_PLAN } from '../../src/analytics/trackingPlan.ts';
+import { EVENT_LABEL_PT } from '../../src/admin/eventLabels.ts';
 
 const ORIGIN = 'http://localhost:3000';
 const EMAIL = 'analista@minders.io';
@@ -46,6 +47,7 @@ afterEach(() => {
 
 interface Gate {
   get: (path: string, init?: { cookie?: string; json?: boolean; lastEventId?: string }) => Promise<Response>;
+  head: (path: string, init?: { cookie?: string }) => Promise<Response>;
   post: (path: string, form?: Record<string, string>, init?: { cookie?: string; origin?: string | null }) => Promise<Response>;
   registry: WorkspaceRegistry;
   hub: AnalyticsHub;
@@ -104,6 +106,11 @@ function gate(
         ...(init.json ? { accept: 'application/json' } : { accept: 'text/html' }),
       },
     });
+  const head = async (path: string, init: { cookie?: string } = {}) =>
+    app.request(path, {
+      method: 'HEAD',
+      headers: { host: 'localhost:3000', accept: 'text/html', ...(init.cookie ? { cookie: init.cookie } : {}) },
+    });
   const post = async (
     path: string,
     form: Record<string, string> = {},
@@ -123,7 +130,7 @@ function gate(
       headers: { host: 'localhost:3000', origin: ORIGIN, cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-  return { get, post, postJson, registry, hub, sessions, quotas, sent };
+  return { get, head, post, postJson, registry, hub, sessions, quotas, sent };
 }
 
 /** Returns the id of the first demo account the signed-in user sees. */
@@ -390,6 +397,7 @@ describe('admin panel: ao vivo and guia', () => {
     const body = await html(await g.get('/admin/ao-vivo', { cookie }));
     expect(body).toContain('aria-current="page">Ao vivo</a>');
     expect(body).toMatch(/<script src="\/static\/js\/live\.js"[^>]*defer/);
+    expect(body).toContain('class="m-button m-button--ghost m-admin__live-pause"');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(body).not.toContain(' style="');
     expect(body.split(EMAIL).length - 1).toBe(1);
@@ -465,6 +473,51 @@ describe('admin panel: ao vivo and guia', () => {
     expect(text).toBe('');
   });
 
+  it('after sign-out, an event that arrives before the next heartbeat is not sent to the stream', async () => {
+    const g = gate({ live: { heartbeatMs: 60_000, maxStreamMs: 60_000 } });
+    const cookie = await signIn(g);
+    const workspace = g.hub.for(g.registry.keyFor(EMAIL));
+    const response = await g.get('/admin/ao-vivo/stream', { cookie });
+    await g.post('/auth/logout', {}, { cookie });
+
+    workspace.tracker.track('pix_sent', PIX_TRANSFER);
+    const { text, ended } = await readSse(response, () => false, 2000);
+    expect(ended).toBe(true);
+    expect(text).not.toContain('event: entry');
+  });
+
+  it('a HEAD request on the stream is refused with 405 and takes no slot, so three of them do not block the real streams', async () => {
+    const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 60_000 } });
+    const cookie = await signIn(g);
+    for (let i = 0; i < 3; i += 1) {
+      const response = await g.head('/admin/ao-vivo/stream', { cookie });
+      expect(response.status).toBe(405);
+      expect(response.headers.get('allow')).toBe('GET');
+    }
+
+    const opened: Response[] = [];
+    for (let i = 0; i < 3; i += 1) opened.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    expect(opened.every((response) => response.status === 200)).toBe(true);
+    for (const response of opened) await response.body?.cancel();
+  });
+
+  it('a stream whose browser never reads frees its slot at the maximum time, so a new stream can open', async () => {
+    const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 50 } });
+    const cookie = await signIn(g);
+    const workspace = g.hub.for(g.registry.keyFor(EMAIL));
+    workspace.tracker.track('pix_sent', PIX_TRANSFER);
+    workspace.tracker.track('pix_sent', PIX_TRANSFER);
+    // Never read. In-process the writes do not block, so this checks the max-time release, not a stuck write.
+    const stuck: Response[] = [];
+    for (let i = 0; i < 3; i += 1) stuck.push(await g.get('/admin/ao-vivo/stream', { cookie }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const next = await g.get('/admin/ao-vivo/stream', { cookie });
+    expect(next.status).toBe(200);
+    await next.body?.cancel();
+    for (const response of stuck) await response.body?.cancel();
+  });
+
   it('the stream ends at the maximum time', async () => {
     const g = gate({ live: { heartbeatMs: 1000, maxStreamMs: 30 } });
     const cookie = await signIn(g);
@@ -492,6 +545,8 @@ describe('admin panel: ao vivo and guia', () => {
     const body = await html(await g.get('/admin/guia', { cookie }));
     expect(body).toContain('aria-current="page">Guia</a>');
     for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
+    expect(body).toContain(EVENT_LABEL_PT.pix_sent);
+    expect(body).not.toContain(TRACKING_PLAN.pix_sent.description);
     for (const label of ['Amplitude', 'Braze', 'AirBridge', 'Amplitude AI']) expect(body).toContain(label);
     expect(body).not.toContain(' style="');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);

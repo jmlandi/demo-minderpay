@@ -91,6 +91,8 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
   app.get('/guia', (c) => page(c, 'guia', () => <GuidePage />));
 
   app.get('/ao-vivo/stream', (c) => {
+    // Only GET opens a stream: a HEAD request would take a slot that nothing frees.
+    if (c.req.method !== 'GET') return c.body(null, 405, { Allow: 'GET' });
     const email = currentEmail(c) ?? '';
     if (!streams.tryOpen(email)) return c.text('Muitas conexões abertas.', 429);
     const feed = service.feed(email);
@@ -109,8 +111,25 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
         finished = true;
         wake?.();
       };
-      stream.onAbort(end);
-      const maxTimer = setTimeout(end, maxStreamMs);
+      let released = false;
+      /** Frees the slot once: at the first of the browser leaving, the maximum time, or the end of the loop. */
+      const release = () => {
+        if (released) return;
+        released = true;
+        streams.close(email);
+      };
+      /** False once the person has signed out: nothing more is sent on a stream of a signed-out browser. */
+      const stillSignedIn = () => currentEmail(c) === email;
+      stream.onAbort(() => {
+        end();
+        release();
+      });
+      // The timer frees the slot even when a write is stuck on a browser that never reads.
+      const maxTimer = setTimeout(() => {
+        end();
+        release();
+        if (!stream.closed) stream.abort();
+      }, maxStreamMs);
       /** Resolves with true when the heartbeat time passed with nothing new. */
       const waitForNews = () =>
         new Promise<boolean>((resolve) => {
@@ -129,26 +148,26 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
           if (dirty) {
             dirty = false;
             for (const entry of feed.recent(cursor, BACKLOG_LIMIT)) {
+              // Checked before every event, not only at the heartbeat: a signed-out browser gets nothing more.
+              if (finished || !stillSignedIn()) {
+                finished = true;
+                break;
+              }
               await stream.writeSSE({ id: String(entry.id), event: 'entry', data: JSON.stringify(entry) });
               cursor = entry.id;
-              if (finished) break;
             }
             continue;
           }
           const timedOut = await waitForNews();
-          if (finished) break;
-          if (timedOut) {
-            // Signed out since the stream opened: end it now, the browser will not be able to reconnect either.
-            if (currentEmail(c) !== email) break;
-            await stream.write(': ping\n\n');
-          }
+          if (finished || !stillSignedIn()) break;
+          if (timedOut) await stream.write(': ping\n\n');
         }
       } catch {
         // The browser went away mid-write: nothing to report, the cleanup below still runs.
       } finally {
         clearTimeout(maxTimer);
         unsubscribe();
-        streams.close(email);
+        release();
       }
     });
   });

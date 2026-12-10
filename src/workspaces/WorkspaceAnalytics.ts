@@ -185,6 +185,10 @@ export class WorkspaceAnalytics {
     if (destination === 'amplitude_ai') {
       return this.vendorKeys.amplitudeAiApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
     }
+    if (destination === 'amplitude') {
+      // Product events go to the product key only: the AI key alone sends nothing of them.
+      return this.vendorKeys.amplitudeApiKey !== '' && this.vendorKeys.sendForReal ? 'enviado' : 'simulacao';
+    }
     return this.status()[destination] === 'ativo' ? 'enviado' : 'simulacao';
   }
 

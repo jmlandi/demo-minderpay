@@ -14,7 +14,9 @@ import {
   type DestinationName,
   type EventCategory,
 } from '../analytics/trackingPlan.ts';
+import type { AnalyticsEvent } from '../analytics/IAnalyticsTracker.ts';
 import type { VendorStatus } from '../workspaces/WorkspaceAnalytics.ts';
+import { EVENT_LABEL_PT } from './eventLabels.ts';
 
 export type AdminTab = 'visao' | 'ao-vivo' | 'chaves' | 'banco' | 'guia';
 
@@ -164,7 +166,7 @@ export const LivePage: FC = () => (
             <option value="rejected">Recusados</option>
           </select>
         </label>
-        <button type="button" class="m-button m-button--ghost" id="live-pause" aria-pressed="false">
+        <button type="button" class="m-button m-button--ghost m-admin__live-pause" id="live-pause" aria-pressed="false">
           Pausar
         </button>
       </div>
@@ -239,18 +241,21 @@ export const GuidePage: FC = () => (
             </tr>
           </thead>
           <tbody>
-            {Object.entries(TRACKING_PLAN).map(([name, plan]) => (
-              <tr>
-                <th scope="row">
-                  <code>{name}</code>
-                </th>
-                <td>{CATEGORY_LABEL[plan.category]}</td>
-                <td>{plan.description}</td>
-                {DESTINATIONS.map((destination) => (
-                  <td>{DESTINATION_ROUTES[destination].includes(plan.category) ? '✓' : '—'}</td>
-                ))}
-              </tr>
-            ))}
+            {(Object.keys(TRACKING_PLAN) as AnalyticsEvent[]).map((name) => {
+              const plan = TRACKING_PLAN[name];
+              return (
+                <tr>
+                  <th scope="row">
+                    <code>{name}</code>
+                  </th>
+                  <td>{CATEGORY_LABEL[plan.category]}</td>
+                  <td>{EVENT_LABEL_PT[name]}</td>
+                  {DESTINATIONS.map((destination) => (
+                    <td>{DESTINATION_ROUTES[destination].includes(plan.category) ? '✓' : '—'}</td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

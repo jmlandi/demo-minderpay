@@ -38,6 +38,13 @@ describe('WorkspaceAnalytics live feed', () => {
     expect(modesOf(analytics)).toEqual({ amplitude: 'simulacao', braze: 'enviado', airbridge: 'simulacao' });
   });
 
+  it('the Amplitude AI key alone does not make product events "enviado": they go to the product key only', () => {
+    const analytics = new WorkspaceAnalytics({ post: noSend });
+    analytics.configure({ ...NO_VENDOR_KEYS, amplitudeAiApiKey: FAKE_BRAZE_KEY, sendForReal: true });
+    analytics.tracker.track('pix_sent', PIX);
+    expect(modesOf(analytics).amplitude).toBe('simulacao');
+  });
+
   it('a rejected event is recorded with the field names only, and goes nowhere', () => {
     const analytics = new WorkspaceAnalytics({ post: noSend });
     analytics.tracker.track('pix_sent', { ...PIX, amountCents: 'muito' as unknown as number });

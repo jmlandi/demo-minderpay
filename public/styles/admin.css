@@ -222,6 +222,14 @@
   margin: 12px 0;
 }
 
+/* Pause button: a pill that lines up with the filter controls on the same row. */
+.m-admin__live-pause {
+  align-self: end;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+}
+
 .m-admin__live-list {
   list-style: none;
   margin: 12px 0 0;
