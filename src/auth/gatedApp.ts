@@ -36,7 +36,7 @@ export interface GatedAppOptions {
   admin: AdminService;
   /** AI calls per day, shown on the admin overview. */
   dailyLimit: number;
-  /** Timing of the "Ao vivo" stream. Tests shorten it; the app uses the defaults. */
+  /** Timing of the "Live" stream. Tests shorten it; the app uses the defaults. */
   live?: LiveOptions;
   /** Called with the email when a user signs out, so their keys are dropped. */
   onSignOut?: (email: string) => void;
@@ -94,7 +94,7 @@ export function createGatedApp(options: GatedAppOptions): Hono {
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     console.log(`[app] unexpected error: ${error.name}`);
-    return c.text('Erro interno.', 500);
+    return c.text('Internal error.', 500);
   });
 
   return app;

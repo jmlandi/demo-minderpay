@@ -25,6 +25,7 @@ const LOCAL_URL = 'http://localhost:3000';
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 const SECRET = 'workspace-secret-for-tests-0123456789';
 const MARIA = 'maria@minders.io';
+const CALLBACK_FAILED = 'We could not finish signing you in. Go back to the sign-in page and try again.';
 const NOW = 1_800_000_000_000;
 const AGENT = {
   mode: 'mock' as const,
@@ -249,6 +250,7 @@ describe('gate: sign-in flow', () => {
     const state = new URL(start.headers.get('location') ?? '').searchParams.get('state');
     const response = await gate.get(`/auth/callback?state=${state}&code=x`);
     expect(response.status).toBe(400);
+    expect(await response.text()).toBe(CALLBACK_FAILED);
     expect(response.headers.get('set-cookie')).not.toContain('mp_auth=');
   });
 
@@ -270,6 +272,7 @@ describe('gate: sign-in flow', () => {
       headers: { cookie: `mp_oauth_state=${stateCookie}` },
     });
     expect(replay.status).toBe(400);
+    expect(await replay.text()).toBe(CALLBACK_FAILED);
   });
 
   it('sends a wrong-domain account back to the sign-in screen with the hint', async () => {
@@ -290,6 +293,7 @@ describe('gate: sign-in flow', () => {
     const gate = setup();
     const { callback } = await signIn(gate, { iss: 'https://evil.example' });
     expect(callback.status).toBe(400);
+    expect(await callback.text()).toBe(CALLBACK_FAILED);
     expect(cookieValue(callback, 'mp_auth')).toBeFalsy();
   });
 
@@ -310,6 +314,19 @@ describe('gate: sign-in flow', () => {
     expect(lines).toContain('[auth] sign-in ok');
     expect(lines).toContain('[auth] sign-in refused: wrong_domain');
     expect(lines.join('\n')).not.toContain(MARIA);
+  });
+});
+
+describe('gate: unexpected errors', () => {
+  it('answers 500 with a short English message and no details', async () => {
+    const gate = setup();
+    const { callback } = await signIn(gate);
+    vi.spyOn(AdminService.prototype, 'overview').mockImplementation(() => {
+      throw new Error('detail that must not be shown');
+    });
+    const response = await gate.get('/admin', { headers: { cookie: `mp_auth=${cookieValue(callback, 'mp_auth')}` } });
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('Internal error.');
   });
 });
 
