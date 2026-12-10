@@ -1,39 +1,43 @@
 #!/usr/bin/env bash
-# What it is: updates the MinderPay demo on the VM to the latest code on its branch and restarts it (run as root).
-# Why it exists: one command for the owner after a new version is merged, with a health check at the end.
-# Used by: docs/DEPLOY.md, step (f). Run once setup.sh has finished.
+# What it is: updates the MinderPay demo on the VM to the newest code on its branch, and goes back if the new version does not answer (run as root).
+# Why it exists: one command for the owner after a new version is merged. It builds a new release, switches to it, checks it,
+#   and returns to the previous release when the check fails.
+# Used by: docs/DEPLOY.md, step (f). Run once setup.sh has finished. Shared steps: deploy/lib.sh.
 
 set -euo pipefail
 
-readonly APP_DIR="/opt/minderpay"
-readonly APP_PORT=3000
-
-fail() { printf 'Erro: %s\n' "$*" >&2; exit 1; }
-
-main() {
-  [[ "$(id -u)" -eq 0 ]] || fail "rode como root: sudo bash ${APP_DIR}/deploy/update.sh"
-  [[ -d "$APP_DIR/.git" ]] || fail "${APP_DIR} não é um repositório git"
-
-  # Root pulls and builds; the app user never touches the code (see build.sh).
-  git -C "$APP_DIR" pull --ff-only
-  bash "$APP_DIR/deploy/build.sh"
-
-  systemctl restart minderpay
-
-  local healthy=0
-  for _ in $(seq 1 20); do
-    if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
-      healthy=1
-      break
-    fi
-    sleep 1
-  done
-  if [[ "$healthy" -ne 1 ]]; then
-    fail "o app não respondeu em 20 segundos. Veja o motivo com: sudo journalctl -u minderpay -n 100"
-  fi
-
-  printf 'Atualizado e no ar.\n'
-}
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # The body runs inside main, so a pull that rewrites this file cannot change the lines already running.
+main() {
+  require_root "update.sh"
+  [[ -d "$APP_DIR/.git" ]] || fail "${APP_DIR} não é um repositório git"
+
+  local previous
+  git -C "$APP_DIR" pull --ff-only
+  previous="$(current_release)"
+
+  install_release
+  switch_release "$NEW_RELEASE"
+  systemctl restart minderpay
+  if wait_healthy; then
+    prune_releases
+    say "Atualizado e no ar."
+    return 0
+  fi
+
+  # The new version does not answer: go back to the previous one, if there is a different one.
+  if [[ -n "$previous" && "$previous" != "$NEW_RELEASE" && -d "$previous" ]]; then
+    say "A nova versão não respondeu. Voltando para a anterior..."
+    switch_release "$previous"
+    systemctl restart minderpay
+    if wait_healthy; then
+      fail "a nova versão não respondeu. Voltei para a anterior, que está no ar. Veja o motivo com: sudo journalctl -u minderpay -n 100"
+    fi
+    fail "a nova versão e a anterior não responderam. Veja o motivo com: sudo journalctl -u minderpay -n 100"
+  fi
+  fail "a nova versão não respondeu e não há versão anterior para voltar. Veja o motivo com: sudo journalctl -u minderpay -n 100"
+}
+
 main "$@"

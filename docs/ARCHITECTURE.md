@@ -77,7 +77,7 @@ src/
   workspaces/        per-user databases: WorkspaceRegistry, WorkspaceSweeper, dispatcher (sends a request to the signed-in user's workspace), workspaceKey (HMAC file names), workspaceApp (setup of one workspace)
 public/styles/       tokens.css, base.css, components.css, transitions.css
 public/js/track.js   click tracking (the app works without it)
-deploy/              demo VM: setup.sh, update.sh and build.sh, systemd unit, Caddy template, env example (docs/DEPLOY.md); GET /healthz answers "ok" in both modes
+deploy/              demo VM: setup.sh, update.sh and lib.sh (shared release steps), systemd unit, Caddy template, env example (docs/DEPLOY.md); GET /healthz answers "ok" in both modes
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
 ```
 

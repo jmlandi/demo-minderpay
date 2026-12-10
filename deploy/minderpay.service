@@ -10,7 +10,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=minderpay
-WorkingDirectory=/opt/minderpay
+WorkingDirectory=/opt/minderpay-app/current
 EnvironmentFile=/etc/minderpay/minderpay.env
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/node dist/server.js

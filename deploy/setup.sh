@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # What it is: one-time setup of the MinderPay demo on a Debian 12 or 13 VM (run as root, with the domain as the only argument).
 # Why it exists: installs Node 22 and Caddy from their official apt repositories, creates the service user and folders,
-#   and starts the app behind Caddy with automatic HTTPS. Safe to run again: it skips what is already done.
-# Used by: docs/DEPLOY.md, step (d). Paired with deploy/update.sh for later updates.
+#   builds the first release, and starts the app behind Caddy with automatic HTTPS. Safe to run again: it skips what is already done.
+# Used by: docs/DEPLOY.md, step (d). Paired with deploy/update.sh for later updates. Shared steps: deploy/lib.sh.
 #
 # Vendor install guides this follows (checked with Context7, 2026):
 #   Node 22 (NodeSource, manual Debian repository): https://github.com/nodesource/distributions/wiki/Repository-Manual-Installation
@@ -12,19 +12,17 @@
 
 set -euo pipefail
 
-readonly APP_DIR="/opt/minderpay"
+# shellcheck source=lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
 readonly ENV_DIR="/etc/minderpay"
 readonly ENV_FILE="${ENV_DIR}/minderpay.env"
 readonly DATA_DIR="/var/lib/minderpay"
 readonly WORKSPACES_DIR="${DATA_DIR}/workspaces"
-readonly APP_PORT=3000
 readonly DOMAIN_RE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
 
-say() { printf '%s\n' "$*"; }
-fail() { printf 'Erro: %s\n' "$*" >&2; exit 1; }
-
 # 1. Checks: root, Debian 12 or 13, one valid domain argument.
-[[ "$(id -u)" -eq 0 ]] || fail "rode como root: sudo bash ${APP_DIR}/deploy/setup.sh <dominio>"
+require_root "setup.sh"
 [[ -r /etc/os-release ]] || fail "não foi possível ler /etc/os-release"
 # shellcheck disable=SC1091
 . /etc/os-release
@@ -71,7 +69,7 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/
 apt-get update
 apt-get install -y caddy
 
-# 6. Service user (no login shell) and folders.
+# 6. Service user (no login shell) and folders. The app user owns only its data folder, never the code.
 if ! id -u minderpay >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin minderpay
 fi
@@ -101,8 +99,9 @@ fi
 chown root:minderpay "$ENV_FILE"
 chmod 0640 "$ENV_FILE"
 
-# 8. Code: /opt/minderpay stays root-owned. A separate build user builds a scratch copy; root installs only dist/ and node_modules/.
-bash "$APP_DIR/deploy/build.sh"
+# 8. First release: built by the build user, copied by root, and made current.
+install_release
+switch_release "$NEW_RELEASE"
 
 # 9. Service and web server definitions.
 install -m 0644 "$APP_DIR/deploy/minderpay.service" /etc/systemd/system/minderpay.service
@@ -124,17 +123,7 @@ systemctl enable minderpay caddy
 systemctl restart minderpay
 systemctl restart caddy
 
-healthy=0
-for _ in $(seq 1 20); do
-  if curl -fsS "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1; then
-    healthy=1
-    break
-  fi
-  sleep 1
-done
-if [[ "$healthy" -ne 1 ]]; then
-  fail "o app não respondeu em 20 segundos. Veja o motivo com: sudo journalctl -u minderpay -n 100"
-fi
+wait_healthy || fail "o app não respondeu em 20 segundos. Veja o motivo com: sudo journalctl -u minderpay -n 100"
 
 say ""
 say "Pronto. Abra: https://${domain}"

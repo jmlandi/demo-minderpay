@@ -97,6 +97,8 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 | Read the latest log lines | `sudo journalctl -u minderpay -n 100` |
 | Restart the app | `sudo systemctl restart minderpay` |
 
+> **How updates work.** Each version is built into its own folder, `/opt/minderpay-app/releases/<version>`. The app runs from `/opt/minderpay-app/current`, which points to the live one. `update.sh` keeps the 3 newest versions. If the new version does not answer its health check within 20 seconds, `update.sh` switches back to the previous version, restarts it, and reports the failure (exit code 1). The code clone in `/opt/minderpay` is only the source; the app does not run from it.
+
 > **Never paste `/etc/minderpay/minderpay.env` anywhere** (chat, email, screenshots, git). It holds the Google secret and the workspace secret.
 
 ## (g) What a restart does
