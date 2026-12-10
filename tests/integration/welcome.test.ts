@@ -1,6 +1,6 @@
 /**
  * What it is: integration tests of the welcome page (after "Sign in as…"), through the real app and SQLite.
- * Why it exists: the redirect, the 3-second refresh, the quote, the first name and the access rule must all hold together.
+ * Why it exists: the redirect, the 5-second refresh, the quote and its author, and the access rule must all hold together.
  * Used by: `npm test`.
  */
 import { describe, expect, it } from 'vitest';
@@ -42,7 +42,7 @@ describe('welcome page', () => {
     expect(location).toBe('/boas-vindas');
   });
 
-  it('shows one local quote, the first name, a 3-second refresh to home and a skip link', async () => {
+  it('shows one local quote and its author, then a 5-second refresh to home', async () => {
     const { app, customer } = setup();
     const { cookie } = await signIn(app, customer.id);
 
@@ -51,15 +51,19 @@ describe('welcome page', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(html).toContain('content="3;url=/"');
-    expect(html).toContain('href="/"');
-    expect(html).toContain('Olá, Marina.');
+    expect(html).toContain('content="5;url=/"');
     expect(html).toContain('m-html--immersive');
     expect(html).not.toContain('m-bottom-nav');
     expect(html).not.toContain('class="m-header');
+    expect(html).not.toContain('m-welcome__skip');
+    expect(html).not.toContain('Olá');
+    expect(html).not.toContain('m-welcome__progress');
+    expect(html).not.toContain('m-welcome__orb');
 
     const quotes = await new LocalQuoteSource().fetchQuotes();
-    expect(quotes.some((quote) => html.includes(escapeHtml(quote.text)))).toBe(true);
+    const shown = quotes.find((quote) => html.includes(escapeHtml(quote.text)));
+    expect(shown).toBeDefined();
+    expect(html).toContain(escapeHtml(shown?.author ?? ''));
   });
 
   it('without a session, redirects to "Sign in as…"', async () => {
