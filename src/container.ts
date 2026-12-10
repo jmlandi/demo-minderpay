@@ -19,6 +19,7 @@ import type { ILlmClient } from './agents/ILlmClient.ts';
 import { MockLlmClient } from './agents/MockLlmClient.ts';
 import { type IAgentTelemetry, NoopAgentTelemetry } from './analytics/AgentTelemetry.ts';
 import { ConsoleTracker } from './analytics/ConsoleTracker.ts';
+import { GovernedTracker } from './analytics/GovernedTracker.ts';
 import type { IAnalyticsTracker } from './analytics/IAnalyticsTracker.ts';
 import { AccountApiController } from './controllers/api/AccountApiController.ts';
 import { AgentApiController } from './controllers/api/AgentApiController.ts';
@@ -31,12 +32,13 @@ import { TransactionApiController } from './controllers/api/TransactionApiContro
 import { AgentWebController } from './controllers/web/AgentWebController.tsx';
 import { CardWebController } from './controllers/web/CardWebController.tsx';
 import { ChargeWebController } from './controllers/web/ChargeWebController.tsx';
+import { EventWebController } from './controllers/web/EventWebController.ts';
 import { HomeWebController } from './controllers/web/HomeWebController.tsx';
 import { PixWebController } from './controllers/web/PixWebController.tsx';
 import { SessionWebController } from './controllers/web/SessionWebController.tsx';
 import { StatementWebController } from './controllers/web/StatementWebController.tsx';
 import type { DatabaseConnection } from './database/connection.ts';
-import { requireSession } from './middlewares/session.ts';
+import { optionalSession, requireSession } from './middlewares/session.ts';
 import { SqliteAccountRepository } from './repositories/sqlite/SqliteAccountRepository.ts';
 import { SqliteCardPurchaseRepository, SqliteCardRepository } from './repositories/sqlite/SqliteCardRepository.ts';
 import { SqliteChatRepository } from './repositories/sqlite/SqliteChatRepository.ts';
@@ -77,7 +79,7 @@ export type WebControllers = Container['web'];
 /** Builds the app's whole object graph. */
 export function createContainer({
   db,
-  analytics = new ConsoleTracker(),
+  analytics = new GovernedTracker({ amplitude: new ConsoleTracker() }),
   agent = DEFAULT_AGENT_CONFIG,
   llmClient = createLlmClient(agent),
   chatLlmClient,
@@ -97,7 +99,7 @@ export function createContainer({
   // 2) Services: receive the repositories as interfaces.
   const customerService = new CustomerService(customerRepository, accountRepository);
   const accountService = new AccountService(accountRepository, customerRepository, analytics);
-  const ledgerService = new LedgerService(accountRepository, transactionRepository, unitOfWork);
+  const ledgerService = new LedgerService(accountRepository, transactionRepository, unitOfWork, analytics);
   const transactionService = new TransactionService(transactionRepository, accountRepository);
   const pixKeyService = new PixKeyService(pixKeyRepository, accountRepository, customerRepository, unitOfWork, analytics);
   const pixService = new PixService(
@@ -151,6 +153,8 @@ export function createContainer({
 
   // 3) Controllers: receive the services.
   return {
+    /** Used by app.ts to record page views. */
+    analytics,
     services: {
       customers: customerService,
       accounts: accountService,
@@ -177,7 +181,10 @@ export function createContainer({
     web: {
       // Session middleware: protects the screens that require sign-in.
       auth: requireSession(customerService, accountService),
-      session: new SessionWebController(customerService),
+      // Same, for routes that work signed in or out.
+      maybeAuth: optionalSession(customerService, accountService),
+      session: new SessionWebController(customerService, accountService, analytics),
+      events: new EventWebController(analytics),
       home: new HomeWebController(transactionService),
       statement: new StatementWebController(transactionService, statementChatAgent),
       pix: new PixWebController(pixService, pixKeyService, transactionService),

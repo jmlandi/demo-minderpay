@@ -1,13 +1,13 @@
 /**
  * What it is: sends each product event to several trackers (e.g., Amplitude and Braze).
- * Why it exists: services take one IAnalyticsTracker; this lets one event reach every vendor without changing services.
+ * Why it exists: one event reaches every vendor without the services knowing how many there are.
  *   A failing tracker is logged by type and does not stop the others or the request.
- * Used by: analyticsWiring.ts.
+ * Used by: GovernedTracker.
  */
-import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsTracker } from './IAnalyticsTracker.ts';
+import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsDestination } from './IAnalyticsTracker.ts';
 
-export class CompositeTracker implements IAnalyticsTracker {
-  constructor(private readonly trackers: IAnalyticsTracker[]) {}
+export class CompositeTracker implements IAnalyticsDestination {
+  constructor(private readonly trackers: IAnalyticsDestination[]) {}
 
   track(event: AnalyticsEvent, properties: AnalyticsProperties): void {
     for (const tracker of this.trackers) {

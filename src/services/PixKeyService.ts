@@ -54,6 +54,36 @@ export class PixKeyService {
 
   /** Registers a key for the account, applying the uniqueness and ownership rules. */
   register(accountId: string, input: RegisterPixKeyInput): PixKey {
+    const key = this.create(accountId, input);
+    this.trackKey('pix_key_created', key);
+    return key;
+  }
+
+  /**
+   * Replaces one key with another the way banking apps do: deletes the old one and creates the new one.
+   * Both happen together — if the new one is invalid or already exists, the old one stays.
+   */
+  replace(id: string, input: RegisterPixKeyInput): PixKey {
+    const current = this.getById(id);
+    const created = this.unitOfWork.run(() => {
+      this.pixKeys.delete(current.id);
+      return this.create(current.accountId, input);
+    });
+    // Only after both were stored: a rolled-back replacement records nothing.
+    this.trackKey('pix_key_deleted', current);
+    this.trackKey('pix_key_created', created);
+    return created;
+  }
+
+  /** Removes a key (to "replace" a key, use `replace`). */
+  remove(id: string): void {
+    const key = this.getById(id);
+    this.pixKeys.delete(id);
+    this.trackKey('pix_key_deleted', key);
+  }
+
+  /** Checks the rules and stores the key, without recording an event. */
+  private create(accountId: string, input: RegisterPixKeyInput): PixKey {
     const account = this.accounts.findById(accountId);
     if (!account) throw new NotFoundError('Conta', accountId);
     if (!account.isOpen()) throw new BusinessRuleError('ACCOUNT_CLOSED', 'Esta conta está encerrada.');
@@ -75,28 +105,12 @@ export class PixKeyService {
 
     const key = PixKey.register(accountId, value);
     this.pixKeys.insert(key);
-    // Without the key value (it may be an email or document): only the type.
-    this.analytics.track('pix_key_created', { accountId, keyType: key.keyType });
     return key;
   }
 
-  /**
-   * Replaces one key with another the way banking apps do: deletes the old one and creates the new one.
-   * Both happen together — if the new one is invalid or already exists, the old one stays.
-   */
-  replace(id: string, input: RegisterPixKeyInput): PixKey {
-    const current = this.getById(id);
-    return this.unitOfWork.run(() => {
-      this.remove(current.id);
-      return this.register(current.accountId, input);
-    });
-  }
-
-  /** Removes a key (to "replace" a key, use `replace`). */
-  remove(id: string): void {
-    const key = this.getById(id);
-    this.pixKeys.delete(id);
-    this.analytics.track('pix_key_deleted', { accountId: key.accountId, keyType: key.keyType });
+  /** Without the key value (it may be an email or document): only the type. */
+  private trackKey(event: 'pix_key_created' | 'pix_key_deleted', key: PixKey): void {
+    this.analytics.track(event, { accountId: key.accountId, keyType: key.keyType });
   }
 
   /**

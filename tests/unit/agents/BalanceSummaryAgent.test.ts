@@ -71,6 +71,7 @@ describe('BalanceSummaryAgent', () => {
 
   it('fires agent_summary_requested without personal data and without the question', async () => {
     const { agent, personAccount, tracker } = setup();
+    tracker.events.length = 0; // ignores the setup's deposit_made
     await agent.summarize({ accountId: personAccount.id, period: '7d', question: 'Meu CPF é 529.982.247-25?' });
     expect(tracker.events).toEqual([
       {
