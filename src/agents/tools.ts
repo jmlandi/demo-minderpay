@@ -19,8 +19,8 @@ import {
   type TransactionHighlight,
 } from '../services/BalanceInsightsService.ts';
 import { createI18n } from '../i18n/index.ts';
-import { kindLabel } from '../i18n/transactions.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
+import { type CounterpartyLabeler, createCounterpartyLabeler } from './counterpartyLabels.ts';
 
 const MAX_TOP_TRANSACTIONS = 5;
 
@@ -40,6 +40,7 @@ export function createToolbox(
   accountId: string,
   locale: Locale = DEFAULT_LOCALE,
 ): ReadOnlyToolbox {
+  const counterpartyLabel = createCounterpartyLabeler(locale);
   return {
     getBalance() {
       return formatBalance(insights.balance(accountId), locale);
@@ -49,7 +50,9 @@ export function createToolbox(
     },
     listTopTransactions(period, limit) {
       const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_TOP_TRANSACTIONS);
-      return insights.topTransactions(accountId, period, safeLimit).map((item) => formatTransactionForModel(item, locale));
+      return insights
+        .topTransactions(accountId, period, safeLimit)
+        .map((item) => formatTransactionForModel(item, locale, counterpartyLabel));
     },
   };
 }
@@ -78,13 +81,15 @@ export function formatPeriodSummary(data: BalanceInsights, locale: Locale) {
   };
 }
 
-/** An entry in the format sent to the model (no internal ids). */
-export function formatTransactionForModel(item: TransactionHighlight, locale: Locale) {
+/**
+ * An entry in the format sent to the model (no internal ids). The description is only the translated kind:
+ * free text can hold a name or an instruction, so it never reaches the model (decision 137).
+ */
+export function formatTransactionForModel(item: TransactionHighlight, locale: Locale, counterpartyLabel: CounterpartyLabeler) {
   const { t, fmt } = createI18n(locale);
   return {
-    // The translated kind + the free-text detail (e.g., "Aluguel", "Venda: Bolo de fubá").
-    description: kindLabel(t, item),
-    counterparty: item.counterpartyName,
+    description: t.labels.transactionKinds[item.kind],
+    counterparty: counterpartyLabel(item.counterpartyName),
     direction: t.labels.directions[item.direction],
     category: t.labels.categories[item.category],
     amount: fmt.money(item.amountCents),

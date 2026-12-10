@@ -41,7 +41,7 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | Variable | Default | Accepted values | What it does |
 |---|---|---|---|
 | `PORT` | `3000` | Positive integer | HTTP port of the local server. Change it to run two instances side by side. |
-| `HOST` | `127.0.0.1` | An IP address or host name | Who can reach the app. `127.0.0.1`: this computer only. `0.0.0.0`: **exposes it to your whole network**, where anyone can move demo money, read statements and use your LLM key, because the API has no sign-in. |
+| `HOST` | `127.0.0.1` | An IP address or host name | Who can reach the app. `127.0.0.1`: this computer only. `0.0.0.0`: **exposes it to your whole network**, where anyone can move demo money, read statements and use your LLM key, because the API has no sign-in. Requests must also use one of these host names: `localhost`, `127.0.0.1`, `[::1]` or this value; others get 403. |
 | `DATABASE_PATH` | `./data/app.db` | Any file path | SQLite database file. Created automatically (folder included) the first time it's opened. |
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
@@ -72,6 +72,8 @@ Common setups:
 With `AGENT_MODE=llm`, if a call to the LLM fails or takes longer than 20 s, the agent automatically falls back to template mode.
 With both keys, the 50% rate is a constant in code (`OPENAI_SHARE` in `src/agents/llmRouter.ts`): change it there and restart the app. A statement chat keeps the provider it started with for the rest of the conversation.
 `.env` is in `.gitignore`: never commit your API key.
+
+On macOS or Linux, run `chmod 600 .env` so only your user can read it.
 
 ## Scripts
 

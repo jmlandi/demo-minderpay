@@ -64,7 +64,7 @@ src/
   controllers/       api/ (JSON) and web/ (pages)
   routes/            api.routes.ts and web.routes.ts
   validators/        Zod schemas for the API and for the screens' forms
-  middlewares/       errorHandler (error → HTTP), session (demo sign-in) and locale (language)
+  middlewares/       errorHandler (error → HTTP), session (demo sign-in), locale (language) and hostGuard (allowed Host names; `app.ts` also sets the security headers)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
   agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts

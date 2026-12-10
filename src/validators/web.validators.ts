@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { CHARGE_METHODS, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '../domain/enums.ts';
+import { MAX_QUESTION_LENGTH } from './limits.ts';
 import type { Messages } from '../i18n/index.ts';
 import { DEFAULT_LOCALE, type Locale, LOCALES } from '../i18n/locales.ts';
 import { SUMMARY_PERIODS } from '../services/BalanceInsightsService.ts';
@@ -127,7 +128,7 @@ export const chargeCreateFormSchema = z.object({ centavos: centsSchema, ...charg
 
 /** Question to the statement agent. */
 export const chatFormSchema = z.object({
-  pergunta: z.string().trim().min(1, issue('questionRequired').message).max(500),
+  pergunta: z.string().trim().min(1, issue('questionRequired').message).max(MAX_QUESTION_LENGTH),
 });
 
 export const agentQuerySchema = z.object({

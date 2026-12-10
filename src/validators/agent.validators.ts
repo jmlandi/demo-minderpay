@@ -5,8 +5,7 @@
  */
 import { z } from 'zod';
 import { SUMMARY_PERIODS } from '../services/BalanceInsightsService.ts';
-
-const MAX_QUESTION_LENGTH = 280;
+import { MAX_QUESTION_LENGTH } from './limits.ts';
 
 export const balanceSummarySchema = z.object({
   accountId: z.uuid(),
@@ -16,7 +15,7 @@ export const balanceSummarySchema = z.object({
 
 export const statementChatSchema = z.object({
   accountId: z.uuid(),
-  question: z.string().trim().min(1).max(500),
+  question: z.string().trim().min(1).max(MAX_QUESTION_LENGTH),
 });
 
 export type BalanceSummaryBody = z.infer<typeof balanceSummarySchema>;
