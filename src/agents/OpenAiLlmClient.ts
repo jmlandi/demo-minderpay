@@ -19,7 +19,7 @@ export class OpenAiLlmClient implements ILlmClient {
   ) {}
 
   /** Asks for the summary. Errors bubble up so the agent falls back to the mock. */
-  async summarize({ period, question, toolbox, locale, recorder }: SummaryRequest): Promise<string> {
+  async summarize({ period, question, toolbox, locale, recorder, signal }: SummaryRequest): Promise<string> {
     return runOpenAiToolLoop({
       transport: this.transport,
       model: this.model,
@@ -28,6 +28,7 @@ export class OpenAiLlmClient implements ILlmClient {
       messages: [{ role: 'user', content: buildSummaryUserMessage(period, question) }],
       runTool: (name, input) => runTool(toolbox, name, input),
       recorder,
+      signal,
     });
   }
 }

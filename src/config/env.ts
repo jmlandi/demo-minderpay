@@ -11,6 +11,8 @@ const ENV_FILE = '.env';
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Network address to listen on. The default is this computer only: the API has no sign-in. `0.0.0.0` opens it to the network. */
+  HOST: z.string().min(1).default('127.0.0.1'),
   DATABASE_PATH: z.string().min(1).default('./data/app.db'),
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
@@ -51,7 +53,12 @@ export function loadEnv(): Env {
   if (existsSync(ENV_FILE)) {
     process.loadEnvFile(ENV_FILE);
   }
-  const result = envSchema.safeParse(process.env);
+  return parseEnv(process.env);
+}
+
+/** Validates a set of variables and fills in the defaults. Throws with the name of each wrong one. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid configuration in .env:\n${z.prettifyError(result.error)}`);
   }

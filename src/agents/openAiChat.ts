@@ -38,7 +38,7 @@ export interface OpenAiCompletion {
 
 /** Sends one chat completion request. Injected so the tests fake the network. */
 export interface OpenAiTransport {
-  createCompletion(body: Record<string, unknown>): Promise<OpenAiCompletion>;
+  createCompletion(body: Record<string, unknown>, signal?: AbortSignal): Promise<OpenAiCompletion>;
 }
 
 /** Thrown for a non-2xx answer. Only the status is kept: the body could echo request data. */
@@ -56,12 +56,14 @@ export class OpenAiHttpTransport implements OpenAiTransport {
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  async createCompletion(body: Record<string, unknown>): Promise<OpenAiCompletion> {
+  async createCompletion(body: Record<string, unknown>, signal?: AbortSignal): Promise<OpenAiCompletion> {
+    const requestDeadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const response = await this.fetchImpl(ENDPOINT, {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      // Whichever comes first: this request's deadline or the agent giving up on the whole turn.
+      signal: signal ? AbortSignal.any([signal, requestDeadline]) : requestDeadline,
     });
     if (!response.ok) throw new OpenAiHttpError(response.status);
     return (await response.json()) as OpenAiCompletion;
@@ -87,6 +89,8 @@ export interface OpenAiToolLoopRequest {
   runTool: (name: string, input: unknown) => unknown;
   /** Optional: notes each model and tool call for telemetry. */
   recorder?: AgentTurnRecorder;
+  /** Optional: cancels the call in progress and stops new rounds. */
+  signal?: AbortSignal;
 }
 
 /** Talks to OpenAI until it finishes the text, and returns that text. */
@@ -95,6 +99,7 @@ export async function runOpenAiToolLoop(request: OpenAiToolLoopRequest): Promise
   const tools = toOpenAiTools(request.tools);
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    request.signal?.throwIfAborted();
     const completion = await createCompletion(request, messages, tools);
     const choice = completion.choices[0];
     if (!choice) throw new Error('OpenAI returned no choices.');
@@ -126,12 +131,10 @@ async function createCompletion(
 ): Promise<OpenAiCompletion> {
   const started = performance.now();
   try {
-    const completion = await request.transport.createCompletion({
-      model: request.model,
-      messages,
-      tools,
-      max_completion_tokens: MAX_COMPLETION_TOKENS,
-    });
+    const completion = await request.transport.createCompletion(
+      { model: request.model, messages, tools, max_completion_tokens: MAX_COMPLETION_TOKENS },
+      request.signal,
+    );
     request.recorder?.recordModelCall({
       provider: 'openai',
       model: request.model,
@@ -148,7 +151,7 @@ async function createCompletion(
       latencyMs: elapsedMs(started),
       inputTokens: 0,
       outputTokens: 0,
-      errorType: errorTypeOf(error),
+      errorType: request.signal?.aborted ? 'timeout' : errorTypeOf(error),
     });
     throw error;
   }

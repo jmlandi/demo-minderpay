@@ -85,6 +85,40 @@ describe('CardService', () => {
     expect(() => services.cards.update(credit.id, { limitCents: 2999 })).toThrow(BusinessRuleError);
   });
 
+  it.each(['DEBIT', 'CREDIT'] as const)('a blocked or closed account makes no %s purchase', (kind) => {
+    const { services, personAccount, repositories } = createFakeWorld();
+    const card = services.cards.issue({
+      accountId: personAccount.id,
+      kind,
+      isVirtual: true,
+      brand: 'VISA',
+      limitCents: kind === 'CREDIT' ? 10_000 : undefined,
+    });
+    const notActive = expect.objectContaining({ code: 'ACCOUNT_NOT_ACTIVE' });
+
+    personAccount.block();
+    expect(() => services.cards.purchase(card.id, coffee(100), 'purchase-key-1')).toThrow(notActive);
+    personAccount.close();
+    expect(() => services.cards.purchase(card.id, coffee(100), 'purchase-key-2')).toThrow(notActive);
+
+    expect(repositories.cardPurchases.listByCard(card.id)).toHaveLength(0);
+    if (kind === 'CREDIT') expect(card.availableLimit()?.cents).toBe(10_000);
+  });
+
+  it('a purchase made before the block can still be replayed', () => {
+    const { services, personAccount } = createFakeWorld();
+    const card = services.cards.issue({
+      accountId: personAccount.id,
+      kind: 'CREDIT',
+      isVirtual: true,
+      brand: 'VISA',
+      limitCents: 10_000,
+    });
+    const first = services.cards.purchase(card.id, coffee(1000), 'purchase-key-1');
+    personAccount.block();
+    expect(services.cards.purchase(card.id, coffee(1000), 'purchase-key-1').id).toBe(first.id);
+  });
+
   it('canceled is permanent', () => {
     const { services, personAccount } = createFakeWorld();
     const card = services.cards.issue({ accountId: personAccount.id, kind: 'DEBIT', isVirtual: true, brand: 'VISA' });

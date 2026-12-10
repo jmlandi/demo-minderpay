@@ -116,6 +116,7 @@ export class CardService {
   /**
    * Simulates a purchase. Idempotent by Idempotency-Key.
    * Debit: debits the account in the ledger. Credit: uses the limit. All in one atomic operation.
+   * Both need an active card on an active account.
    */
   purchase(cardId: string, request: PurchaseRequest, idempotencyKey: string): CardPurchase {
     const replay = this.purchases.findByIdempotencyKey(idempotencyKey);
@@ -127,6 +128,9 @@ export class CardService {
 
     const card = this.getById(cardId);
     card.ensureCanPurchase();
+    const account = this.accounts.findById(card.accountId);
+    if (!account) throw new NotFoundError('Conta', card.accountId);
+    account.ensureActive();
     if (card.kind === 'DEBIT' && request.installments > MIN_INSTALLMENTS) {
       throw new ValidationError('DEBIT_NOT_INSTALLABLE', 'Compras no débito não podem ser parceladas.');
     }
