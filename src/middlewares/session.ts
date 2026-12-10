@@ -47,8 +47,7 @@ export function endSession(c: Context): void {
  */
 export function requireSession(customers: CustomerService, accounts: AccountService): MiddlewareHandler<WebEnv> {
   return async (c, next) => {
-    const customerId = getCookie(c, SESSION_COOKIE);
-    const session = customerId ? loadSession(customers, accounts, customerId) : null;
+    const session = readSession(c, customers, accounts);
     if (!session) {
       endSession(c);
       return c.redirect('/entrar');
@@ -56,6 +55,20 @@ export function requireSession(customers: CustomerService, accounts: AccountServ
     c.set('session', session);
     await next();
   };
+}
+
+/** Middleware for public routes: sets `c.get('session')` when someone is signed in, and never redirects. */
+export function optionalSession(customers: CustomerService, accounts: AccountService): MiddlewareHandler<WebEnv> {
+  return async (c, next) => {
+    const session = readSession(c, customers, accounts);
+    if (session) c.set('session', session);
+    await next();
+  };
+}
+
+function readSession(c: Context, customers: CustomerService, accounts: AccountService): WebSession | null {
+  const customerId = getCookie(c, SESSION_COOKIE);
+  return customerId ? loadSession(customers, accounts, customerId) : null;
 }
 
 function loadSession(customers: CustomerService, accounts: AccountService, customerId: string): WebSession | null {

@@ -72,6 +72,15 @@ With `AGENT_MODE=llm`, if a call to the LLM fails or takes longer than 20 s, the
 With both keys, the 50% rate is a constant in code (`OPENAI_SHARE` in `src/agents/llmRouter.ts`): change it there and restart the app. A statement chat keeps the provider it started with for the rest of the conversation.
 `.env` is in `.gitignore`: never commit your API key.
 
+## Analytics
+
+The app records page views, clicks, transfers, transactions, card and account actions, and agent usage, without
+any vendor autocapture. With the default dry run, each event is printed in the terminal.
+
+- **What is tracked:** [docs/TRACKING_PLAN.md](docs/TRACKING_PLAN.md)
+- **Where to change it:** `src/analytics/trackingPlan.ts` (events, click ids, which provider gets what)
+- **Add a provider:** one class, one line in the routing table, one line in `analyticsWiring.ts`
+
 ## Scripts
 
 | Command | What it does |
@@ -82,6 +91,7 @@ With both keys, the 50% rate is a constant in code (`OPENAI_SHARE` in `src/agent
 | `npm test` | Runs the tests (Vitest) |
 | `npm run db:reset` | Deletes the local database and recreates the tables |
 | `npm run db:seed` | Creates 2 customers with ~60 entries over 60 days each |
+| `npm run tracking-plan` | Regenerates `docs/TRACKING_PLAN.md` after a change to the events |
 
 ## Folder map
 
@@ -95,12 +105,12 @@ src/
   views/         screens in JSX: layouts/, components/, pages/
   agents/        summary and statement chat agents (+ prompts in agents/prompts/)
   i18n/          screen languages (pt-BR and en dictionaries)
-  analytics/     product events (on the console for now)
+  analytics/     tracking plan and providers (Amplitude, Braze, AirBridge)
   database/      connection, migrations, reset and seed
   container.ts   where all the pieces are wired together
-public/styles/   CSS of the Minders identity
+public/          styles/ (Minders identity) and js/track.js (click tracking)
 tests/           unit/ and integration/
-docs/            ARCHITECTURE.md, GLOSSARY.md, DECISIONS.md, api.http
+docs/            ARCHITECTURE.md, TRACKING_PLAN.md, GLOSSARY.md, DECISIONS.md, api.http
 ```
 
 ## Where to start reading

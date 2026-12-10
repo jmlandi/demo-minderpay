@@ -1,29 +1,27 @@
 /**
  * What it is: contract for recording product events (analytics).
- * Why it exists: services fire events without knowing where they go. Today they go to the console;
- *   tomorrow, to Amplitude or Braze — only swapping the implementation in container.ts.
- * Used by: services; implemented by ConsoleTracker (and by the test fake).
- *
- * Conventions: event name in snake_case in the `object_action` format (e.g., `pix_sent`).
- * Properties NEVER carry personal data (CPF, email, name, phone) — only ids, amounts and types.
+ * Why it exists: services fire events without knowing where they go. The event names and their properties come
+ *   from the tracking plan, so a typo or a missing property fails the type check.
+ * Used by: services and controllers (IAnalyticsTracker); one class per provider (IAnalyticsDestination).
  */
+import type { z } from 'zod';
+import type { TRACKING_PLAN } from './trackingPlan.ts';
 
-/** Events known by the app (a closed list avoids misspelled names). */
-export type AnalyticsEvent =
-  | 'account_created'
-  | 'pix_sent'
-  | 'pix_received'
-  | 'pix_key_created'
-  | 'pix_key_deleted'
-  | 'card_purchase_made'
-  | 'charge_created'
-  | 'charge_paid'
-  | 'agent_summary_requested'
-  | 'statement_agent_question_asked';
+/** Events listed in the tracking plan. */
+export type AnalyticsEvent = keyof typeof TRACKING_PLAN;
 
-/** Simple values, easy to send to any analytics tool. */
-export type AnalyticsProperties = Record<string, string | number | boolean | null>;
+/** The exact properties one event takes, as written in the tracking plan. */
+export type EventProperties<E extends AnalyticsEvent> = z.input<(typeof TRACKING_PLAN)[E]['properties']>;
 
+/** Simple values, easy to send to any analytics tool. `undefined` means an optional property that was left out. */
+export type AnalyticsProperties = Record<string, string | number | boolean | null | undefined>;
+
+/** What the app calls. */
 export interface IAnalyticsTracker {
+  track<E extends AnalyticsEvent>(event: E, properties: EventProperties<E>): void;
+}
+
+/** What a provider implements. It only receives events that already passed the tracking plan. */
+export interface IAnalyticsDestination {
   track(event: AnalyticsEvent, properties: AnalyticsProperties): void;
 }

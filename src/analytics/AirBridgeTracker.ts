@@ -7,7 +7,7 @@
  * Note: the docs' example path ends in `/mobile-app/9360`; the meaning of `9360` is not explained there.
  *   It is kept as in the example and must be confirmed before a live test.
  */
-import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsTracker } from './IAnalyticsTracker.ts';
+import type { AnalyticsEvent, AnalyticsProperties, IAnalyticsDestination } from './IAnalyticsTracker.ts';
 import { fetchPost, type HttpPost } from './httpPost.ts';
 
 const AIRBRIDGE_BASE_URL = 'https://api.airbridge.io';
@@ -28,7 +28,7 @@ export interface AirBridgeOptions {
   debug?: boolean;
 }
 
-export class AirBridgeTracker implements IAnalyticsTracker {
+export class AirBridgeTracker implements IAnalyticsDestination {
   private readonly pending = new Set<Promise<void>>();
   private readonly post: HttpPost;
   private readonly log: (line: string) => void;

@@ -31,13 +31,13 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
   const { figures } = result;
   return (
     <div class="m-stack">
-      <Button href="/extrato?aba=conversar" variant="ghost">
+      <Button href="/extrato?aba=conversar" variant="ghost" track="summary_back">
         {t.summary.back}
       </Button>
       <h1 class="m-page-title m-display">{t.summary.heading}</h1>
       <div class="m-chip-row" role="group" aria-label={t.summary.periodAria}>
         {PERIODS.map((option) => (
-          <Chip tone="lavender" href={`/resumo?periodo=${option}`} active={option === period}>
+          <Chip tone="lavender" href={`/resumo?periodo=${option}`} active={option === period} track="summary_period">
             {t.summary.periods[option]}
           </Chip>
         ))}
@@ -93,7 +93,9 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
       {figures.pendingCharges.count > 0 ? (
         <p class="m-alert">
           {t.summary.pendingCharges(figures.pendingCharges.count)} <Money cents={figures.pendingCharges.totalCents} />.{' '}
-          <a href="/cobrar">{t.summary.seeCharges}</a>
+          <a href="/cobrar" data-track="summary_see_charges">
+            {t.summary.seeCharges}
+          </a>
         </p>
       ) : null}
 
@@ -112,7 +114,7 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
             value={question}
           />
         </div>
-        <Button variant="primary" block>
+        <Button variant="primary" block track="summary_ask">
           {t.summary.ask}
         </Button>
       </form>

@@ -35,7 +35,7 @@ export function LoginPage({ customers }: LoginPageProps) {
             <li>
               <form class="m-login__option" method="post" action="/entrar">
                 <input type="hidden" name="customerId" value={customer.id} />
-                <button class="m-login__button" type="submit">
+                <button class="m-login__button" type="submit" data-track="sign_in_customer">
                   <span class="m-login__name">{customer.name}</span>
                   <span class="m-login__meta">
                     <Chip tone={customer.type === 'PF' ? 'cyan' : 'lavender'}>
