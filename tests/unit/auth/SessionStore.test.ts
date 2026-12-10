@@ -9,9 +9,9 @@ import { SessionStore } from '../../../src/auth/SessionStore.ts';
 const HOUR_MS = 60 * 60 * 1000;
 
 /** A store with a clock the test moves by hand. */
-function storeAt(startMs = 1_800_000_000_000, maxSessions?: number) {
+function storeAt(startMs = 1_800_000_000_000, maxSessions?: number, maxPending?: number) {
   let nowMs = startMs;
-  const store = new SessionStore({ now: () => nowMs, maxSessions });
+  const store = new SessionStore({ now: () => nowMs, maxSessions, maxPending });
   return { store, advance: (ms: number) => (nowMs += ms) };
 }
 
@@ -90,6 +90,16 @@ describe('SessionStore: pending sign-ins', () => {
     const pending = store.createPending();
     advance(10 * 60 * 1000 - 1);
     expect(store.takePending(pending.state)).not.toBeNull();
+  });
+
+  it('keeps at most maxPending sign-ins and drops the oldest when full', () => {
+    const { store } = storeAt(undefined, undefined, 3);
+    const first = store.createPending();
+    store.createPending();
+    store.createPending();
+    const fourth = store.createPending();
+    expect(store.takePending(first.state)).toBeNull();
+    expect(store.takePending(fourth.state)).toEqual({ nonce: fourth.nonce, verifier: fourth.verifier });
   });
 
   it('expires a pending sign-in at 10 minutes', () => {

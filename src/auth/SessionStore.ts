@@ -13,12 +13,16 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const PENDING_TTL_MS = 10 * 60 * 1000;
 /** Most sessions kept at once. When full, the oldest one is dropped. */
 const DEFAULT_MAX_SESSIONS = 500;
+/** Most sign-ins in progress at once. Caps memory when anonymous visitors call /auth/start in a loop. */
+export const DEFAULT_MAX_PENDING = 1000;
 
 export interface SessionStoreOptions {
   /** Clock in milliseconds since epoch. Tests pass a fake one. */
   now?: () => number;
   /** Most sessions kept at once. Defaults to 500. */
   maxSessions?: number;
+  /** Most pending sign-ins kept at once. Defaults to 1000. */
+  maxPending?: number;
 }
 
 /** What a sign-in needs when it comes back from Google: the nonce and the PKCE verifier. */
@@ -45,10 +49,12 @@ export class SessionStore {
   private readonly pending = new Map<string, PendingEntry>();
   private readonly now: () => number;
   private readonly maxSessions: number;
+  private readonly maxPending: number;
 
   constructor(options: SessionStoreOptions = {}) {
     this.now = options.now ?? (() => Date.now());
     this.maxSessions = options.maxSessions ?? DEFAULT_MAX_SESSIONS;
+    this.maxPending = options.maxPending ?? DEFAULT_MAX_PENDING;
   }
 
   /** Starts a session for an email and returns its id (32 random bytes, base64url). */
@@ -83,6 +89,11 @@ export class SessionStore {
   /** Starts a sign-in: a new state, nonce and PKCE verifier, kept for 10 minutes. */
   createPending(): PendingSignIn {
     this.prunePending();
+    while (this.pending.size >= this.maxPending) {
+      const oldest = this.pending.keys().next().value;
+      if (oldest === undefined) break;
+      this.pending.delete(oldest);
+    }
     const state = randomBytes(32).toString('base64url');
     const nonce = randomBytes(32).toString('base64url');
     const verifier = createCodeVerifier();
