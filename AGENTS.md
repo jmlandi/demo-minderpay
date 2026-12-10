@@ -7,8 +7,8 @@ Keep changes small, tested and easy to review.
 
 | Who | Role | Owns |
 |---|---|---|
-| Mr. Demo Writer | Writes production code and tests for its changes | `src/`, `tests/` for its changes |
-| Mr. Demo Reader | Triage, specs, PR review, docs | `docs/`, `README.md`, specs |
+| Builder | Writes production code and tests for its changes | `src/`, `tests/` for its changes |
+| Manager | Triage, specs, PR review, docs | `docs/`, `README.md`, specs |
 | Security Guard | Read-only security review of every PR | Security notes and findings |
 | QA Keeper | Tests, CI, coverage | `.github/workflows/`, coverage gate |
 | Repo owner (`@jmlandi`) | Decides and merges | Merges into `main`, `CODEOWNERS` |
@@ -101,5 +101,5 @@ Only the repo owner merges into `main`.
 - [ ] A line in `docs/DECISIONS.md` when behaviour changes.
 - [ ] `docs/ARCHITECTURE.md` is updated when the structure changes.
 - [ ] Every new file has the header comment.
-- [ ] Security Guard and Mr. Demo Reader have reviewed the PR.
+- [ ] Security Guard and Manager have reviewed the PR. Reviews are PR comments: every agent PR is opened with the owner's GitHub account, so GitHub approvals are not possible.
 - [ ] The repo owner merges it.
