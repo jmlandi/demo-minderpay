@@ -1,5 +1,5 @@
 /*
- * What it is: the browser side of the "Ao vivo" admin screen. It opens the event stream and shows each event as a row,
+ * What it is: the browser side of the "Live" admin screen. It opens the event stream and shows each event as a row,
  *   newest first, with filters and a pause button.
  * Why it exists: the analyst sees each event within a second of it happening, without reloading the page.
  * Used by: admin/AdminPages.tsx (LivePage). Plain script with no dependencies; every value goes in with textContent,
@@ -9,8 +9,9 @@
   'use strict';
 
   var MAX_ROWS = 200;
-  var KIND_LABEL = { event: 'Evento', ai_turn: 'Resposta da IA', rejected: 'Recusado' };
-  var MODE_LABEL = { simulacao: 'Simulação', enviado: 'Enviado' };
+  var KIND_LABEL = { event: 'Event', ai_turn: 'AI reply', rejected: 'Rejected' };
+  var MODE_LABEL = { simulacao: 'Dry run', enviado: 'Sent' };
+  var TIME_FORMAT = new Intl.DateTimeFormat('en-US', { timeStyle: 'medium', timeZone: 'America/Sao_Paulo' });
   var DEST_LABEL = { amplitude: 'Amplitude', braze: 'Braze', airbridge: 'AirBridge', amplitude_ai: 'Amplitude AI' };
 
   var list = document.getElementById('live-list');
@@ -20,7 +21,7 @@
   var pauseButton = document.getElementById('live-pause');
   if (!list || !statusLine || !nameFilter || !kindFilter || !pauseButton) return;
   if (!window.EventSource) {
-    statusLine.textContent = 'Este navegador não mostra o ao vivo.';
+    statusLine.textContent = 'This browser cannot show live events.';
     return;
   }
 
@@ -38,7 +39,7 @@
   function timeOf(iso) {
     var date = new Date(iso);
     if (isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    return TIME_FORMAT.format(date);
   }
 
   function buildRow(entry) {
@@ -95,7 +96,7 @@
     lastShownId = entry.id;
     if (paused) {
       queue.push(entry);
-      pauseButton.textContent = 'Retomar (' + queue.length + ' novos)';
+      pauseButton.textContent = 'Resume (' + queue.length + ' new)';
       return;
     }
     show(entry);
@@ -105,11 +106,11 @@
     paused = !paused;
     pauseButton.setAttribute('aria-pressed', String(paused));
     if (paused) {
-      pauseButton.textContent = 'Retomar';
+      pauseButton.textContent = 'Resume';
       return;
     }
     queue.splice(0).forEach(show);
-    pauseButton.textContent = 'Pausar';
+    pauseButton.textContent = 'Pause';
   });
   nameFilter.addEventListener('input', applyFilters);
   kindFilter.addEventListener('change', applyFilters);
@@ -125,12 +126,12 @@
     receive(entry);
   });
   source.onopen = function () {
-    statusLine.textContent = 'Conectado. Os eventos aparecem aqui.';
+    statusLine.textContent = 'Connected. Events show up here.';
   };
   source.onerror = function () {
     statusLine.textContent =
       source.readyState === EventSource.CLOSED
-        ? 'A conexão foi recusada ou encerrou. Feche outras abas do painel e recarregue a página.'
-        : 'Reconectando…';
+        ? 'The connection was refused or ended. Close other admin tabs and reload the page.'
+        : 'Reconnecting…';
   };
 })();

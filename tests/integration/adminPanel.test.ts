@@ -20,7 +20,6 @@ import { createWorkspaceApp } from '../../src/workspaces/workspaceApp.ts';
 import { QuotaBook } from '../../src/agents/QuotaBook.ts';
 import { WorkspaceRegistry } from '../../src/workspaces/WorkspaceRegistry.ts';
 import { TRACKING_PLAN } from '../../src/analytics/trackingPlan.ts';
-import { EVENT_LABEL_PT } from '../../src/admin/eventLabels.ts';
 
 const ORIGIN = 'http://localhost:3000';
 const EMAIL = 'analista@minders.io';
@@ -60,7 +59,13 @@ interface Gate {
 
 /** The gated app in local test sign-in mode (no Google client). */
 function gate(
-  options: { agentMode?: 'mock' | 'llm'; dailyLimit?: number; live?: { heartbeatMs?: number; maxStreamMs?: number } } = {},
+  options: {
+    agentMode?: 'mock' | 'llm';
+    dailyLimit?: number;
+    live?: { heartbeatMs?: number; maxStreamMs?: number };
+    domain?: string;
+    maxWorkspaces?: number;
+  } = {},
 ): Gate {
   const sessions = new SessionStore();
   const sent: Array<{ url: string; body: string }> = [];
@@ -73,6 +78,7 @@ function gate(
   const registry = new WorkspaceRegistry({
     dir,
     secret: SECRET,
+    maxWorkspaces: options.maxWorkspaces,
     createApp: (db, key) =>
       createWorkspaceApp(db, key, {
         allowedHosts: ALLOWED,
@@ -93,7 +99,7 @@ function gate(
     onSignOut: (email) => hub.drop(registry.keyFor(email)),
     allowedHosts: ALLOWED,
     secureCookies: false,
-    domain: 'minders.io',
+    domain: options.domain ?? 'minders.io',
     publicUrl: ORIGIN,
     live: options.live,
   });
@@ -194,7 +200,7 @@ describe('admin panel: access', () => {
     }
   });
 
-  it('with a session, the three tabs answer and show the email only in the header', async () => {
+  it('with a session, the three tabs answer and show the email only once', async () => {
     const g = gate();
     const cookie = await signIn(g);
     for (const path of ['/admin', '/admin/chaves', '/admin/banco']) {
@@ -210,8 +216,7 @@ describe('admin panel: access', () => {
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
     expect(body).toMatch(/<form[^>]*method="post"[^>]*action="\/auth\/logout"[^>]*>/);
-    expect(body).toContain('Sair da conta');
-    expect(body).toContain('Abrir demo');
+    expect(body).toMatch(/<button type="submit" class="m-admin__action m-admin__action--signout">\s*Sign out\s*<\/button>/);
   });
 
   it('a POST without the page origin is refused (CSRF)', async () => {
@@ -231,13 +236,13 @@ describe('admin panel: keys', () => {
     expect(saved.headers.get('location')).toBe('/admin/chaves?ok=chaves-salvas');
 
     const page = await html(await g.get('/admin/chaves', { cookie }));
-    expect(page).toContain('Atual: ••••3456');
+    expect(page).toContain('Current: ••••3456');
     expect(page).not.toContain(BRAZE_KEY);
     expect(page).toContain('value="" autocomplete="off"');
 
     const overview = await html(await g.get('/admin', { cookie }));
     expect(overview).not.toContain(BRAZE_KEY);
-    expect(overview).toContain('Enviar de verdade');
+    expect(overview).toContain('Send for real');
   });
 
   it('keys saved after a clear reach a workspace that was already open, with no reset in between', async () => {
@@ -269,7 +274,7 @@ describe('admin panel: keys', () => {
     expect(refused.headers.get('location')).toBe('/admin/chaves?erro=chaves');
 
     const page = await html(await g.get('/admin/chaves?erro=chaves', { cookie }));
-    expect(page).toContain('Atual: ••••3456');
+    expect(page).toContain('Current: ••••3456');
     expect(page).not.toContain('nova-chave-zz');
     expect(page).not.toContain(BRAZE_KEY);
   });
@@ -281,11 +286,11 @@ describe('admin panel: keys', () => {
     await g.post('/admin/chaves', { brazeApiKey: '', airbridgeAppName: 'demo_app' }, { cookie });
 
     const page = await html(await g.get('/admin/chaves', { cookie }));
-    expect(page).toContain('Atual: ••••3456');
+    expect(page).toContain('Current: ••••3456');
     expect(page).toContain('value="demo_app"');
   });
 
-  it('"Apagar todas as chaves" drops every key', async () => {
+  it('"Delete all keys" drops every key', async () => {
     const g = gate();
     const cookie = await signIn(g);
     await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
@@ -293,7 +298,7 @@ describe('admin panel: keys', () => {
     const cleared = await g.post('/admin/chaves/apagar', {}, { cookie });
     expect(cleared.headers.get('location')).toBe('/admin/chaves?ok=chaves-apagadas');
     const page = await html(await g.get('/admin/chaves', { cookie }));
-    expect(page).toContain('Nenhuma chave salva');
+    expect(page).toContain('No key saved');
   });
 });
 
@@ -365,7 +370,7 @@ describe('admin panel: database', () => {
     expect(existsSync(join(dir, `${key}.db`))).toBe(true);
   });
 
-  it('"Limpar bancos parados agora" reports how many idle workspaces were removed', async () => {
+  it('"Clean up idle databases now" reports how many idle workspaces were removed', async () => {
     const g = gate();
     const cookie = await signIn(g);
     g.registry.open(OTHER);
@@ -376,7 +381,7 @@ describe('admin panel: database', () => {
     const cleaned = await g.post('/admin/banco/limpar', {}, { cookie });
     expect(cleaned.headers.get('location')).toBe('/admin/banco?ok=limpos&n=1');
     const page = await html(await g.get('/admin/banco?ok=limpos&n=1', { cookie }));
-    expect(page).toContain('1 removidos.');
+    expect(page).toContain('1 removed.');
     expect(existsSync(join(dir, `${otherKey}.db`))).toBe(false);
   });
 });
@@ -395,7 +400,7 @@ describe('admin panel: ao vivo and guia', () => {
     const g = gate();
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin/ao-vivo', { cookie }));
-    expect(body).toContain('aria-current="page">Ao vivo</a>');
+    expect(body).toContain('aria-current="page">Live</a>');
     expect(body).toMatch(/<script src="\/static\/js\/live\.js"[^>]*defer/);
     expect(body).toContain('class="m-button m-button--ghost m-admin__live-pause"');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
@@ -403,11 +408,11 @@ describe('admin panel: ao vivo and guia', () => {
     expect(body.split(EMAIL).length - 1).toBe(1);
   });
 
-  it('the tabs follow the order: Visão geral, Ao vivo, Chaves, Banco, Guia', async () => {
+  it('the tabs follow the order: Overview, Live, Keys, Database, Guide', async () => {
     const g = gate();
     const cookie = await signIn(g);
     const body = await html(await g.get('/admin', { cookie }));
-    const order = ['Visão geral', 'Ao vivo', 'Chaves', 'Banco', 'Guia'].map((label) => body.indexOf(`>${label}</a>`));
+    const order = ['Overview', 'Live', 'Keys', 'Database', 'Guide'].map((label) => body.indexOf(`>${label}</a>`));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -417,7 +422,7 @@ describe('admin panel: ao vivo and guia', () => {
     const cookie = await signIn(g);
     g.hub.for(g.registry.keyFor(EMAIL)).tracker.track('pix_sent', PIX_TRANSFER);
     const body = await html(await g.get('/admin', { cookie }));
-    expect(body).toMatch(/Eventos recentes<\/h2>\s*<p class="m-admin__value">1<\/p>/);
+    expect(body).toMatch(/Recent events<\/h2>\s*<p class="m-admin__value">1<\/p>/);
   });
 
   it('a tracked event reaches the stream with its id, name, and the mode of each destination, and no email', async () => {
@@ -543,10 +548,10 @@ describe('admin panel: ao vivo and guia', () => {
     const cookie = await signIn(g);
     await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
     const body = await html(await g.get('/admin/guia', { cookie }));
-    expect(body).toContain('aria-current="page">Guia</a>');
+    expect(body).toContain('aria-current="page">Guide</a>');
     for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
-    expect(body).toContain(EVENT_LABEL_PT.pix_sent);
-    expect(body).not.toContain(TRACKING_PLAN.pix_sent.description);
+    expect(body).toContain(`<td>${TRACKING_PLAN.pix_sent.description}</td>`);
+    expect(body).toContain('<td>Transfer</td>');
     for (const label of ['Amplitude', 'Braze', 'AirBridge', 'Amplitude AI']) expect(body).toContain(label);
     expect(body).not.toContain(' style="');
     expect(body).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
@@ -559,7 +564,7 @@ describe('local test sign-in and sign-out', () => {
   it('the sign-in page shows the test button, not the Google link', async () => {
     const g = gate();
     const page = await html(await g.get('/auth/login'));
-    expect(page).toContain('Entrar (modo teste local)');
+    expect(page).toContain('Sign in (local test mode)');
     expect(page).not.toContain('/auth/start');
   });
 
@@ -641,5 +646,168 @@ describe('local test sign-in and sign-out', () => {
       expect(line).not.toContain(EMAIL);
       expect(line).not.toContain(BRAZE_KEY);
     }
+  });
+});
+
+/** Every Portuguese accented letter the old screens used. An English page has none of them. */
+const PORTUGUESE_LETTERS = /[ãõçáéíóúâêô]/i;
+
+describe('admin panel: English only, sidebar actions and intro', () => {
+  it('every admin tab and notice is in English', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    g.registry.open(EMAIL);
+    const paths = [
+      '/admin',
+      '/admin/ao-vivo',
+      '/admin/chaves',
+      '/admin/banco',
+      '/admin/guia',
+      '/admin/chaves?ok=chaves-salvas',
+      '/admin/chaves?ok=chaves-apagadas',
+      '/admin/chaves?erro=chaves',
+      '/admin/banco?ok=banco-recriado',
+      '/admin/banco?ok=banco-apagado',
+      '/admin/banco?ok=limpos&n=2',
+      '/admin/banco?erro=confirmar',
+    ];
+    for (const path of paths) {
+      const body = await html(await g.get(path, { cookie }));
+      expect(body, path).toContain('<html lang="en">');
+      expect(body, path).toContain('<title>Admin | Minders Pay</title>');
+      expect(body.replaceAll(EMAIL, ''), path).not.toMatch(PORTUGUESE_LETTERS);
+    }
+  });
+
+  it('the sign-in page and the full page are in English', async () => {
+    const g = gate({ maxWorkspaces: 1 });
+    for (const path of ['/auth/login', '/auth/login?erro=dominio']) {
+      const body = await html(await g.get(path));
+      expect(body, path).toContain('<html lang="en">');
+      expect(body, path).toContain('<title>Sign in | Minders Pay</title>');
+      expect(body, path).not.toMatch(PORTUGUESE_LETTERS);
+    }
+    g.registry.open(OTHER);
+    const full = await g.get('/', { cookie: await signIn(g) });
+    expect(full.status).toBe(503);
+    const body = await html(full);
+    expect(body).toContain('<html lang="en">');
+    expect(body).toContain('<title>Demo full | Minders Pay</title>');
+    expect(body).toContain('The demo is full');
+    expect(body).toContain('Too many people are testing right now. Try again later.');
+    expect(body).toContain('<svg class="m-logo"');
+    expect(body).not.toMatch(PORTUGUESE_LETTERS);
+  });
+
+  it('the live script shows English labels', async () => {
+    const g = gate();
+    const script = await html(await g.get('/static/js/live.js'));
+    for (const label of ["simulacao: 'Dry run'", "enviado: 'Sent'", "'Pause'", "'Resume'", "'en-US'"]) {
+      expect(script, label).toContain(label);
+    }
+    expect(script).not.toMatch(PORTUGUESE_LETTERS);
+  });
+
+  it('shows the three key statuses in English', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const empty = await html(await g.get('/admin', { cookie }));
+    expect(empty).toMatch(/m-admin__pill--sem_chave">No key</);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY }, { cookie });
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--simulacao">Dry run</);
+    await g.post('/admin/chaves', { brazeApiKey: BRAZE_KEY, enviarDeVerdade: 'on' }, { cookie });
+    expect(await html(await g.get('/admin', { cookie }))).toMatch(/m-admin__pill--ativo">Active</);
+  });
+
+  it('"Open demo" is a link to the demo that opens in a new tab', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    const link = /<a [^>]*m-admin__action--demo[^>]*>/.exec(body)?.[0] ?? '';
+    expect(link).toContain('class="m-admin__action m-admin__action--demo"');
+    expect(link).toContain('href="/"');
+    expect(link).toContain('target="_blank"');
+    expect(link).toContain('rel="noopener noreferrer"');
+    expect(link).toContain('aria-label="Open demo (opens in a new tab)"');
+    expect(body).toContain('Open demo ↗');
+  });
+
+  it('the actions block holds the demo link, the email and a sign-out form, under the tabs', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    const block = /<div class="m-admin__actions">[\s\S]*?<\/form>/.exec(body)?.[0] ?? '';
+    expect(block).toContain('m-admin__action--demo');
+    expect(block).toContain(EMAIL);
+    expect(block).toMatch(/<form method="post" action="\/auth\/logout">\s*<button type="submit" class="m-admin__action m-admin__action--signout">/);
+    expect(body.indexOf('</nav>')).toBeLessThan(body.indexOf('m-admin__actions'));
+    expect(body).toContain('<svg class="m-logo"');
+    expect(body).toContain('<span class="m-admin__brand-tag">Admin</span>');
+    expect(body).not.toContain('m-admin__header');
+    expect(body).not.toContain(' style="');
+  });
+
+  it('the overview starts with the "Your demo" panel, linking to Keys and Live', async () => {
+    const g = gate();
+    const cookie = await signIn(g);
+    const body = await html(await g.get('/admin', { cookie }));
+    const intro = /<section class="m-admin__panel">[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
+    expect(intro).toContain('Your demo');
+    const text = intro.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    expect(text).toContain(
+      'This panel controls your own copy of the Minders Pay demo. 1) Paste your Amplitude, Braze or AirBridge keys in Keys. 2) Click Open demo and do something, like a Pix. 3) Watch the event arrive in Live.',
+    );
+    expect(intro).toContain('<a href="/admin/chaves">Keys</a>');
+    expect(intro).toContain('<a href="/admin/ao-vivo">Live</a>');
+    expect(body.indexOf('Your demo')).toBeLessThan(body.indexOf('m-admin__grid'));
+  });
+});
+
+describe('sign-in screen', () => {
+  it('shows the logo, the explanation, the three steps and the footnote, with the configured domain', async () => {
+    const g = gate({ domain: 'example.org' });
+    const body = await html(await g.get('/auth/login'));
+    const text = body.replace(/<[^>]+>/g, '\n');
+    expect(body).toContain('<svg class="m-logo"');
+    expect(text).toContain('MINDERS PAY · INTERNAL DEMO');
+    expect(body).toMatch(/<h1 class="m-auth__title">Test Amplitude, Braze and AirBridge<\/h1>/);
+    expect(text).toContain(
+      'This is a demo for Amplitude, Braze and AirBridge. Minders Pay is a pretend digital bank: every screen, click, Pix and card action creates a real tracking event, so you can watch it arrive in your tools.',
+    );
+    expect(text).toContain('How it works');
+    expect(text).toContain('Sign in with your @example.org Google account.');
+    expect(text).toContain('Paste your tool keys in the admin panel. They stay in server memory only.');
+    expect(text).toContain('Open the demo, make a Pix and watch the event on the Live tab.');
+    expect(text).toContain(
+      'Only @example.org accounts. Your demo data is private to you and is deleted automatically after a few days without use.',
+    );
+    expect(body).not.toContain('minders.io');
+  });
+
+  it('has its own stylesheet, no inline code, and does not reuse the customer picker styles', async () => {
+    const g = gate();
+    const body = await html(await g.get('/auth/login'));
+    expect(body).toContain('href="/static/styles/auth.css"');
+    expect(body).toContain('class="m-auth__card"');
+    expect(body).not.toContain('m-login');
+    expect(body).not.toContain(' style="');
+    expect(body).not.toContain('<script');
+    expect((await g.get('/static/styles/auth.css')).status).toBe(200);
+  });
+
+  it('shows the local test button in dev mode', async () => {
+    const g = gate();
+    const body = await html(await g.get('/auth/login'));
+    expect(body).toMatch(/<form method="post" action="\/auth\/dev">/);
+    expect(body).toContain('Sign in (local test mode)');
+    expect(body).not.toContain('Sign in with Google');
+  });
+
+  it('shows the refused notice above the button only after a refused sign-in', async () => {
+    const g = gate({ domain: 'example.org' });
+    const refused = await html(await g.get('/auth/login?erro=dominio'));
+    expect(refused).toMatch(/<p class="m-auth__notice" role="alert">Use your @example\.org account\.<\/p>/);
+    expect(refused.indexOf('m-auth__notice')).toBeLessThan(refused.indexOf('m-auth__button'));
+    expect(await html(await g.get('/auth/login'))).not.toContain('m-auth__notice');
   });
 });

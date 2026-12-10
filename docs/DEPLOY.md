@@ -85,7 +85,7 @@ Create or pick a Google Cloud project that belongs to the minders.io organizatio
 
 1. Open `https://demo-pay.minders.io` in a browser.
 2. Click the sign-in button and sign in with a `@minders.io` Google account.
-3. You land on the admin panel (`/admin`). From there, **Abrir demo** opens the app. A Google account from another domain is refused.
+3. You land on the admin panel (`/admin`). From there, **Open demo** opens the app. A Google account from another domain is refused.
 4. To invite an analyst, send them the address. Any `@minders.io` Google account can sign in.
 
 ## (f) Everyday commands

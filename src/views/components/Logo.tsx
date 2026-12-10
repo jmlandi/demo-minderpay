@@ -2,7 +2,7 @@
  * What it is: the Minders anagram (the "m" with the dot) as inline SVG.
  * Why it exists: inline SVG inherits the text color (`fill: currentColor`), so the same logo
  *   works on light and dark backgrounds. We read the official file once, so the drawing isn't duplicated.
- * Used by: the Header component.
+ * Used by: the Header component, the admin sidebar (admin/AdminPages.tsx) and the sign-in pages (auth/AuthPage.tsx).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

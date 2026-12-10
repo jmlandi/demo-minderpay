@@ -45,15 +45,15 @@ function parseLastEventId(value: string | undefined): number {
 
 /** Fixed messages for ?ok= and ?erro=. The page never prints a value from the URL. */
 const OK_MESSAGES = new Map<string, string>([
-  ['chaves-salvas', 'Chaves salvas.'],
-  ['chaves-apagadas', 'Todas as chaves foram apagadas.'],
-  ['banco-recriado', 'Banco recriado com os dados de demonstração.'],
-  ['banco-apagado', 'Banco apagado. A próxima visita cria a demo de novo.'],
-  ['limpos', 'Limpeza feita.'],
+  ['chaves-salvas', 'Keys saved.'],
+  ['chaves-apagadas', 'All keys were deleted.'],
+  ['banco-recriado', 'Database reset with the demo data.'],
+  ['banco-apagado', 'Database deleted. Your next visit creates the demo again.'],
+  ['limpos', 'Cleanup done.'],
 ]);
 const ERROR_MESSAGES = new Map<string, string>([
-  ['chaves', 'Alguma chave ou endereço não é válido. Nada foi trocado: as chaves antigas foram mantidas.'],
-  ['confirmar', 'Para apagar o banco, marque a confirmação.'],
+  ['chaves', 'A key or address is not valid. Nothing changed: your old keys were kept.'],
+  ['confirmar', 'To delete the database, check the confirmation box.'],
 ]);
 
 /** The /admin routes. Every route needs a signed-in user; otherwise the browser goes to the sign-in page. */
@@ -73,7 +73,7 @@ export function createAdminRoutes({ service, currentEmail, dailyLimit, live = {}
     const ok = c.req.query('ok') ?? '';
     const removed = Number(c.req.query('n'));
     const message =
-      ok === 'limpos' && Number.isSafeInteger(removed) ? `${removed} removidos.` : OK_MESSAGES.get(ok);
+      ok === 'limpos' && Number.isSafeInteger(removed) ? `${removed} removed.` : OK_MESSAGES.get(ok);
     const error = ERROR_MESSAGES.get(c.req.query('erro') ?? '');
     return c.html(
       <AdminLayout tab={tab} email={email} message={message} error={error}>

@@ -166,7 +166,7 @@ describe('gate: no session', () => {
   it('shows the sign-in screen with one button', async () => {
     const gate = setup();
     const html = await (await gate.get('/auth/login')).text();
-    expect(html).toContain('Entrar com Google');
+    expect(html).toContain('Sign in with Google');
     expect(html).toContain('href="/auth/start"');
     expect(html).not.toContain(MARIA);
   });
@@ -174,7 +174,7 @@ describe('gate: no session', () => {
   it('shows the domain hint after a refused sign-in', async () => {
     const gate = setup();
     const html = await (await gate.get('/auth/login?erro=dominio')).text();
-    expect(html).toContain('Use sua conta @minders.io');
+    expect(html).toContain('Use your @minders.io account.');
   });
 
   it('serves the stylesheets to the sign-in screen', async () => {
@@ -417,6 +417,6 @@ describe('gate: cookies and workspace cap', () => {
     const second = gate.sessions.create('bia@minders.io');
     const refused = await gate.get('/entrar', { headers: { cookie: `mp_auth=${second}`, accept: 'text/html' } });
     expect(refused.status).toBe(503);
-    expect(await refused.text()).toContain('A demo está cheia agora. Tente de novo mais tarde.');
+    expect(await refused.text()).toContain('Too many people are testing right now. Try again later.');
   });
 });

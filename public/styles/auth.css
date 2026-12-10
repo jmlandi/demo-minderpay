@@ -1,0 +1,106 @@
+/*
+ * What it is: the look of the sign-in gate (/auth/login and the "demo is full" page): a dark page with one centred card.
+ * Why it exists: these pages are the first thing an analyst sees. No inline styles and no scripts (strict CSP).
+ * Used by: auth/AuthPage.tsx (linked after the shared stylesheets).
+ */
+
+.m-auth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  margin: 0;
+  padding: var(--m-space-4);
+  background: var(--m-black);
+  color: var(--m-white);
+  font-family: var(--m-font-text);
+  line-height: 1.5;
+}
+
+/* Auto margins centre the card on tall screens and keep its top reachable on short ones. */
+.m-auth__card {
+  display: grid;
+  gap: var(--m-space-4);
+  width: 100%;
+  max-width: 440px;
+  margin: auto 0;
+  padding: var(--m-space-6);
+  /* Same surface and border as the admin cards. */
+  background: color-mix(in srgb, var(--m-white) 6%, var(--m-black));
+  border: 1px solid color-mix(in srgb, var(--m-white) 16%, var(--m-black));
+  border-radius: var(--m-radius-card);
+}
+
+.m-auth__brand {
+  display: grid;
+  gap: var(--m-space-3);
+}
+
+.m-auth__brand .m-logo {
+  width: auto;
+  height: 40px;
+}
+
+.m-auth__eyebrow {
+  margin: 0;
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.m-auth__title {
+  font-family: var(--m-font-display);
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.m-auth__text {
+  margin: 0;
+  opacity: 0.85;
+}
+
+.m-auth__subtitle {
+  font-family: var(--m-font-display);
+  font-size: 1rem;
+}
+
+.m-auth__steps {
+  display: grid;
+  gap: var(--m-space-2);
+  margin: calc(-1 * var(--m-space-2)) 0 0;
+  padding-left: 20px;
+  opacity: 0.85;
+}
+
+.m-auth__notice {
+  margin: 0;
+  padding: var(--m-space-3) var(--m-space-4);
+  background: var(--m-coral);
+  color: var(--m-black);
+  border-radius: 12px;
+}
+
+.m-auth__button {
+  background: var(--m-white);
+  color: var(--m-black);
+  border-color: var(--m-white);
+  font-weight: 700;
+}
+
+.m-auth :focus-visible {
+  outline-color: var(--m-lavender);
+}
+
+.m-auth__footnote {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.65;
+}
+
+@media (max-width: 479px) {
+  .m-auth__card {
+    padding: var(--m-space-5);
+  }
+}
