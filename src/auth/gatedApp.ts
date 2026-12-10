@@ -57,6 +57,8 @@ export function createGatedApp(options: GatedAppOptions): Hono {
   app.use('*', hostGuard(options.allowedHosts));
   app.use('*', securityHeaders());
   app.use('*', secureCookiesMiddleware(options.secureCookies));
+  // Health check for the VM and Caddy: plain "ok", no data, no sign-in. Answered before the CSRF check and the sign-in gate.
+  app.get('/healthz', (c) => c.text('ok'));
   // Every unsafe request must come from our own site: a form on another site cannot sign anyone out or change data.
   app.use('*', csrf({ origin: new URL(options.publicUrl).origin }));
 

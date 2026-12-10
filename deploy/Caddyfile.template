@@ -1,0 +1,9 @@
+# What it is: Caddy site block for the MinderPay demo. The placeholder __DOMAIN__ is replaced by deploy/setup.sh.
+# Why it exists: Caddy gets the HTTPS certificate on its own and forwards requests to the app on 127.0.0.1:3000.
+# Used by: deploy/setup.sh (writes /etc/caddy/Caddyfile).
+# No "encode" (compression) and no "flush_interval": Caddy streams text/event-stream (the "Ao vivo" feed) without buffering.
+
+__DOMAIN__ {
+	reverse_proxy 127.0.0.1:3000
+	header -Server
+}
