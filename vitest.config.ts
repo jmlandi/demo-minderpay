@@ -28,11 +28,12 @@ export default defineConfig({
       // Floors, not goals: the baseline measured on 2026-12-10, rounded down, so CI fails when
       // coverage drops. Raise them as tests are added; the target is 90 for each (decision 135).
       // Baseline (264 tests): lines 94.42, branches 80.98, functions 94.00, statements 92.80.
+      // Branch push (432 tests): lines 97.80, branches 90.08, functions 97.48, statements 97.13.
       thresholds: {
-        lines: 94,
-        branches: 80,
-        functions: 94,
-        statements: 92,
+        lines: 97,
+        branches: 90,
+        functions: 97,
+        statements: 97,
       },
     },
   },
