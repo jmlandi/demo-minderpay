@@ -2,11 +2,13 @@
  * What it is: loads quotes from the public DummyJSON quotes API (no key, no user data sent).
  * Why it exists: the live mode of the welcome page. Only the quote text and author are read; everything else is ignored.
  *   Docs: https://dummyjson.com/docs/quotes
+ *   Quotes written in Title Case are dropped, not rewritten (see quoteText.ts): about half of the API's quotes are.
  * Used by: quotes/createQuoteSource.ts (mode `live`).
  */
 import { z } from 'zod';
 import type { IQuoteSource } from './IQuoteSource.ts';
 import type { Quote } from './Quote.ts';
+import { looksTitleCased } from './quoteText.ts';
 
 const QUOTES_URL = 'https://dummyjson.com/quotes?limit=0';
 const MAX_TEXT = 140;
@@ -38,7 +40,7 @@ export class DummyJsonQuoteSource implements IQuoteSource {
     const quotes = body.quotes.flatMap(({ quote, author }) => {
       const text = quote.trim();
       const by = author.trim();
-      const fits = text.length >= 1 && text.length <= MAX_TEXT && by.length >= 1 && by.length <= MAX_AUTHOR;
+      const fits = text.length >= 1 && text.length <= MAX_TEXT && by.length >= 1 && by.length <= MAX_AUTHOR && !looksTitleCased(text);
       return fits ? [{ text, author: by }] : [];
     });
     if (quotes.length === 0) throw new Error('Quote API returned no usable quotes');
