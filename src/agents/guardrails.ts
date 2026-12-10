@@ -4,13 +4,26 @@
  * Used by: BalanceSummaryAgent and StatementChatAgent.
  */
 
-/** Rejects the promise if it takes longer than `ms` milliseconds. */
-export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+/** Runs a task with a deadline: after `ms` milliseconds its signal is aborted and the result is a timeout error. */
+export async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const deadline = new AbortController();
+  const timedOut = new Error(`Timed out (${ms} ms)`);
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out (${ms} ms)`)), ms);
+    timer = setTimeout(() => {
+      deadline.abort(timedOut);
+      // Rejects one tick later, so the cancelled call is noted in the recorder before the turn is reported.
+      setImmediate(() => reject(timedOut));
+    }, ms);
   });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  try {
+    return await Promise.race([run(deadline.signal), timeout]);
+  } catch (error) {
+    // A cancelled call fails with its own abort error; for the caller it is still a timeout.
+    throw deadline.signal.aborted ? timedOut : error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

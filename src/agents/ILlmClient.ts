@@ -21,6 +21,8 @@ export interface SummaryRequest {
   locale: Locale;
   /** Optional: where the LLM client notes its model and tool calls for telemetry. */
   recorder?: AgentTurnRecorder;
+  /** Aborted when the agent's deadline passes: the LLM client must stop calling the model. */
+  signal?: AbortSignal;
 }
 
 export interface ILlmClient {

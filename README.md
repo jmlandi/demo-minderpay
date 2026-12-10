@@ -41,6 +41,7 @@ The values are validated on startup (`src/config/env.ts`), so a wrong value stop
 | Variable | Default | Accepted values | What it does |
 |---|---|---|---|
 | `PORT` | `3000` | Positive integer | HTTP port of the local server. Change it to run two instances side by side. |
+| `HOST` | `127.0.0.1` | An IP address or host name | Who can reach the app. `127.0.0.1`: this computer only. `0.0.0.0`: **exposes it to your whole network**, where anyone can move demo money, read statements and use your LLM key, because the API has no sign-in. |
 | `DATABASE_PATH` | `./data/app.db` | Any file path | SQLite database file. Created automatically (folder included) the first time it's opened. |
 | `AGENT_MODE` | `mock` | `mock` \| `llm` | `mock`: the agents answer with templates (no API key, no cost). `llm`: the agents use an LLM with tool use (Claude, OpenAI, or both). |
 | `ANTHROPIC_API_KEY` | *(empty)* | Your Anthropic API key | Only used with `AGENT_MODE=llm`. Without it (and without `OPENAI_API_KEY`), the app warns on the console and stays in `mock`. |
