@@ -169,6 +169,10 @@ export const ptBR = {
     helpful: 'Útil',
     notHelpful: 'Não ajudou',
     dataNotice: 'Esta conversa é enviada ao Amplitude Agent Analytics para análise. Não digite dados pessoais.',
+    busyNotice: 'Ainda estou respondendo sua pergunta anterior. Aguarde um instante.',
+    thinking: 'Pensando…',
+    pendingStatus: 'O agente está lendo seu extrato…',
+    pendingSlow: 'Ainda calculando, quase lá…',
     suggestions: {
       PF: ['Quanto gastei com transporte este mês?', 'Qual foi meu maior gasto nos últimos 30 dias?', 'Quanto paguei ao Uber?'],
       PJ: ['Quanto recebi em vendas este mês?', 'Quanto paguei de taxas nos últimos 30 dias?', 'Qual foi minha maior venda?'],

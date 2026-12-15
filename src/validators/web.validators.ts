@@ -107,6 +107,8 @@ export const statementQuerySchema = z.object({
   tab: z.enum(['list', 'chat']).catch('list'),
   direction: z.enum(['all', ...TRANSACTION_DIRECTIONS]).catch('all'),
   page: z.coerce.number().int().min(1).catch(1),
+  /** 1 after a question was refused because the previous one is still running. */
+  busy: z.literal('1').optional().catch(undefined),
 });
 
 export const pixSendFormSchema = z.object({

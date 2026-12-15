@@ -424,7 +424,8 @@ code { font-family: var(--m-font-mono); background: var(--m-surface); padding: 2
 /* ===================== Agent ===================== */
 .m-agent__question { margin: 0; font-size: 13px; opacity: 0.75; }
 .m-agent__summary { margin: 0; font-size: 16px; line-height: 1.6; }
-.m-figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--m-space-3); }
+/* minmax(0, …): a wide amount may not push a column past the screen (it caused a sideways scroll at 390px). */
+.m-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--m-space-3); }
 .m-figure {
   display: grid;
   gap: var(--m-space-2);
@@ -539,6 +540,7 @@ code { font-family: var(--m-font-mono); background: var(--m-surface); padding: 2
   cursor: pointer;
 }
 .m-chat__suggestion:hover { background: var(--m-lavender-dark); color: var(--m-white); }
+.m-chat__suggestion:disabled { opacity: 0.5; cursor: not-allowed; background: transparent; color: var(--m-lavender-dark); }
 .m-chat__input { resize: vertical; min-height: 64px; }
 .m-chat__notice { margin: 0; font-size: 12px; color: var(--m-black-soft); }
 /* Thumbs under an answer: 44px targets; the chosen one is filled. */
@@ -547,3 +549,49 @@ code { font-family: var(--m-font-mono); background: var(--m-surface); padding: 2
 .m-chat__vote:hover { border-color: var(--m-black); }
 .m-chat__vote[aria-pressed='true'] { background: var(--m-lavender-dark); border-color: var(--m-lavender-dark); }
 .m-chat__footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--m-space-3); }
+
+/* ===================== Agent: waiting for the answer (public/js/agent.js) ===================== */
+/* display: grid / flex above would win over the hidden attribute, so the hidden parts say it again. */
+.m-chat[hidden], .m-chat__message[hidden], [data-agent-pending][hidden], [data-agent-intro][hidden], [data-agent-answer][hidden] { display: none; }
+.m-chat__pending .m-chat__text { display: flex; align-items: center; gap: var(--m-space-3); }
+.m-chat__dots { display: inline-flex; align-items: center; gap: var(--m-space-1); }
+.m-chat__dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--m-radius-pill);
+  background: var(--m-lavender-dark);
+  animation: m-dot 1.2s ease-in-out infinite;
+}
+.m-chat__dots span:nth-child(2) { animation-delay: 0.15s; }
+.m-chat__dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes m-dot {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-4px); }
+}
+/* Three lines where the answer will be; the shine runs across them. */
+.m-skeleton { display: grid; gap: var(--m-space-3); }
+.m-skeleton__line {
+  display: block;
+  height: 14px;
+  border-radius: var(--m-radius-pill);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--m-white) 15%, transparent) 25%,
+    color-mix(in srgb, var(--m-white) 35%, transparent) 50%,
+    color-mix(in srgb, var(--m-white) 15%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: m-shimmer 1.2s linear infinite;
+}
+.m-skeleton__line:nth-child(2) { width: 85%; }
+.m-skeleton__line:nth-child(3) { width: 60%; }
+@keyframes m-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+/* Links and buttons that wait while the agent works. */
+.is-locked { opacity: 0.5; pointer-events: none; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .m-chat__dots span, .m-skeleton__line { animation: none; }
+  .m-chat__dots span { opacity: 0.6; }
+}

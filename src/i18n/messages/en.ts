@@ -156,6 +156,10 @@ export const en: Messages = {
     helpful: 'Helpful',
     notHelpful: 'Not helpful',
     dataNotice: "This chat is sent to Amplitude Agent Analytics for analysis. Don't type personal data.",
+    busyNotice: 'Still answering your previous question. One moment.',
+    thinking: 'Thinking…',
+    pendingStatus: 'The agent is reading your statement…',
+    pendingSlow: 'Still working, almost there…',
     suggestions: {
       PF: [
         'How much did I spend on transport this month?',

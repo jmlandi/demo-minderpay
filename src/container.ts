@@ -5,6 +5,7 @@
  *   Assembly order: repositories → services → controllers. No injection framework: just `new`.
  * Used by: server.ts and the integration tests.
  */
+import { AgentRunGuard } from './agents/AgentRunGuard.ts';
 import { BalanceSummaryAgent } from './agents/BalanceSummaryAgent.ts';
 import {
   type AgentConfig,
@@ -166,6 +167,9 @@ export function createContainer({
     telemetry,
   );
 
+  // One agent run per account and kind at a time. The container is one workspace, so the guard is too.
+  const agentRunGuard = new AgentRunGuard();
+
   // Welcome page quotes: the live source, with the local list as the fallback.
   const quotes = new QuoteService(quoteSource, new LocalQuoteSource());
 
@@ -173,6 +177,8 @@ export function createContainer({
   return {
     /** Used by app.ts to record page views. */
     analytics,
+    /** Lets one chat answer and one summary per account run at a time. */
+    agentRunGuard,
     services: {
       customers: customerService,
       accounts: accountService,
@@ -205,11 +211,11 @@ export function createContainer({
       session: new SessionWebController(customerService, accountService, analytics),
       events: new EventWebController(analytics),
       home: new HomeWebController(transactionService),
-      statement: new StatementWebController(transactionService, statementChatAgent),
+      statement: new StatementWebController(transactionService, statementChatAgent, agentRunGuard),
       pix: new PixWebController(pixService, pixKeyService, transactionService),
       charges: new ChargeWebController(chargeService),
       cards: new CardWebController(cardService),
-      agent: new AgentWebController(balanceSummaryAgent),
+      agent: new AgentWebController(balanceSummaryAgent, agentRunGuard),
       welcome: new WelcomeWebController(quotes),
     },
   };
