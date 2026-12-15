@@ -10,6 +10,7 @@
 import type { AmplitudeAI, Session } from '@amplitude/ai';
 import { BALANCE_SUMMARY_PROMPT_VERSION, STATEMENT_CHAT_PROMPT_VERSION } from '../agents/prompts/versions.ts';
 import type { AgentFeedback, AgentName, AgentTurn, IAgentTelemetry } from './AgentTelemetry.ts';
+import type { ProductSessions } from './ProductSessions.ts';
 
 /** Where the app runs, as shown in Agent Analytics. */
 export type AgentEnvironment = 'production' | 'local';
@@ -32,6 +33,7 @@ export class AmplitudeAgentTelemetry implements IAgentTelemetry {
   constructor(
     private readonly ai: AmplitudeAI,
     private readonly environment: AgentEnvironment = 'local',
+    private readonly sessions?: ProductSessions,
   ) {}
 
   /**
@@ -74,8 +76,18 @@ export class AmplitudeAgentTelemetry implements IAgentTelemetry {
     this.send();
   }
 
+  /**
+   * With `sessions`, every event of the agent carries the account's product session as the top-level `session_id`
+   * (browserSessionId, as text). No deviceId is given on purpose: with both, the SDK would add a made-up
+   * "[Amplitude] Session Replay ID". The agent conversation (`[Agent] Session ID`) stays inside that product session.
+   */
   private agentFor(agentName: AgentName, accountId: string) {
-    return this.ai.agent(agentName, { userId: accountId, env: this.environment, ...AGENT_PROFILES[agentName] });
+    return this.ai.agent(agentName, {
+      userId: accountId,
+      env: this.environment,
+      ...(this.sessions ? { browserSessionId: String(this.sessions.touch(accountId)) } : {}),
+      ...AGENT_PROFILES[agentName],
+    });
   }
 
   /** Sends the events now. The return value is the SDK's flush handle; nobody waits for it. */

@@ -37,6 +37,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { AmplitudeAgentTelemetry } from '../../../src/analytics/AmplitudeAgentTelemetry.ts';
 import { type AgentTurn, AgentTurnRecorder } from '../../../src/analytics/AgentTelemetry.ts';
 import { type AmplitudeEventSink, AmplitudeTracker } from '../../../src/analytics/AmplitudeTracker.ts';
+import { ConsoleTracker } from '../../../src/analytics/ConsoleTracker.ts';
+import { ProductSessions } from '../../../src/analytics/ProductSessions.ts';
+
+const NOW = 1_800_000_000_000;
+const MINUTE = 60_000;
+const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 
 class RecordingSink implements AmplitudeEventSink {
   readonly events: Record<string, unknown>[] = [];
@@ -48,12 +54,13 @@ class RecordingSink implements AmplitudeEventSink {
 describe('AmplitudeTracker (product events)', () => {
   it('uses the account id as user id and keeps the properties', () => {
     const sink = new RecordingSink();
-    new AmplitudeTracker(sink).track('pix_sent', { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500, source: 'api' });
+    new AmplitudeTracker(sink, new ProductSessions(() => NOW)).track('pix_sent', { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500, source: 'api' });
 
     expect(sink.events).toEqual([
       {
         event_type: 'pix_sent',
         user_id: '11111111-1111-4111-8111-111111111111',
+        session_id: NOW,
         event_properties: { accountId: '11111111-1111-4111-8111-111111111111', amountCents: 1500, source: 'api' },
       },
     ]);
@@ -61,10 +68,88 @@ describe('AmplitudeTracker (product events)', () => {
 
   it('groups events with no account under the server device', () => {
     const sink = new RecordingSink();
-    new AmplitudeTracker(sink).track('agent_summary_requested', { period: '7d' });
+    new AmplitudeTracker(sink, new ProductSessions(() => NOW)).track('agent_summary_requested', { period: '7d' });
 
     expect(sink.events[0]).toMatchObject({ event_type: 'agent_summary_requested', device_id: 'minders-pay-server' });
     expect(sink.events[0]).not.toHaveProperty('user_id');
+  });
+
+  it('session_id is sent for account events', () => {
+    const sink = new RecordingSink();
+    const tracker = new AmplitudeTracker(sink, new ProductSessions(() => NOW));
+    tracker.track('pix_sent', { accountId: ACCOUNT, amountCents: 1, source: 'api' });
+    tracker.track('page_viewed', { accountId: ACCOUNT, screen: 'home', locale: 'pt-BR' });
+
+    expect(sink.events.map((event) => event.session_id)).toEqual([NOW, NOW]);
+  });
+
+  it('there is none for events with no account', () => {
+    const sink = new RecordingSink();
+    new AmplitudeTracker(sink, new ProductSessions(() => NOW)).track('agent_summary_requested', { period: '7d' });
+
+    expect(sink.events[0]).not.toHaveProperty('session_id');
+  });
+
+  it('`signed_in` starts a new id even within 30 min', () => {
+    let time = NOW;
+    const sink = new RecordingSink();
+    const tracker = new AmplitudeTracker(sink, new ProductSessions(() => time));
+    tracker.track('page_viewed', { accountId: ACCOUNT, screen: 'home', locale: 'pt-BR' });
+    time += 5 * MINUTE;
+    tracker.track('signed_in', { accountId: ACCOUNT });
+    time += MINUTE;
+    tracker.track('page_viewed', { accountId: ACCOUNT, screen: 'home', locale: 'pt-BR' });
+
+    expect(sink.events.map((event) => event.session_id)).toEqual([NOW, NOW + 5 * MINUTE, NOW + 5 * MINUTE]);
+  });
+
+  it('`signed_out` carries the current id, then the next event has a new id', () => {
+    let time = NOW;
+    const sink = new RecordingSink();
+    const tracker = new AmplitudeTracker(sink, new ProductSessions(() => time));
+    tracker.track('signed_in', { accountId: ACCOUNT });
+    time += MINUTE;
+    tracker.track('signed_out', { accountId: ACCOUNT });
+    time += MINUTE;
+    tracker.track('page_viewed', { accountId: ACCOUNT, screen: 'home', locale: 'pt-BR' });
+
+    expect(sink.events.map((event) => event.session_id)).toEqual([NOW, NOW, NOW + 2 * MINUTE]);
+  });
+
+  it('event_properties never contain session_id', () => {
+    const sink = new RecordingSink();
+    new AmplitudeTracker(sink, new ProductSessions(() => NOW)).track('pix_sent', { accountId: ACCOUNT, amountCents: 1, source: 'api' });
+
+    expect(sink.events[0]?.event_properties).not.toHaveProperty('session_id');
+  });
+});
+
+describe('ConsoleTracker (dry run) sessions', () => {
+  it('prints session_id with sessions', () => {
+    let time = NOW;
+    const lines: string[] = [];
+    const tracker = new ConsoleTracker((line) => lines.push(line), new ProductSessions(() => time));
+    tracker.track('signed_in', { accountId: ACCOUNT });
+    time += MINUTE;
+    tracker.track('signed_out', { accountId: ACCOUNT });
+    time += MINUTE;
+    tracker.track('page_viewed', { accountId: ACCOUNT, screen: 'home', locale: 'pt-BR' });
+    tracker.track('agent_summary_requested', { period: '7d' });
+
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.map((line) => line.session_id)).toEqual([NOW, NOW, NOW + 2 * MINUTE, undefined]);
+    expect(parsed[0]?.properties).not.toHaveProperty('session_id');
+  });
+
+  it('the line is byte-for-byte unchanged without them', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-15T10:00:00.000Z') });
+    const lines: string[] = [];
+    new ConsoleTracker((line) => lines.push(line)).track('pix_sent', { accountId: ACCOUNT, amountCents: 1500, source: 'api' });
+    vi.useRealTimers();
+
+    expect(lines).toEqual([
+      `{"type":"analytics","event":"pix_sent","properties":{"accountId":"${ACCOUNT}","amountCents":1500,"source":"api"},"timestamp":"2026-12-15T10:00:00.000Z"}`,
+    ]);
   });
 });
 
@@ -341,5 +426,38 @@ describe('AmplitudeAgentTelemetry (feedback and session end)', () => {
     expect(end).toMatchObject({ user_id: feedback.accountId });
     expect(end?.event_properties).toMatchObject({ [PROP_SESSION_ID]: 'conv-1' });
     expect(flush).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AmplitudeAgentTelemetry (product session)', () => {
+  const feedback = { agentName: 'statement-chat', accountId: ACCOUNT, sessionId: 'conv-1', messageId: 'reply-1' } as const;
+
+  it('with sessions, the agent events carry top-level `session_id` equal to `sessions.touch(accountId)`', () => {
+    const ai = fullAi();
+    const sessions = new ProductSessions(() => NOW);
+    const telemetry = new AmplitudeAgentTelemetry(ai, 'local', sessions);
+    telemetry.recordTurn(turn({ recorder: twoRoundRecorder() }));
+    telemetry.recordFeedback({ ...feedback, value: 'up' });
+    telemetry.endSession('statement-chat', ACCOUNT, 'conv-1');
+
+    const all = [EVENT_USER_MESSAGE, EVENT_TOOL_CALL, EVENT_AI_RESPONSE, EVENT_SCORE, EVENT_SESSION_END].flatMap((name) => ai.getEvents(name));
+    expect(all.length).toBeGreaterThanOrEqual(5);
+    for (const event of all) expect((event as { session_id?: number }).session_id).toBe(sessions.touch(ACCOUNT));
+    expect(sessions.touch(ACCOUNT)).toBe(NOW);
+  });
+
+  it('they have NO "[Amplitude] Session Replay ID" property', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai, 'local', new ProductSessions(() => NOW)).recordTurn(turn({ recorder: twoRoundRecorder() }));
+
+    expect(JSON.stringify(ai.events)).not.toContain('Session Replay ID');
+  });
+
+  it('without sessions, there is no session_id', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ recorder: twoRoundRecorder() }));
+
+    expect(ai.events.length).toBeGreaterThan(0);
+    for (const event of ai.events) expect(event).not.toHaveProperty('session_id');
   });
 });

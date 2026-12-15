@@ -18,6 +18,7 @@ import { BrazeTracker } from './BrazeTracker.ts';
 import { ConsoleTracker } from './ConsoleTracker.ts';
 import { GovernedTracker, type AnalyticsObserver } from './GovernedTracker.ts';
 import type { IAnalyticsDestination, IAnalyticsTracker } from './IAnalyticsTracker.ts';
+import { ProductSessions } from './ProductSessions.ts';
 import type { HttpPost } from './httpPost.ts';
 
 export interface AnalyticsOptions {
@@ -100,9 +101,11 @@ export function createAnalyticsWiring({
   // An empty key makes the tracker a dry run, so DRY_RUN=true hides the keys from it.
   const brazeTracker = new BrazeTracker({ ...braze, apiKey: live ? braze.apiKey : '', post, log, debug });
   const airbridgeTracker = new AirBridgeTracker({ ...airbridge, apiToken: live ? airbridge.apiToken : '', post, log, debug });
+  // One set of product sessions per wiring: product events and agent events of an account share one session_id.
+  const sessions = new ProductSessions();
   const amplitudeTracker: IAnalyticsDestination = amplitudeLive
-    ? new AmplitudeTracker(amplitudeClient)
-    : new ConsoleTracker(log);
+    ? new AmplitudeTracker(amplitudeClient, sessions)
+    : new ConsoleTracker(log, sessions);
 
   return {
     // Every event is checked against the tracking plan, then routed by DESTINATION_ROUTES (trackingPlan.ts).
@@ -113,7 +116,7 @@ export function createAnalyticsWiring({
     ),
     // Not live: the SDK prints the agent events instead of sending them.
     // The provider and model of each turn come from the turn itself, so Claude and OpenAI are labelled correctly.
-    telemetry: new AmplitudeAgentTelemetry(ai, environment),
+    telemetry: new AmplitudeAgentTelemetry(ai, environment, sessions),
     shutdown: async () => {
       await Promise.all([
         amplitudeClient.flush().promise,

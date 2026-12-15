@@ -549,6 +549,9 @@ describe('admin panel: ao vivo and guia', () => {
     await g.post('/admin/keys', { brazeApiKey: BRAZE_KEY }, { cookie });
     const body = await html(await g.get('/admin/guide', { cookie }));
     expect(body).toContain('aria-current="page">Guide</a>');
+    expect(body).toContain('Sessions</h2>');
+    expect(body).toContain('after 30 idle minutes');
+    expect(body).toContain('one session can hold several agent conversations');
     for (const name of Object.keys(TRACKING_PLAN)) expect(body, name).toContain(name);
     expect(body).toContain(`<td>${TRACKING_PLAN.pix_sent.description}</td>`);
     expect(body).toContain('<td><span class="m-admin__tag">Transfer</span></td>');
