@@ -51,8 +51,8 @@ export function createWebRoutes(controllers: WebControllers, options: { webMode:
   // Home and statement
   web.get('/', auth, (c) => home.show(c));
   web.get('/statement', auth, validate('query', statementQuerySchema), (c) => {
-    const { tab, direction, page } = c.req.valid('query');
-    return tab === 'chat' ? statement.showChat(c) : statement.show(c, direction, page);
+    const { tab, direction, page, busy } = c.req.valid('query');
+    return tab === 'chat' ? statement.showChat(c, busy === '1') : statement.show(c, direction, page);
   });
   // Conversation with the statement agent
   web.post('/statement/chat', auth, validate('form', chatFormSchema), (c) => statement.ask(c, c.req.valid('form').question));

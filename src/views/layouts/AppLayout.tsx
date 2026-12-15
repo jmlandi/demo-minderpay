@@ -52,6 +52,7 @@ export function AppLayout({ title, nav, signedIn, immersive, refreshTo, screen, 
           <link rel="stylesheet" href={`/static/styles/${name}.css`} />
         ))}
         <script src="/static/js/track.js" defer></script>
+        <script src="/static/js/agent.js" defer></script>
       </head>
       <body class={immersive ? 'm-body m-body--immersive' : 'm-body'} data-screen={screen}>
         <div class={`m-app${nav && !immersive ? ' m-app--with-nav' : ''}`}>
