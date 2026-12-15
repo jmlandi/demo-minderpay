@@ -33,6 +33,17 @@ describe('dictionaries', () => {
     expect(emptyTexts).toEqual([]);
   });
 
+  it('the AI labels name no provider: Claude or OpenAI may have written the text', () => {
+    const labels = LOCALES.map((locale) => {
+      const { chat, summary } = getMessages(locale);
+      return [chat.sourceLlm, summary.eyebrowLlm];
+    });
+    expect(labels).toEqual([
+      ['Agente · IA', 'Agente Minders · IA'],
+      ['Agent · AI', 'Minders Agent · AI'],
+    ]);
+  });
+
   it('every error code and validation reason has a translation in both languages', () => {
     for (const locale of LOCALES) {
       const { errors } = getMessages(locale);

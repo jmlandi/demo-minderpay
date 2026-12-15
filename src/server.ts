@@ -21,6 +21,7 @@ import { createQuoteSource } from './quotes/createQuoteSource.ts';
 import { openDatabase } from './database/connection.ts';
 import { runMigrations } from './database/migrate.ts';
 import { AnalyticsHub } from './workspaces/AnalyticsHub.ts';
+import { WorkspaceAnalytics } from './workspaces/WorkspaceAnalytics.ts';
 import { createWorkspaceApp } from './workspaces/workspaceApp.ts';
 import { QuotaBook } from './agents/QuotaBook.ts';
 import { WorkspaceRegistry } from './workspaces/WorkspaceRegistry.ts';
@@ -39,8 +40,10 @@ const agent = {
   openai: { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL },
 };
 const quoteSource = createQuoteSource(env.QUOTES_MODE);
+// Agent events carry where they came from: the https deployment is "production", anything else "local".
+const environment = secureCookies ? 'production' : 'local';
 // Per-user analytics keys, in memory only. Shared by every workspace; dropped on sign-out, delete and sweep.
-const hub = new AnalyticsHub();
+const hub = new AnalyticsHub(() => new WorkspaceAnalytics({ environment }));
 // One AI allowance per workspace, kept across resets and deletes (a restart resets it).
 const quotas = new QuotaBook(env.AGENT_DAILY_LIMIT);
 
@@ -105,6 +108,7 @@ if (webMode) {
 
   // DRY_RUN=true (default): nothing is sent. DRY_RUN=false: each vendor with a key sends for real.
   analytics = createAnalyticsWiring({
+    environment,
     dryRun: env.DRY_RUN,
     debug: env.ANALYTICS_DEBUG,
     amplitude: {

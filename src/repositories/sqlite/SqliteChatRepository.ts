@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '../../database/connection.ts';
-import { ChatMessage, type ChatRole, type ChatSource } from '../../domain/entities/ChatMessage.ts';
+import { ChatMessage, type ChatRole, type ChatSource, type MessageFeedback } from '../../domain/entities/ChatMessage.ts';
 import type { LlmProvider } from '../../domain/llmProvider.ts';
 import type { IChatRepository } from '../interfaces/IChatRepository.ts';
 
@@ -16,6 +16,7 @@ interface ChatMessageRow {
   content: string;
   source: ChatSource | null;
   created_at: string;
+  feedback: MessageFeedback | null;
 }
 
 export class SqliteChatRepository implements IChatRepository {
@@ -49,16 +50,23 @@ export class SqliteChatRepository implements IChatRepository {
          ) ORDER BY created_at ASC, position ASC`,
       )
       .all(conversationId, limit) as ChatMessageRow[];
-    return rows.map((row) =>
-      ChatMessage.restore({
-        id: row.id,
-        conversationId: row.conversation_id,
-        role: row.role,
-        content: row.content,
-        source: row.source,
-        createdAt: row.created_at,
-      }),
-    );
+    return rows.map(toMessage);
+  }
+
+  /** The join is the ownership check: another account's message is not found. */
+  findAccountMessage(accountId: string, messageId: string): ChatMessage | null {
+    const row = this.db
+      .prepare(
+        `SELECT m.* FROM agent_messages m JOIN agent_conversations c ON c.id = m.conversation_id
+         WHERE m.id = ? AND c.account_id = ?`,
+      )
+      .get(messageId, accountId) as ChatMessageRow | undefined;
+    return row ? toMessage(row) : null;
+  }
+
+  /** Saves the vote. */
+  setFeedback(messageId: string, feedback: MessageFeedback): void {
+    this.db.prepare('UPDATE agent_messages SET feedback = ? WHERE id = ?').run(feedback, messageId);
   }
 
   /** Total messages of the conversation (the count is done in SQL, not by loading the rows). */
@@ -91,4 +99,16 @@ export class SqliteChatRepository implements IChatRepository {
       )
       .run(message.id, message.conversationId, message.role, message.content, message.source, message.createdAt);
   }
+}
+
+function toMessage(row: ChatMessageRow): ChatMessage {
+  return ChatMessage.restore({
+    id: row.id,
+    conversationId: row.conversation_id,
+    role: row.role,
+    content: row.content,
+    source: row.source,
+    createdAt: row.created_at,
+    feedback: row.feedback,
+  });
 }

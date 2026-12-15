@@ -135,6 +135,12 @@ export const chatFormSchema = z.object({
   question: z.string().trim().min(1, issue('questionRequired').message).max(MAX_QUESTION_LENGTH),
 });
 
+/** Thumbs up or down on one of the agent's answers. */
+export const chatFeedbackFormSchema = z.object({
+  messageId: z.uuid(),
+  value: z.enum(['up', 'down']),
+});
+
 export const agentQuerySchema = z.object({
   period: z.enum(SUMMARY_PERIODS).catch('30d'),
   question: optionalText(280),

@@ -1,22 +1,41 @@
 /**
- * What it is: tests of the turn number of the statement agent, the telemetry it sends, and what the Claude tool loop records.
+ * What it is: tests of the turn number of the statement agent, the telemetry it sends (text, votes, session ends),
+ *   and what the Claude tool loop records.
  * Why it exists: the turn number used to stop at 6 (history was capped at 10 messages), and the telemetry must
  *   report model calls, tool calls and fallbacks without touching the product events.
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { type AgentTurn, type IAgentTelemetry, AgentTurnRecorder } from '../../../src/analytics/AgentTelemetry.ts';
+import {
+  type AgentFeedback,
+  type AgentName,
+  type AgentTurn,
+  type IAgentTelemetry,
+  AgentTurnRecorder,
+} from '../../../src/analytics/AgentTelemetry.ts';
+import { BalanceSummaryAgent } from '../../../src/agents/BalanceSummaryAgent.ts';
+import { MockLlmClient } from '../../../src/agents/MockLlmClient.ts';
 import type { IChatLlmClient } from '../../../src/agents/IChatLlmClient.ts';
 import { MockChatLlmClient } from '../../../src/agents/MockChatLlmClient.ts';
 import { runToolLoop } from '../../../src/agents/anthropicToolLoop.ts';
 import { StatementChatAgent } from '../../../src/agents/StatementChatAgent.ts';
+import { NotFoundError } from '../../../src/domain/errors.ts';
+import { Money } from '../../../src/domain/value-objects/Money.ts';
 import { InMemoryChatRepository } from '../../fakes/InMemoryChatRepository.ts';
 import { createFakeWorld } from '../../fakes/fakeWorld.ts';
 
 class RecordingTelemetry implements IAgentTelemetry {
   readonly turns: AgentTurn[] = [];
+  readonly votes: AgentFeedback[] = [];
+  readonly ended: [AgentName, string, string][] = [];
   recordTurn(turn: AgentTurn): void {
     this.turns.push(turn);
+  }
+  recordFeedback(feedback: AgentFeedback): void {
+    this.votes.push(feedback);
+  }
+  endSession(agentName: AgentName, accountId: string, sessionId: string): void {
+    this.ended.push([agentName, accountId, sessionId]);
   }
 }
 
@@ -89,6 +108,137 @@ describe('StatementChatAgent telemetry', () => {
   });
 });
 
+const NAME = 'Padaria Estrela';
+const DESCRIPTION = 'Bolo de aniversário da Ana';
+
+/** The person account with one purchase, so there is a name and a description to hide. */
+function setupWithPurchase(llm?: IChatLlmClient) {
+  const setup = setupStatementAgent(llm);
+  const { accountId } = setup;
+  const entry = { accountId, category: 'FOOD' as const, description: DESCRIPTION, counterpartyName: NAME };
+  setup.services.ledger.record({ ...entry, type: 'PIX_IN', direction: 'CREDIT', amount: Money.fromCents(10_000) });
+  setup.services.ledger.record({ ...entry, type: 'CARD_PURCHASE', direction: 'DEBIT', amount: Money.fromCents(3_500) });
+  return setup;
+}
+
+describe('StatementChatAgent telemetry text', () => {
+  it('mock turn: the screen keeps the name, telemetry gets a label', async () => {
+    const { agent, accountId, telemetry } = setupWithPurchase();
+    const reply = await agent.ask(accountId, 'Quanto paguei à padaria estrela?');
+
+    expect(reply.content).toContain(NAME);
+    const [turn] = telemetry.turns;
+    expect(turn?.userText).toBe('Quanto paguei à Contato 1?');
+    expect(turn?.replyText).toContain('Contato 1');
+    expect(turn?.replyText).not.toContain(NAME);
+    expect(turn?.replyMessageId).toBe(reply.id);
+    expect(agent.conversation(accountId)[0]?.content).toBe('Quanto paguei à padaria estrela?');
+  });
+
+  it('llm turn: question, reply and tool content are cleaned, with one number for one name', async () => {
+    const llm: IChatLlmClient = {
+      source: 'llm',
+      reply: async ({ recorder, toolbox }) => {
+        const label = toolbox.counterpartyLabel(NAME);
+        recorder?.recordToolCall({
+          name: 'search_transactions',
+          latencyMs: 1,
+          success: true,
+          input: { text: NAME },
+          output: { counterparty: label, note: DESCRIPTION },
+        });
+        return `Você pagou R$ 35,00 à ${NAME} (${DESCRIPTION}).`;
+      },
+    };
+    const { agent, accountId, telemetry } = setupWithPurchase(llm);
+    const reply = await agent.ask(accountId, `O que comprei na ${NAME}?`);
+
+    expect(reply.content).toBe(`Você pagou R$ 35,00 à ${NAME} (${DESCRIPTION}).`);
+    const [turn] = telemetry.turns;
+    expect(turn?.userText).toBe('O que comprei na Contato 1?');
+    expect(turn?.replyText).toBe('Você pagou R$ 35,00 à Contato 1 ([…]).');
+    expect(turn?.recorder.toolCalls[0]).toMatchObject({
+      input: { text: 'Contato 1' },
+      output: { counterparty: 'Contato 1', note: '[…]' },
+    });
+  });
+
+  it('balance summary: the same cleaning applies to its question and answer', async () => {
+    const { services, tracker, accountId, telemetry } = setupWithPurchase();
+    const llm = { source: 'llm' as const, summarize: async () => `O maior gasto foi na ${NAME}.` };
+    const agent = new BalanceSummaryAgent(services.insights, llm, new MockLlmClient(), tracker, undefined, telemetry);
+    const result = await agent.summarize({ accountId, period: '30d', question: `Quanto foi na ${NAME}?` });
+
+    expect(result.summary).toBe(`O maior gasto foi na ${NAME}.`);
+    expect(telemetry.turns[0]).toMatchObject({ userText: 'Quanto foi na Contato 1?', replyText: 'O maior gasto foi na Contato 1.' });
+    expect(telemetry.turns[0]?.replyMessageId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('balance summary without a question sends an empty user text', async () => {
+    const { services, tracker, accountId, telemetry } = setupWithPurchase();
+    const agent = new BalanceSummaryAgent(services.insights, new MockLlmClient(), new MockLlmClient(), tracker, undefined, telemetry);
+    await agent.summarize({ accountId, period: '30d' });
+
+    expect(telemetry.turns[0]?.userText).toBe('');
+  });
+});
+
+describe('StatementChatAgent session end', () => {
+  it('new conversation ends the previous session', async () => {
+    const { agent, accountId, telemetry } = setupStatementAgent();
+    await agent.ask(accountId, 'qual meu saldo?');
+    agent.startNewConversation(accountId);
+
+    expect(telemetry.ended).toEqual([['statement-chat', accountId, telemetry.turns[0]?.sessionId]]);
+  });
+
+  it('ends nothing when there was no conversation, or it was empty', () => {
+    const { agent, accountId, telemetry } = setupStatementAgent();
+    agent.startNewConversation(accountId);
+    agent.startNewConversation(accountId);
+
+    expect(telemetry.ended).toEqual([]);
+  });
+});
+
+describe('StatementChatAgent feedback', () => {
+  it('stores the vote, sends a score for that message and a product event without text', async () => {
+    const { agent, accountId, telemetry, tracker } = setupStatementAgent();
+    const reply = await agent.ask(accountId, 'qual meu saldo?');
+    agent.giveFeedback(accountId, reply.id, 'up');
+
+    expect(agent.conversation(accountId)[1]?.feedback).toBe('up');
+    expect(telemetry.votes).toEqual([
+      { agentName: 'statement-chat', accountId, sessionId: reply.conversationId, messageId: reply.id, value: 'up' },
+    ]);
+    expect(tracker.events.at(-1)).toMatchObject({
+      event: 'agent_feedback_given',
+      properties: { accountId, agent: 'statement-chat', value: 'up' },
+    });
+  });
+
+  it('voting again changes the vote', async () => {
+    const { agent, accountId, telemetry } = setupStatementAgent();
+    const reply = await agent.ask(accountId, 'qual meu saldo?');
+    agent.giveFeedback(accountId, reply.id, 'up');
+    agent.giveFeedback(accountId, reply.id, 'down');
+
+    expect(agent.conversation(accountId)[1]?.feedback).toBe('down');
+    expect(telemetry.votes.map((vote) => vote.value)).toEqual(['up', 'down']);
+  });
+
+  it("rejects another account's message, a question and an unknown id", async () => {
+    const { agent, accountId, merchantAccount, telemetry } = setupStatementAgent();
+    const reply = await agent.ask(accountId, 'qual meu saldo?');
+    const question = agent.conversation(accountId)[0];
+
+    expect(() => agent.giveFeedback(merchantAccount.id, reply.id, 'up')).toThrow(NotFoundError);
+    expect(() => agent.giveFeedback(accountId, question?.id ?? '', 'up')).toThrow(NotFoundError);
+    expect(() => agent.giveFeedback(accountId, 'nope', 'up')).toThrow(NotFoundError);
+    expect(telemetry.votes).toEqual([]);
+  });
+});
+
 /** Builds a fake Anthropic client that returns the given responses in order. */
 function fakeClient(responses: unknown[]) {
   let calls = 0;
@@ -135,7 +285,9 @@ describe('runToolLoop recording', () => {
       [412, 37, null],
       [500, 20, null],
     ]);
-    expect(recorder.toolCalls).toEqual([expect.objectContaining({ name: 'get_balance', success: true })]);
+    expect(recorder.toolCalls).toEqual([
+      expect.objectContaining({ name: 'get_balance', success: true, input: {}, output: { balanceCents: 1000 } }),
+    ]);
   });
 
   it('records a failed model call with its error type, then rethrows', async () => {

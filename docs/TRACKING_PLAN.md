@@ -39,6 +39,7 @@ A property marked `?` is optional.
 | Event | When | Properties |
 | --- | --- | --- |
 | `element_clicked` | A tracked button or link was clicked | `elementId` (a click id)<br>`screen` (a screen)<br>`accountId?` (id) |
+| `agent_feedback_given` | A chat answer got a thumbs up or down | `accountId` (id)<br>`agent` (statement-chat)<br>`value` (up, down) |
 
 ### account
 

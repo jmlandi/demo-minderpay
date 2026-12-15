@@ -26,16 +26,23 @@ const FILLED = {
   GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: '0'.repeat(16),
   WORKSPACE_SECRET: 'a'.repeat(64),
+  OPENAI_API_KEY: '0'.repeat(16),
 };
 
 describe('deploy/minderpay.env.example', () => {
   it('is accepted once the secrets are filled, with the production defaults', () => {
     const env = parseEnv({ ...readTemplate(), ...FILLED });
-    expect(env.AGENT_MODE).toBe('mock');
+    expect(env.AGENT_MODE).toBe('llm');
+    expect(env.OPENAI_MODEL).toBe('gpt-5.4-nano');
+    expect(env.AGENT_DAILY_LIMIT).toBe(30);
     expect(env.DRY_RUN).toBe(true);
     expect(env.HOST).toBe('127.0.0.1');
     expect(env.DEV_LOGIN_EMAIL).toBe('');
     expect(env.PUBLIC_URL).toBe('https://demo-pay.minders.io');
+  });
+
+  it('ships with no OpenAI key: it is filled in on the VM', () => {
+    expect(readTemplate().OPENAI_API_KEY).toBe('');
   });
 
   it('is refused while the Google client id is empty (PUBLIC_URL needs sign-in)', () => {

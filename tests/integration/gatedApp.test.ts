@@ -343,6 +343,23 @@ describe('gate: logout and CSRF', () => {
     expect(response.status).toBe(403);
   });
 
+  it('refuses a chat vote without our Origin header', async () => {
+    const gate = setup();
+    const { callback } = await signIn(gate);
+    const vote = (origin?: string) =>
+      gate.get('/statement/chat/feedback', {
+        method: 'POST',
+        headers: {
+          cookie: `mp_auth=${cookieValue(callback, 'mp_auth')}`,
+          'content-type': 'application/x-www-form-urlencoded',
+          ...(origin ? { origin } : {}),
+        },
+        body: 'messageId=00000000-0000-4000-8000-000000000000&value=up',
+      });
+    expect((await vote()).status).toBe(403);
+    expect((await vote('https://evil.example')).status).toBe(403);
+  });
+
   it('a logout from our own site clears the cookies, ends the session and goes to the sign-in screen', async () => {
     const gate = setup();
     const { callback } = await signIn(gate);

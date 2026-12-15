@@ -78,6 +78,87 @@ describe('Statement "Chat" tab', () => {
   });
 });
 
+/** Signs in, asks one question and returns the browser and the id of the agent's answer (read from its vote form). */
+async function askedOnce(world: Awaited<ReturnType<typeof setup>>) {
+  const browser = await signedIn(world, world.person.id);
+  await browser.post('/statement/chat', { question: 'qual meu saldo?' });
+  const page = await browser.get('/statement?tab=chat');
+  const messageId = /name="messageId" value="([^"]+)"/.exec(page.html)?.[1] ?? '';
+  return { browser, messageId, page };
+}
+
+function storedVote(world: Awaited<ReturnType<typeof setup>>, messageId: string) {
+  return world.db.prepare('SELECT feedback FROM agent_messages WHERE id = ?').pluck().get(messageId);
+}
+
+/** The aria-pressed state of the "up" or "down" button on the page. */
+function pressed(html: string, value: 'up' | 'down') {
+  return new RegExp(`value="${value}" aria-label="[^"]+" aria-pressed="(true|false)"`).exec(html)?.[1];
+}
+
+describe('Statement chat: thumbs up and down', () => {
+  it('each answer has the two buttons in a plain POST form; questions have none', async () => {
+    const world = await setup();
+    const { messageId, page } = await askedOnce(world);
+    expect(page.html.match(/action="\/statement\/chat\/feedback"/g)).toHaveLength(1);
+    expect(page.html).toContain(`id="feedback-${messageId}"`);
+    expect(page.html).toContain('aria-label="Útil"');
+    expect(page.html).toContain('aria-label="Não ajudou"');
+    expect(pressed(page.html, 'up')).toBe('false');
+    expect(pressed(page.html, 'down')).toBe('false');
+  });
+
+  it('a vote on your own answer is stored, shown as chosen, and can change', async () => {
+    const world = await setup();
+    const { browser, messageId } = await askedOnce(world);
+
+    const voted = await browser.post('/statement/chat/feedback', { messageId, value: 'up' });
+    expect(voted).toMatchObject({ status: 302, location: `/statement?tab=chat#feedback-${messageId}` });
+    const page = await browser.get('/statement?tab=chat');
+    expect(page.status).toBe(200);
+    expect(storedVote(world, messageId)).toBe('up');
+    expect(pressed(page.html, 'up')).toBe('true');
+    expect(pressed(page.html, 'down')).toBe('false');
+
+    await browser.post('/statement/chat/feedback', { messageId, value: 'down' });
+    expect(storedVote(world, messageId)).toBe('down');
+    expect(pressed((await browser.get('/statement?tab=chat')).html, 'down')).toBe('true');
+    expect(world.analytics.events.filter((e) => e.event === 'agent_feedback_given').map((e) => e.properties)).toEqual([
+      { accountId: world.personAccount.id, agent: 'statement-chat', value: 'up' },
+      { accountId: world.personAccount.id, agent: 'statement-chat', value: 'down' },
+    ]);
+  });
+
+  it("another account's answer is 404 and stays without a vote", async () => {
+    const world = await setup();
+    const { messageId } = await askedOnce(world);
+    const cafe = await signedIn(world, world.merchant.id);
+    expect((await cafe.post('/statement/chat/feedback', { messageId, value: 'up' })).status).toBe(404);
+    expect(storedVote(world, messageId)).toBeNull();
+  });
+
+  it('a bad value or a bad message id is 400', async () => {
+    const world = await setup();
+    const { browser, messageId } = await askedOnce(world);
+    expect((await browser.post('/statement/chat/feedback', { messageId, value: 'maybe' })).status).toBe(400);
+    expect((await browser.post('/statement/chat/feedback', { messageId: 'nope', value: 'up' })).status).toBe(400);
+    expect(storedVote(world, messageId)).toBeNull();
+  });
+});
+
+describe('Statement chat: data warning', () => {
+  it('is always under the question field, before and after the first question', async () => {
+    const world = await setup();
+    const browser = await signedIn(world, world.person.id);
+    const warning = 'Esta conversa é enviada ao Amplitude Agent Analytics para análise. Não digite dados pessoais.';
+    expect((await browser.get('/statement?tab=chat')).html).toContain(warning);
+    await browser.post('/statement/chat', { question: 'qual meu saldo?' });
+    const html = (await browser.get('/statement?tab=chat')).html;
+    expect(html).toContain(warning);
+    expect(html).toContain('aria-describedby="chat-data-notice"');
+  });
+});
+
 describe('POST /api/agent/statement-chat', () => {
   it('answers and returns the conversation', async () => {
     const world = await setup();

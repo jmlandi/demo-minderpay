@@ -5,18 +5,22 @@
  *   2. the account comes from the session/route — never from the model — and the tools only read;
  *   3. if Claude fails or is slow, demo mode answers (the user always gets an answer);
  *   4. the answer is trimmed to at most 5 sentences;
- *   5. each turn is reported to telemetry (model and tool calls, fallback), separate from the product events.
+ *   5. each turn is reported to telemetry (text, model and tool calls, fallback), separate from the product events;
+ *      the telemetry copy of the text has no counterparty names or descriptions;
+ *   6. a thumbs up or down on an answer is stored and reported; "new conversation" closes the telemetry session.
  * Used by: chat controllers (Statement screen and API).
  */
 import { AgentTurnRecorder, type IAgentTelemetry, elapsedMs, errorTypeOf, NoopAgentTelemetry } from '../analytics/AgentTelemetry.ts';
 import type { IAnalyticsTracker } from '../analytics/IAnalyticsTracker.ts';
-import { ChatMessage } from '../domain/entities/ChatMessage.ts';
+import { ChatMessage, type MessageFeedback } from '../domain/entities/ChatMessage.ts';
+import { NotFoundError } from '../domain/errors.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales.ts';
 import type { IChatRepository } from '../repositories/interfaces/IChatRepository.ts';
 import type { BalanceInsightsService } from '../services/BalanceInsightsService.ts';
 import { limitSentences, withTimeout } from './guardrails.ts';
 import type { ChatRequest, IChatLlmClient } from './IChatLlmClient.ts';
 import { createStatementToolbox } from './statementTools.ts';
+import { createTelemetryScrubber } from './telemetryText.ts';
 
 const MAX_SENTENCES = 5;
 /** How many previous messages go as context to the model (5 questions + 5 answers). */
@@ -64,15 +68,10 @@ export class StatementChatAgent {
       .map((message) => ({ role: message.role, content: contextContent(message) }));
 
     this.chats.addMessage(ChatMessage.create(conversationId, 'user', question));
-    const recorder = new AgentTurnRecorder();
-    const request: ChatRequest = {
-      conversationId,
-      question,
-      history,
-      toolbox: createStatementToolbox(this.insights, accountId, locale),
-      locale,
-      recorder,
-    };
+    const toolbox = createStatementToolbox(this.insights, accountId, locale);
+    const scrubber = createTelemetryScrubber(this.insights.personalTexts(accountId), toolbox.counterpartyLabel);
+    const recorder = new AgentTurnRecorder(scrubber.value);
+    const request: ChatRequest = { conversationId, question, history, toolbox, locale, recorder };
     const { text, source, fallbackErrorType } = await this.answer(request);
 
     const reply = ChatMessage.create(conversationId, 'assistant', limitSentences(text, MAX_SENTENCES), source);
@@ -87,12 +86,15 @@ export class StatementChatAgent {
       agentName: 'statement-chat',
       accountId,
       sessionId: conversationId,
-      // A chat continues across turns: the SDK's idle timeout ends the session, not this turn.
+      // A chat continues across turns: "new conversation" or the SDK's idle timeout ends the session, not this turn.
       endsSession: false,
       source,
       latencyMs: elapsedMs(started),
       recorder,
       fallbackErrorType,
+      userText: scrubber.text(question),
+      replyText: scrubber.text(reply.content),
+      replyMessageId: reply.id,
     });
     return reply;
   }
@@ -100,7 +102,30 @@ export class StatementChatAgent {
   /** "New conversation": the next question starts without context (the previous one is kept). */
   startNewConversation(accountId: string): void {
     this.insights.balance(accountId);
+    const previous = this.chats.findCurrentConversationId(accountId);
+    // An empty conversation never reached telemetry, so there is no session to end.
+    if (previous && this.chats.countMessages(previous) > 0) {
+      this.telemetry.endSession('statement-chat', accountId, previous);
+    }
     this.chats.createConversation(accountId);
+  }
+
+  /**
+   * Thumbs up or down on an answer; voting again replaces the vote.
+   * A message that is not an answer to this account → NotFoundError.
+   */
+  giveFeedback(accountId: string, messageId: string, value: MessageFeedback): void {
+    const message = this.chats.findAccountMessage(accountId, messageId);
+    if (!message || message.role !== 'assistant') throw new NotFoundError('Mensagem', messageId);
+    this.chats.setFeedback(message.id, value);
+    this.analytics.track('agent_feedback_given', { accountId, agent: 'statement-chat', value });
+    this.telemetry.recordFeedback({
+      agentName: 'statement-chat',
+      accountId,
+      sessionId: message.conversationId,
+      messageId: message.id,
+      value,
+    });
   }
 
   /** Tries the LLM with a deadline; on any failure, uses demo mode and says why. */

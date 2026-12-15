@@ -112,7 +112,11 @@ export function AgentSummaryPage({ period, question, result }: AgentSummaryPageP
             maxlength={280}
             placeholder={t.summary.askPlaceholder}
             value={question}
+            aria-describedby="summary-data-notice"
           />
+          <p class="m-chat__notice" id="summary-data-notice">
+            {t.chat.dataNotice}
+          </p>
         </div>
         <Button variant="primary" block track="summary_ask">
           {t.summary.ask}

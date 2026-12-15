@@ -85,6 +85,17 @@ describe('language switch', () => {
 });
 
 describe('screens in English', () => {
+  it('the chat warning and the vote buttons', async () => {
+    const world = setup();
+    await signedInEnglish(world);
+    await world.browser.post('/statement/chat', { question: 'what is my balance?' });
+    const chat = await world.browser.get('/statement?tab=chat');
+    // The apostrophe is escaped in the HTML.
+    expect(chat.html).toContain('This chat is sent to Amplitude Agent Analytics for analysis. Don&#39;t type personal data.');
+    expect(chat.html).toContain('aria-label="Helpful"');
+    expect(chat.html).toContain('aria-label="Not helpful"');
+  });
+
   it("home, navigation and money in the language's format", async () => {
     const world = setup();
     await world.request('POST', `/api/accounts/${world.personAccount.id}/deposits`, { amountCents: 123_456 }, 'i18n-dep-1');

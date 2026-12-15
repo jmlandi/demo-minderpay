@@ -8,16 +8,29 @@ import {
   AIConfig,
   ContentMode,
   EVENT_AI_RESPONSE,
+  EVENT_SCORE,
   EVENT_SESSION_END,
+  EVENT_SPAN,
   EVENT_TOOL_CALL,
   EVENT_USER_MESSAGE,
+  PROP_AGENT_DESCRIPTION,
+  PROP_AGENT_VERSION,
+  PROP_ENV,
   PROP_ERROR_TYPE,
+  PROP_EVALUATION_SOURCE,
   PROP_INPUT_TOKENS,
   PROP_IS_ERROR,
+  PROP_MESSAGE_ID,
   PROP_MODEL_NAME,
   PROP_OUTPUT_TOKENS,
   PROP_PROVIDER,
+  PROP_SCORE_NAME,
+  PROP_SCORE_VALUE,
   PROP_SESSION_ID,
+  PROP_TARGET_ID,
+  PROP_TARGET_TYPE,
+  PROP_TOOL_INPUT,
+  PROP_TOOL_OUTPUT,
 } from '@amplitude/ai';
 import { MockAmplitudeAI } from '@amplitude/ai/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -75,8 +88,28 @@ function turn(overrides: Partial<AgentTurn> = {}): AgentTurn {
     latencyMs: 900,
     recorder,
     fallbackErrorType: null,
+    userText: 'Quanto tenho?',
+    replyText: 'Seu saldo é R$ 10,00.',
+    replyMessageId: 'reply-1',
     ...overrides,
   };
+}
+
+/** A turn where the model asked for a tool first and then wrote the answer: two model calls. */
+function twoRoundRecorder(): AgentTurnRecorder {
+  const recorder = new AgentTurnRecorder();
+  const call = { provider: 'openai', model: 'gpt-5.4-nano', latencyMs: 5, inputTokens: 10, outputTokens: 4, errorType: null };
+  recorder.recordModelCall(call);
+  recorder.recordToolCall({ name: 'get_balance', latencyMs: 2, success: true, input: {}, output: { balance: 'R$ 10,00' } });
+  recorder.recordModelCall(call);
+  return recorder;
+}
+
+const fullAi = () => new MockAmplitudeAI(new AIConfig({ contentMode: ContentMode.FULL }));
+
+/** The text of a message event ('' when it has none). */
+function textOf(event: { event_properties?: Record<string, unknown> } | undefined): string {
+  return (event?.event_properties?.['$llm_message'] as { text?: string } | undefined)?.text ?? '';
 }
 
 describe('AmplitudeAgentTelemetry (agent events)', () => {
@@ -154,13 +187,15 @@ describe('AmplitudeAgentTelemetry (agent events)', () => {
     expect(failed?.event_properties).toMatchObject({ [PROP_PROVIDER]: 'none', [PROP_IS_ERROR]: true });
   });
 
-  it('records a user message for every turn, under the account, without any question text', () => {
+  it('records a user message for every turn, under the account; metadata_only drops its text', () => {
     const ai = new MockAmplitudeAI(new AIConfig({ contentMode: ContentMode.METADATA_ONLY }));
     new AmplitudeAgentTelemetry(ai).recordTurn(turn());
 
     const messages = ai.getEvents(EVENT_USER_MESSAGE);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ user_id: '11111111-1111-4111-8111-111111111111' });
+    expect(JSON.stringify(ai.events)).not.toContain('Quanto tenho?');
+    expect(JSON.stringify(ai.events)).not.toContain('Seu saldo');
   });
 
   it('ends the session of a one-shot summary, so it is not left open for the idle timeout', () => {
@@ -185,6 +220,126 @@ describe('AmplitudeAgentTelemetry (agent events)', () => {
     const flush = vi.spyOn(ai, 'flush');
     new AmplitudeAgentTelemetry(ai).recordTurn(turn());
 
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AmplitudeAgentTelemetry (transcripts)', () => {
+  it('final AI message carries replyText and messageId', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ recorder: twoRoundRecorder() }));
+
+    const last = ai.getEvents(EVENT_AI_RESPONSE).at(-1);
+    expect(textOf(last)).toBe('Seu saldo é R$ 10,00.');
+    expect(last?.event_properties).toMatchObject({ [PROP_MESSAGE_ID]: 'reply-1' });
+    expect(textOf(ai.getEvents(EVENT_USER_MESSAGE)[0])).toBe('Quanto tenho?');
+  });
+
+  it("tool-round messages are ''", () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ recorder: twoRoundRecorder() }));
+
+    const [toolRound] = ai.getEvents(EVENT_AI_RESPONSE);
+    expect(textOf(toolRound)).toBe('');
+    expect(toolRound?.event_properties?.[PROP_MESSAGE_ID]).not.toBe('reply-1');
+  });
+
+  it('gives the reply to the last successful call when a later one failed to be recorded as success', () => {
+    const recorder = twoRoundRecorder();
+    recorder.recordModelCall({ provider: 'openai', model: 'gpt-5.4-nano', latencyMs: 1, inputTokens: 0, outputTokens: 0, errorType: 'APIError' });
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ recorder }));
+
+    expect(ai.getEvents(EVENT_AI_RESPONSE).map(textOf)).toEqual(['', 'Seu saldo é R$ 10,00.', '']);
+  });
+
+  it('mock turn sends a transcript, and keeps the template_answer span', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ source: 'mock', recorder: new AgentTurnRecorder() }));
+
+    const [reply] = ai.getEvents(EVENT_AI_RESPONSE);
+    expect(textOf(reply)).toBe('Seu saldo é R$ 10,00.');
+    expect(reply?.event_properties).toMatchObject({
+      [PROP_MESSAGE_ID]: 'reply-1',
+      [PROP_PROVIDER]: 'mock',
+      [PROP_MODEL_NAME]: 'template',
+    });
+    expect(ai.getEvents(EVENT_SPAN)).toHaveLength(1);
+  });
+
+  it('after a fallback, only the template message carries the reply', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ source: 'mock', fallbackErrorType: 'timeout', recorder: twoRoundRecorder() }));
+
+    const replies = ai.getEvents(EVENT_AI_RESPONSE).filter((event) => textOf(event) !== '');
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.event_properties).toMatchObject({ [PROP_PROVIDER]: 'mock' });
+  });
+
+  it('sends tool input and output through the SDK content fields', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn({ recorder: twoRoundRecorder() }));
+
+    expect(ai.getEvents(EVENT_TOOL_CALL)[0]?.event_properties).toMatchObject({
+      [PROP_TOOL_INPUT]: '{}',
+      [PROP_TOOL_OUTPUT]: '{"balance":"R$ 10,00"}',
+    });
+  });
+
+  it.each([
+    ['statement-chat', 'statement-chat@1'],
+    ['balance-summary', 'balance-summary@1'],
+  ] as const)('describes the %s agent: environment, prompt version and a description', (agentName, version) => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai, 'production').recordTurn(turn({ agentName }));
+
+    expect(ai.getEvents(EVENT_USER_MESSAGE)[0]?.event_properties).toMatchObject({
+      [PROP_ENV]: 'production',
+      [PROP_AGENT_VERSION]: version,
+      [PROP_AGENT_DESCRIPTION]: expect.stringMatching(/^[A-Z].+\.$/),
+    });
+  });
+
+  it('is "local" unless told otherwise', () => {
+    const ai = fullAi();
+    new AmplitudeAgentTelemetry(ai).recordTurn(turn());
+
+    expect(ai.getEvents(EVENT_USER_MESSAGE)[0]?.event_properties).toMatchObject({ [PROP_ENV]: 'local' });
+  });
+});
+
+describe('AmplitudeAgentTelemetry (feedback and session end)', () => {
+  const feedback = { agentName: 'statement-chat', accountId: '11111111-1111-4111-8111-111111111111', sessionId: 'conv-1', messageId: 'reply-1' } as const;
+
+  it.each([
+    ['up', 1],
+    ['down', 0],
+  ] as const)('score called with targetId = messageId and value %s = %i', (value, score) => {
+    const ai = fullAi();
+    const flush = vi.spyOn(ai, 'flush');
+    new AmplitudeAgentTelemetry(ai).recordFeedback({ ...feedback, value });
+
+    const [event] = ai.getEvents(EVENT_SCORE);
+    expect(event).toMatchObject({ user_id: feedback.accountId });
+    expect(event?.event_properties).toMatchObject({
+      [PROP_SCORE_NAME]: 'user-feedback',
+      [PROP_SCORE_VALUE]: score,
+      [PROP_TARGET_ID]: 'reply-1',
+      [PROP_TARGET_TYPE]: 'message',
+      [PROP_EVALUATION_SOURCE]: 'user',
+      [PROP_SESSION_ID]: 'conv-1',
+    });
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a session on request and sends it right away', () => {
+    const ai = fullAi();
+    const flush = vi.spyOn(ai, 'flush');
+    new AmplitudeAgentTelemetry(ai).endSession('statement-chat', feedback.accountId, 'conv-1');
+
+    const [end] = ai.getEvents(EVENT_SESSION_END);
+    expect(end).toMatchObject({ user_id: feedback.accountId });
+    expect(end?.event_properties).toMatchObject({ [PROP_SESSION_ID]: 'conv-1' });
     expect(flush).toHaveBeenCalledTimes(1);
   });
 });

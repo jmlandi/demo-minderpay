@@ -540,4 +540,10 @@ code { font-family: var(--m-font-mono); background: var(--m-surface); padding: 2
 }
 .m-chat__suggestion:hover { background: var(--m-lavender-dark); color: var(--m-white); }
 .m-chat__input { resize: vertical; min-height: 64px; }
+.m-chat__notice { margin: 0; font-size: 12px; color: var(--m-black-soft); }
+/* Thumbs under an answer: 44px targets; the chosen one is filled. */
+.m-chat__votes { display: flex; gap: var(--m-space-2); scroll-margin-top: var(--m-space-7); }
+.m-chat__vote { min-width: 44px; min-height: 44px; padding: var(--m-space-2); border-color: var(--m-lavender-dark); }
+.m-chat__vote:hover { border-color: var(--m-black); }
+.m-chat__vote[aria-pressed='true'] { background: var(--m-lavender-dark); border-color: var(--m-lavender-dark); }
 .m-chat__footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--m-space-3); }

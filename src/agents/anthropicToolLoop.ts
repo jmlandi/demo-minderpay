@@ -98,11 +98,12 @@ function executeToolCalls(
   return calls.map((call) => {
     const started = performance.now();
     try {
-      const content = JSON.stringify(runTool(call.name, call.input));
-      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: true });
+      const output = runTool(call.name, call.input);
+      const content = JSON.stringify(output);
+      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: true, input: call.input, output });
       return { type: 'tool_result', tool_use_id: call.id, content };
     } catch (error) {
-      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: false });
+      recorder?.recordToolCall({ name: call.name, latencyMs: elapsedMs(started), success: false, input: call.input });
       const message = error instanceof Error ? error.message : 'unknown error';
       return { type: 'tool_result', tool_use_id: call.id, content: message, is_error: true };
     }
