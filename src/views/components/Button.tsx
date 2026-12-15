@@ -19,20 +19,32 @@ export interface ButtonProps {
   value?: string;
   /** Click id from the tracking plan; without it, the click is not recorded. */
   track?: ClickId;
+  /** Text public/js/agent.js puts on the button while its form is being answered (data-busy-label). */
+  busyLabel?: string;
+  /** Marks the button as one that public/js/agent.js locks while an agent run is on (data-agent-lock). */
+  agentLock?: boolean;
 }
 
 /** Default button/link. */
-export function Button({ children, variant = 'secondary', href, type = 'submit', block, name, value, track }: ButtonProps) {
+export function Button({ children, variant = 'secondary', href, type = 'submit', block, name, value, track, busyLabel, agentLock }: ButtonProps) {
   const className = ['m-button', `m-button--${variant}`, block ? 'm-button--block' : ''].filter(Boolean).join(' ');
   if (href) {
     return (
-      <a class={className} href={href} data-track={track}>
+      <a class={className} href={href} data-track={track} data-busy-label={busyLabel} data-agent-lock={agentLock ? '' : undefined}>
         {children}
       </a>
     );
   }
   return (
-    <button class={className} type={type} name={name} value={value} data-track={track}>
+    <button
+      class={className}
+      type={type}
+      name={name}
+      value={value}
+      data-track={track}
+      data-busy-label={busyLabel}
+      data-agent-lock={agentLock ? '' : undefined}
+    >
       {children}
     </button>
   );

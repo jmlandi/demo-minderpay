@@ -71,12 +71,13 @@ src/
   auth/              web-mode sign-in: GoogleOidcClient (Google code flow with PKCE, checks the token claims), SessionStore (in-memory sessions), authRoutes (/auth/*), gatedApp (the web-mode app: gate, then the user's workspace), AuthPage (sign-in and full pages)
   views/             layouts/, components/, pages/, format.ts (currency and dates) and useI18n.ts
   i18n/              languages (pt-BR, en): typed dictionaries, error translation
-  agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts
+  agents/            agents (summary and statement chat) + LLM clients (Claude, OpenAI, router) + prompts + AgentRunGuard (one LLM run per account at a time, one guard per workspace)
   analytics/         trackingPlan (every event), GovernedTracker (check + routing), one tracker per provider, agent telemetry, analyticsWiring (dry run or live)
   database/          connection, migrations, reset, seed (CLI), seedDemo (the demo data), seedHistory (the 90-day story), files (delete a database and its side files)
   workspaces/        per-user databases: WorkspaceRegistry, WorkspaceSweeper, dispatcher (sends a request to the signed-in user's workspace), workspaceKey (HMAC file names), workspaceApp (setup of one workspace)
 public/styles/       tokens.css, base.css, components.css, transitions.css
 public/js/track.js   click tracking (the app works without it)
+public/js/agent.js   waiting state of the chat and summary: pending bubble, skeleton, locked buttons (the guard works without it)
 deploy/              demo VM: setup.sh, update.sh and lib.sh (shared release steps), systemd unit, Caddy template, env example (docs/DEPLOY.md); GET /healthz answers "ok" in both modes
 tests/               unit/ (domain and services with fakes) and integration/ (routes with in-memory SQLite)
 ```

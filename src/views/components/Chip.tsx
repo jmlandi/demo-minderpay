@@ -19,14 +19,22 @@ export interface ChipProps {
   active?: boolean;
   /** Click id from the tracking plan (links only). */
   track?: ClickId;
+  /** Marks the link as one that public/js/agent.js locks while an agent run is on (data-agent-lock). */
+  agentLock?: boolean;
 }
 
 /** Status or filter chip. */
-export function Chip({ children, tone = 'neutral', href, active, track }: ChipProps) {
+export function Chip({ children, tone = 'neutral', href, active, track, agentLock }: ChipProps) {
   const className = ['m-chip', `m-chip--${tone}`, active ? 'm-chip--active' : ''].filter(Boolean).join(' ');
   if (href) {
     return (
-      <a class={className} href={href} aria-current={active ? 'page' : undefined} data-track={track}>
+      <a
+        class={className}
+        href={href}
+        aria-current={active ? 'page' : undefined}
+        data-track={track}
+        data-agent-lock={agentLock ? '' : undefined}
+      >
         {children}
       </a>
     );

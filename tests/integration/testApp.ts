@@ -5,17 +5,17 @@
  * Used by: files in tests/integration/.
  */
 import { createApp } from '../../src/app.ts';
-import { createContainer } from '../../src/container.ts';
+import { type ContainerOptions, createContainer } from '../../src/container.ts';
 import { IN_MEMORY, openDatabase } from '../../src/database/connection.ts';
 import { runMigrations } from '../../src/database/migrate.ts';
 import { FakeTracker } from '../fakes/FakeTracker.ts';
 
-/** Creates a new, isolated app (each test gets a clean database). */
-export function createTestApp() {
+/** Creates a new, isolated app (each test gets a clean database). Options swap what the container receives, such as the LLM clients. */
+export function createTestApp(options: Partial<Omit<ContainerOptions, 'db'>> = {}) {
   const db = openDatabase(IN_MEMORY);
   runMigrations(db);
   const analytics = new FakeTracker();
-  const container = createContainer({ db, analytics });
+  const container = createContainer({ db, analytics, ...options });
   const app = createApp(container);
 
   /**
