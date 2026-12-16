@@ -227,6 +227,14 @@ export const GuidePage: FC = () => (
         <li>Go back to Live: the event shows up with its name, its destinations and the mode of each one.</li>
       </ol>
     </section>
+    <section class="m-admin__card">
+      <h2 class="m-admin__card-title">Sessions</h2>
+      <p class="m-admin__text">
+        Every product and agent event of a signed-in account carries Amplitude's session_id. A session starts at sign-in, or
+        after 30 idle minutes, and ends at sign-out. Agent conversations ([Agent] Session ID) live inside that product session,
+        so one session can hold several agent conversations.
+      </p>
+    </section>
     {DESTINATION_CARDS.map((card) => (
       <article class="m-admin__card m-admin__destination m-admin__cell--quarter">
         <h2 class="m-admin__card-title">{card.name}</h2>

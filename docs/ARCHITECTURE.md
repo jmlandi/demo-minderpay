@@ -216,6 +216,7 @@ flowchart LR
 - **One class per provider** (`IAnalyticsDestination`): `AmplitudeTracker` (user id = account id),
   `BrazeTracker` (custom event on `/users/track`, `external_id` = account id) and `AirBridgeTracker`
   (in-app event, `externalUserID` = account id). `CompositeTracker` fans out; one failing provider does not stop the others.
+- **Sessions.** `ProductSessions` (one per `analyticsWiring`) gives each signed-in account a `session_id` (start time in ms; new at sign-in or after 30 idle minutes, closed at sign-out). `AmplitudeTracker` sends it, `ConsoleTracker` prints it in dry run, and `AmplitudeAgentTelemetry` passes it to the SDK as `browserSessionId`, so product and agent events share one Amplitude session.
 - **Dry run.** Without `AMPLITUDE_API_KEY` events are printed (`ConsoleTracker`). Braze and AirBridge print the
   request while their key is empty. `server.ts` builds all of it through `analyticsWiring.ts`.
 - **Events after the data is saved.** Services track after the database commit, and a repeated request
